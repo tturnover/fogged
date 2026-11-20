@@ -19,6 +19,9 @@
 // the reason depth_copy.fsh gives.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
+uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
+uniform vec3 ColumnInfo;    // their corner, camera-relative, and edge (0 when none)
+uniform float ColumnTop;    // camera-relative height of the top of the murk's top layer of blocks
 uniform float OpaqueValid;  // 0 when there is no pre-water copy from this frame: measure to Sampler0
 
 uniform mat4 InvProjMat;    // inverse of the world projection, to unproject depth into view space
@@ -43,6 +46,8 @@ const float DARKNESS_RAMP_BLOCKS = 3.0; // the shadow reaches full this deep und
 uniform vec2 PlaneFade;
 
 out vec4 fragColor;
+
+#moj_import <fogged:fogged_columns.glsl>
 
 const float WATER_SEE_THROUGH = 0.8; // the share of the murk behind water that shows through it: a pack's water is mostly refraction, so most of it
 
@@ -123,6 +128,15 @@ void main() {
             fog = 0.0; // both ends on the clear side
         } else {
             float t = c0 / (c0 - c1); // where the line of sight enters the murk
+            // Through a column a sealed room's air runs up in, the murk only starts under that air: a
+            // shaft pumped clear is seen clear down to its air line. The line of sight is taken to stay
+            // in that column, as it does looking down a shaft.
+            float air = MurkSide > 0.0 ? fogged_columnDepth((rel * t).xz) : 0.0;
+            if (air > 0.0) {
+                float floorY = ColumnTop - air;
+                float d1 = rel.y - floorY;
+                t = d1 >= 0.0 ? 1.0 : (0.0 - floorY) / (0.0 - floorY - d1);
+            }
             float inMurk = (1.0 - t) * dist;
             // The rim fade scales the fog, not the path: past the rim the path under the surface is
             // hundreds of blocks, and half of that is still all the fog there is.

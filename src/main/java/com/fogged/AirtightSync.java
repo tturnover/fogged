@@ -93,7 +93,7 @@ public final class AirtightSync {
     }
 
     /** How far from a player the sealed rooms they are told of reach, in blocks. */
-    private static final double NEARBY_RANGE = 48.0;
+    private static final double NEARBY_RANGE = 96.0;
     // Per player, what they were last told of the rooms about them: which rooms, and how many cells.
     private static final Map<UUID, Long> NEARBY_SIGNATURE = new ConcurrentHashMap<>();
 

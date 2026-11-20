@@ -28,6 +28,8 @@ uniform sampler2D fogged_Waterline;   // the waterline map (WaterlineMap), on a 
 uniform vec4 fogged_WaterlineInfo;    // its world XZ origin (anchored as WorldOffset), edge length, and the distance its 1.0 means
 uniform int fogged_DebugView;         // == Config.DebugView's ordinal; see fogged_apply
 uniform sampler2D fogged_Noise;       // the baked noise fields (NoiseField), on a unit of its own
+uniform sampler2D fogged_Columns;     // where sealed rooms' air runs up through the surface (RoomColumns), on a unit of its own
+uniform vec3 fogged_ColumnInfo;       // its corner (anchored as WorldOffset) and edge, 0 when nothing is cut
 uniform vec4 fogged_NoiseInfo;        // its anchored XZ origin, edge length in texels (0 = none this frame), cells per block
 
 // Camera-relative world position of this fragment, rebuilt from its depth. The pack's own varyings
@@ -170,6 +172,14 @@ void fogged_apply() {
             discard;
         }
         return;
+    }
+    // No surface or mist where a sealed room's air runs up through it, as fog_plane.fsh leaves out.
+    if (fogged_ColumnInfo.z > 0.0) {
+        vec2 col = floor(rel.xz + fogged_WorldOffset.xz - fogged_ColumnInfo.xy);
+        if (col.x >= 0.0 && col.y >= 0.0 && col.x < fogged_ColumnInfo.z && col.y < fogged_ColumnInfo.z
+                && texelFetch(fogged_Columns, ivec2(col), 0).r > 0.5 / 255.0) {
+            discard;
+        }
     }
     float vis = fogged_Mode == 1 ? fogged_planeVisibility(rel) : fogged_vaporVisibility(rel);
     if (vis < fogged_bayer(gl_FragCoord.xy, fogged_PixelSize)) {

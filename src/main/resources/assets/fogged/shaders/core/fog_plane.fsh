@@ -4,6 +4,11 @@
 
 uniform sampler2D Sampler0; // world-space waterline map (R = solid/entity dist, G = plant dist)
 uniform sampler2D Sampler1; // the baked noise fields (NoiseField); see fogged_field_sample.glsl
+uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
+uniform vec3 ColumnInfo;    // their corner (anchored as WorldOffset) and edge, 0 when none
+// 1 while drawing the murk's surface at a sealed room's air line (RoomSurfaces) rather than the plane:
+// each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
+uniform float LocalSurface;
 uniform sampler2D Sampler3; // scene depth snapshot (captured just before the plane) for soft edges
 uniform sampler2D Sampler4; // LOD depth snapshot (DhFarPass); see fogged_lod.glsl
 uniform sampler2D Sampler5; // DH's finished colour, with the far plane in it
@@ -88,6 +93,28 @@ const float FOAM_STEPS = 4.0;
 // fogged_dither.glsl, shared with the shader-pack path).
 #moj_import <fogged:fogged_dither.glsl>
 
+// Room air up through the surface (fogged_columnDepth -- see fogged_columns.glsl).
+#moj_import <fogged:fogged_columns.glsl>
+
+// A room's air-line face (LocalSurface): how far this pixel is from the face's edges on the sides that
+// are not surface (bits: north, east, south, west, then the corners north-east, south-east, south-west,
+// north-west), in blocks. Measured at the foam pixel's centre so the ring keeps to the foam grid. It
+// sees only its own block, so the ring runs a block wide at most.
+float localEdgeDist(vec2 xz, int bits) {
+    vec2 p = fogged_pixelSnap(xz) + 0.5 / FoamPixelsPerBlock;
+    vec2 f = p - floor(p);
+    float d = 8.0;
+    if ((bits & 1) != 0) d = min(d, f.y);
+    if ((bits & 2) != 0) d = min(d, 1.0 - f.x);
+    if ((bits & 4) != 0) d = min(d, 1.0 - f.y);
+    if ((bits & 8) != 0) d = min(d, f.x);
+    if ((bits & 16) != 0) d = min(d, length(f - vec2(1.0, 0.0)));
+    if ((bits & 32) != 0) d = min(d, length(f - vec2(1.0, 1.0)));
+    if ((bits & 64) != 0) d = min(d, length(f - vec2(0.0, 1.0)));
+    if ((bits & 128) != 0) d = min(d, length(f));
+    return d;
+}
+
 // Raw views of the buffers feeding the plane, selected by DebugView (== Config.DebugView's ordinal).
 vec3 debugColor(vec3 wl, float edge, float lum, float opacity, float entityHole) {
     if (DebugView == 1) {                 // FOAM
@@ -138,6 +165,12 @@ void main() {
     vec3 lodPos;
     bool lod = FarInner > 0.0 && fogged_lodAt(lodPos);
 
+    // No surface where a sealed room's air runs up through it: that column holds no murk. Whole block
+    // columns, so the cut keeps to the block grid.
+    if (fogged_columnDepth(worldXZ) > 0.0) {
+        discard;
+    }
+
     // Near-camera dither: the closer a fragment is to the eye, the more of its pixels are dropped, so
     // the surface opens into a chunky screen-door around the camera instead of snapping in as a hard
     // sheet at eye level when the head crosses it. A discard, not alpha, so it costs nothing in
@@ -154,7 +187,13 @@ void main() {
     // Foam edge: world-space distance to the nearest surface-crossing block/entity, ringed within
     // FoamWidth. World-space, so it never flickers with view angle (see fogged_foam.glsl for the
     // pixel snap and how the two rings combine).
-    vec3 wl = fogged_waterline(worldXZ); // R = crossing dist, G = plant dist, B = near-surface dist; also DebugView 5
+    vec3 wl; // R = crossing dist, G = plant dist, B = near-surface dist; also DebugView 5
+    if (LocalSurface > 0.5) {
+        wl = vec3(localEdgeDist(worldXZ, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
+        color.a = ColorModulator.a;
+    } else {
+        wl = fogged_waterline(worldXZ);
+    }
     float edge = fogged_foamEdge(wl);
     if (lod) {
         edge = max(edge, fogged_lodFoam(lodPos, relPos));

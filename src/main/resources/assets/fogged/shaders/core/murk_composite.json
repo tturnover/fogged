@@ -3,7 +3,8 @@
     "fragment": "fogged:murk_composite",
     "samplers": [
         { "name": "Sampler0" },
-        { "name": "Sampler1" }
+        { "name": "Sampler1" },
+        { "name": "Sampler2" }
     ],
     "attributes": [
         "Position"
@@ -20,6 +21,8 @@
         { "name": "PlaneFade", "type": "float", "count": 2, "values": [ 100000.0, 1000000.0 ] },
         { "name": "OpaqueValid", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "FogInside", "type": "float", "count": 1, "values": [ 1.0 ] },
-        { "name": "Darkness", "type": "float", "count": 1, "values": [ 0.0 ] }
+        { "name": "Darkness", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "ColumnTop", "type": "float", "count": 1, "values": [ 0.0 ] }
     ]
 }

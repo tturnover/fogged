@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -181,6 +182,10 @@ public final class MurkComposite {
         // As far as the surface itself reaches from this side (see the shader).
         float reach = FogPlaneRenderer.visibleReach(mc, camera, inside);
         shader.safeGetUniform("PlaneFade").set(reach * 0.8F, reach);
+        // Where sealed rooms' air runs up through the surface: the murk starts under that air.
+        Vec3 cam = camera.getPosition();
+        RoomColumns.apply(shader, cam.x, cam.z);
+        shader.safeGetUniform("ColumnTop").set((float) (FogBand.bandTopY(mc.level) + 1 - cam.y));
 
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);

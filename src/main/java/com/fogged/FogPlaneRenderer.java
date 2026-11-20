@@ -177,6 +177,8 @@ public class FogPlaneRenderer {
         long t0 = System.nanoTime();
         WaterlineMap.update(mc.level, cam, Mth.floor(surfaceY), mapBlocks, pack);
         lastMapMs = (System.nanoTime() - t0) / 1.0e6;
+        // Where sealed rooms' air runs up through the surface, which is then left out there.
+        RoomColumns.update(mc.level, cam);
 
         // Snapshot the scene depth BEFORE drawing the plane, so the plane and the vapour can soft-fade
         // against occluding geometry (the plane writes depth, so sampling the live depth buffer would
@@ -335,6 +337,9 @@ public class FogPlaneRenderer {
             DhFarPass.endFadeMask();
             RenderSystem.enableBlend();
         }
+        if (shader != null) {
+            drawRoomSurfaces(shader, mc, cam, fadeStart, fadeEnd, depthValid, savedFogStart, savedFogEnd, savedFogColor);
+        }
 
         mvStack.popMatrix();
         RenderSystem.applyModelViewMatrix();
@@ -353,6 +358,66 @@ public class FogPlaneRenderer {
         lastStageMs = (System.nanoTime() - stageStart) / 1.0e6;
         if (hud) {
             gpu.end();
+        }
+    }
+
+    // The murk's surface where it meets sealed rooms' air from below (RoomSurfaces): the plane's own
+    // draw at each height the faces stand at, its foam from the faces' edges (LocalSurface), and fogged
+    // as the camera's surroundings are -- the fog this frame was set up with -- rather than with the
+    // tighter fog the plane takes from inside the murk.
+    private static void drawRoomSurfaces(ShaderInstance shader, Minecraft mc, Vec3 cam, float fadeStart, float fadeEnd,
+            float depthValid, float fogStart, float fogEnd, float[] fogColor) {
+        it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> faces =
+                RoomSurfaces.faces(mc.level);
+        if (faces.isEmpty()) {
+            return;
+        }
+        float start = RenderSystem.getShaderFogStart();
+        float end = RenderSystem.getShaderFogEnd();
+        float[] color = RenderSystem.getShaderFogColor().clone();
+        RenderSystem.setShaderFogStart(fogStart);
+        RenderSystem.setShaderFogEnd(fogEnd);
+        RenderSystem.setShaderFogColor(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
+        float[] plane = Config.planeColor();
+        boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
+        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<it.unimi.dsi.fastutil.ints.IntArrayList> e
+                : faces.int2ObjectEntrySet()) {
+            int y = e.getIntKey();
+            boolean under = cam.y < y;
+            setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
+            shader.safeGetUniform("ColumnInfo").set(0.0F, 0.0F, 0.0F); // these are the air's own edge
+            shader.safeGetUniform("LocalSurface").set(1.0F);
+            int holes = softEdges ? gatherEntityHoles(mc.level, cam, y) : 0;
+            shader.safeGetUniform("EntityHoleCount").set(holes);
+            shader.safeGetUniform("EntityHoles").set(entityHoleBuf);
+            BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            roomFaces(bb, e.getValue(), cam, y, plane[0], plane[1], plane[2], false);
+            BufferUploader.drawWithShader(bb.buildOrThrow());
+        }
+        shader.safeGetUniform("LocalSurface").set(0.0F);
+        RenderSystem.setShaderFogStart(start);
+        RenderSystem.setShaderFogEnd(end);
+        RenderSystem.setShaderFogColor(color[0], color[1], color[2], color[3]);
+    }
+
+    // One height's faces (x, z, neighbour bits in threes) as camera-relative quads. The core path packs
+    // the neighbour bits into the vertex alpha for the shader; the pack path, whose colour is a texture,
+    // points every UV off the foam map's footprint instead, where it holds the bare plane colour.
+    private static void roomFaces(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList faces, Vec3 cam, int y,
+            float r, float g, float b, boolean pack) {
+        float ry = (float) (y - cam.y);
+        for (int i = 0; i < faces.size(); i += 3) {
+            float x0 = (float) (faces.getInt(i) - cam.x);
+            float z0 = (float) (faces.getInt(i + 1) - cam.z);
+            float a = faces.getInt(i + 2) / 255.0F;
+            float[][] corners = { {x0, z0}, {x0, z0 + 1.0F}, {x0 + 1.0F, z0 + 1.0F}, {x0 + 1.0F, z0} };
+            for (float[] c : corners) {
+                if (pack) {
+                    bb.addVertex(c[0], ry, c[1]).setUv(-1.0F, -1.0F).setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                } else {
+                    bb.addVertex(c[0], ry, c[1]).setColor(r, g, b, a);
+                }
+            }
         }
     }
 
@@ -392,6 +457,7 @@ public class FogPlaneRenderer {
         // through the murk. On the fogged side the revealed content is hidden by the murk fog.
         shader.safeGetUniform("HolesActive").set(holesActive);
         shader.safeGetUniform("FoamFog").set(foamFog);
+        RoomColumns.apply(shader, ax, az);
         DistantHorizonsCompatibility.applyUniforms(shader);
     }
 
@@ -689,21 +755,25 @@ public class FogPlaneRenderer {
         // World anchoring as the core path does it (see NOISE_ANCHOR there), for the waterline lookup.
         double ax = Math.rint(cam.x / NOISE_ANCHOR) * NOISE_ANCHOR;
         double az = Math.rint(cam.z / NOISE_ANCHOR) * NOISE_ANCHOR;
-        IrisCompatibility.draw(bb.buildOrThrow(), RenderSystem.getShader(), true, program -> {
-            IrisCompatibility.uniform1f(program, "fogged_PixelSize", pixelSize);
-            IrisCompatibility.uniform1i(program, "fogged_DebugView", Config.DEBUG_VIEW.get().ordinal());
-            IrisCompatibility.uniform3f(program, "fogged_WorldOffset", (float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
-            IrisCompatibility.sampler(program, "fogged_Waterline", WaterlineMap.textureId(), 1);
-            IrisCompatibility.uniform4f(program, "fogged_WaterlineInfo", (float) (WaterlineMap.originX() - ax),
-                    (float) (WaterlineMap.originZ() - az), (float) WaterlineMap.size(), WaterlineMap.MAX_DIST);
-            IrisCompatibility.uniform2f(program, "fogged_Fade", fadeStart, fadeEnd);
-            IrisCompatibility.uniform4f(program, "fogged_NearDither", nd[0], nd[1], nd[2], nd[3]);
-            IrisCompatibility.uniform1f(program, "fogged_HolesActive", below ? 1.0F : 0.0F);
-            IrisCompatibility.uniform1i(program, "fogged_HoleCount", holes);
-            IrisCompatibility.uniform4fv(program, "fogged_Holes", entityHoleBuf);
-            IrisCompatibility.uniform1f(program, "fogged_DepthValid", depthValid);
-            IrisCompatibility.sampler(program, "fogged_SceneDepth", SceneDepth.SCENE.depthTextureId(), 0);
-        });
+        IrisCompatibility.draw(bb.buildOrThrow(), RenderSystem.getShader(), true,
+                program -> packUniforms(program, cam, ax, az, fadeStart, fadeEnd, nd, pixelSize, below, holes, depthValid, true));
+
+        // The murk's surface at sealed rooms' air lines (see drawRoomSurfaces): bare plane colour here,
+        // without the foam the core path rings them with.
+        it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> faces =
+                RoomSurfaces.faces(mc.level);
+        boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
+        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<it.unimi.dsi.fastutil.ints.IntArrayList> e
+                : faces.int2ObjectEntrySet()) {
+            int y = e.getIntKey();
+            boolean under = cam.y < y;
+            int roomHoles = softEdges ? gatherEntityHoles(mc.level, cam, y) : 0;
+            BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            roomFaces(rb, e.getValue(), cam, y, 1.0F, 1.0F, 1.0F, true);
+            IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
+                    program -> packUniforms(program, cam, ax, az, fadeStart, fadeEnd, nd, pixelSize, under, roomHoles,
+                            depthValid, false));
+        }
 
         mvStack.popMatrix();
         RenderSystem.applyModelViewMatrix();
@@ -714,6 +784,31 @@ public class FogPlaneRenderer {
 
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    // The uniforms this mod's code spliced into the pack's program reads for the surface. `columns`
+    // leaves out where sealed rooms' air runs up through the surface (RoomColumns); a room's own air
+    // line is drawn without it.
+    private static void packUniforms(int program, Vec3 cam, double ax, double az, float fadeStart, float fadeEnd,
+            float[] nd, float pixelSize, boolean below, int holes, float depthValid, boolean columns) {
+        IrisCompatibility.uniform1f(program, "fogged_PixelSize", pixelSize);
+        IrisCompatibility.uniform1i(program, "fogged_DebugView", Config.DEBUG_VIEW.get().ordinal());
+        IrisCompatibility.uniform3f(program, "fogged_WorldOffset", (float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
+        IrisCompatibility.sampler(program, "fogged_Waterline", WaterlineMap.textureId(), 1);
+        IrisCompatibility.uniform4f(program, "fogged_WaterlineInfo", (float) (WaterlineMap.originX() - ax),
+                (float) (WaterlineMap.originZ() - az), (float) WaterlineMap.size(), WaterlineMap.MAX_DIST);
+        IrisCompatibility.uniform2f(program, "fogged_Fade", fadeStart, fadeEnd);
+        IrisCompatibility.uniform4f(program, "fogged_NearDither", nd[0], nd[1], nd[2], nd[3]);
+        IrisCompatibility.uniform1f(program, "fogged_HolesActive", below ? 1.0F : 0.0F);
+        IrisCompatibility.uniform1i(program, "fogged_HoleCount", holes);
+        IrisCompatibility.uniform4fv(program, "fogged_Holes", entityHoleBuf);
+        IrisCompatibility.uniform1f(program, "fogged_DepthValid", depthValid);
+        IrisCompatibility.sampler(program, "fogged_SceneDepth", SceneDepth.SCENE.depthTextureId(), 0);
+        if (columns) {
+            RoomColumns.applyToPack(program, ax, az);
+        } else {
+            IrisCompatibility.uniform3f(program, "fogged_ColumnInfo", 0.0F, 0.0F, 0.0F);
+        }
     }
 
     // Distance at which the world fades away on the camera's side, i.e. how far the plane (and the
