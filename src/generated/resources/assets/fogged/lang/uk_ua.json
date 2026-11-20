@@ -303,6 +303,7 @@
   "fogged.goggles.not_connected": "Не під'єднаний до компресора",
   "fogged.goggles.per_second_one": "%s блоків/с",
   "fogged.goggles.room": "Приміщення:",
+  "fogged.goggles.room_floor": " · до Y %s",
   "fogged.goggles.room_none": " 0/%2$s блоків",
   "fogged.goggles.room_value": " %s/%s блоків",
   "fogged.goggles.running": " %s, працюють %s",

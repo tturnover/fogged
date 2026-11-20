@@ -165,7 +165,16 @@ public final class AirCompressorCore {
     // The room grew past what the group can hold (capacity fell -- a compressor failed, power dropped):
     // it keeps the air nearest the outlets, up to what it can hold, and loses the rest slowly.
     private boolean shrinking;
+    private int shrinkTo = Integer.MAX_VALUE; // a shrinking room loses air down to this, or its capacity
     private int filterSignal;    // the comparator reading, see updateSignal
+    // The murk's top layer at the last fill (FogBand.bandTopY): the surface moving re-checks the room,
+    // and the cells it rose over were clean air already.
+    private int lastBandTop = Integer.MIN_VALUE;
+    // The last fill held only the top of the room: it was too big (capped) or spills below (spilled),
+    // the air reaching down to airFloor.
+    private boolean roomCapped;
+    private boolean roomSpilled;
+    private int airFloor = Integer.MAX_VALUE;
     private int stallTicks;     // ticks until a unit stalled by a blowout pumps again
 
     // --- Sharing a room: units whose outlets open into the same room work it as one (see elect). The
@@ -206,6 +215,7 @@ public final class AirCompressorCore {
     private int shownPolluted;   // their filters' average pollution, percent
     private int shownClogged;    // and how many are clogged
     private int shownStall;     // seconds until a stalled room's compressors pump again
+    private int shownFloor = Integer.MIN_VALUE; // how far down a partly held room's air reaches; MIN_VALUE: all of it
     /** Ticks between keeping the client's readout current. */
     private static final int READOUT_INTERVAL = 10;
 
@@ -330,13 +340,16 @@ public final class AirCompressorCore {
         // Capacity drifts with power; it only matters once it crosses the room: a held room that no
         // longer fits, or a room too big that might fit now.
         boolean capacityCrossed = ((state == State.SEALED || state == State.PRESSURIZING) && roomCapacity < roomVolume)
-                || (state == State.OVERSIZE && roomCapacity > checkedCapacity);
+                || ((state == State.OVERSIZE || roomCapped) && roomCapacity > checkedCapacity);
+        // The murk's surface moved: what lies under it, and so what the room holds, has changed.
+        int bandTop = com.fogged.FogBand.bandTopY(level);
+        boolean surfaceMoved = lastBandTop != Integer.MIN_VALUE && bandTop != lastBandTop;
         // A room that is not holding is looked at every second, so shutting the hole (a door swung to)
         // seals it quickly even where no block-change event says so -- as on a Sable ship, whose blocks
         // can change without one; a ship's room is checked that often throughout, for the same reason.
         // So is one that another frame walls in: a ship lifting off the room it roofs changes no block.
         int every = state == State.SEALED && !space.onShip() && !space.foreign() ? RECHECK_INTERVAL : FAST_RECHECK;
-        boolean recheck = dirty || capacityCrossed
+        boolean recheck = dirty || capacityCrossed || surfaceMoved
                 || level.getGameTime() % every == Math.floorMod(pos().asLong(), every);
         if (retryIn > 0) {
             recheck = --retryIn == 0;
@@ -378,7 +391,7 @@ public final class AirCompressorCore {
             pressurize(level, mates);
         }
         if (shrinking && state == State.OVERSIZE) {
-            drainTo(Config.COMPRESSOR_DRAIN_RATE.get(), Math.max(0, roomCapacity));
+            drainTo(Config.COMPRESSOR_DRAIN_RATE.get(), Math.max(0, Math.min(roomCapacity, shrinkTo)));
         }
         emit(level);
         // A draining or shrinking room is still a sealed room: saved with the world, to go on after a load.
@@ -962,7 +975,7 @@ public final class AirCompressorCore {
         // It looks on as far as every other compressor about could add -- a room too big for this group
         // alone may hold another compressor past where its capacity stopped the fill.
         AirFill reach = result;
-        if (!mates.isEmpty() || result.result() == AirFill.Result.OVERSIZE) {
+        if (!mates.isEmpty() || result.result() == AirFill.Result.OVERSIZE || result.capped()) {
             AirFill own = AirFill.run(level, ownSeeds,
                     Math.max(1, limit + othersCapacity(level, mates) - allDucts.size()));
             if (own.result() != AirFill.Result.UNLOADED) {
@@ -982,32 +995,87 @@ public final class AirCompressorCore {
         space.watch(result, watched);
         space.foreign(result.foreign());
         switch (result.result()) {
-            case SEALED -> {
-                if (intakesInside(result.order(), mates)) {
+            case SEALED, PARTIAL -> {
+                LongArrayList air = result.air();
+                if (intakesInside(air, mates)) {
                     flood(State.NO_INTAKE); // drawing the room's own air back in: nothing clean comes in
                     return;
                 }
-                LongArrayList order = new LongArrayList(allDucts.size() + result.order().size());
+                LongArrayList order = new LongArrayList(allDucts.size() + air.size());
                 for (BlockPos d : allDucts) {
                     order.add(d.asLong());
                 }
-                order.addAll(result.order());
+                order.addAll(air);
+                LongOpenHashSet room = new LongOpenHashSet(order);
+                LongOpenHashSet cells = space.cells();
+                // A room that held air and still does, in part at least. A stalled one held on to what was
+                // left of its air through the stall.
+                boolean held = state == State.SEALED || state == State.PRESSURIZING || draining || shrinking
+                        || (state == State.STALLED && !cells.isEmpty());
+                int bandBefore = lastBandTop;
+                lastBandTop = com.fogged.FogBand.bandTopY(level);
+                roomCapped = result.capped();
+                roomSpilled = result.spilled();
+                airFloor = result.airFloorY();
+                boolean savedWasSealed = savedState == State.SEALED;
+                savedState = State.OFF;
+                if (held && result.capped()) {
+                    // Too big for what the group holds now: keep what is in, and lose what lies past the
+                    // capacity slowly, from the bottom up (see tickController).
+                    LongArrayList stale = new LongArrayList();
+                    for (long c : cells) {
+                        if (!room.contains(c)) {
+                            stale.add(c);
+                        }
+                    }
+                    if (!stale.isEmpty()) {
+                        stale.sort((a, b) -> Integer.compare(BlockPos.getY(b), BlockPos.getY(a)));
+                        LongArrayList keep = new LongArrayList(order);
+                        keep.addAll(stale);
+                        roomOrder = keep;
+                        roomVolume = order.size();
+                        drainCursor = 0;
+                        shrinking = true;
+                        draining = false;
+                        pending = new LongArrayList();
+                        cursor = 0;
+                        leakPath = new long[0];
+                        shrinkTo = order.size();
+                        setState(State.OVERSIZE);
+                        return;
+                    }
+                }
                 roomVolume = order.size();
                 roomOrder = order;
                 drainCursor = 0;
-                LongOpenHashSet cells = space.cells();
-                if (savedState == State.SEALED) {
+                if (savedWasSealed) {
                     // Saved sealed and found sealed again on load: the air never left, so it is not
                     // pumped in again -- a base under the murk is breathable the moment it loads.
                     cells.addAll(order);
-                } else if (state == State.SEALED || state == State.PRESSURIZING || draining || shrinking) {
-                    // Still sealed: keep the air already in, drop what was walled off, carry on with the rest.
-                    LongOpenHashSet room = new LongOpenHashSet(order);
+                } else if (held) {
+                    // Still sealed: keep the air already in, drop what was walled off -- or, where the room
+                    // now spills into the murk lower down (a door opened at the floor), what lies under
+                    // the way out, which goes all at once, as a blowout does.
+                    int before = cells.size();
                     cells.removeIf((java.util.function.LongPredicate) c -> !room.contains(c));
+                    int lost = before - cells.size();
+                    if (result.spilled() && lost > 0) {
+                        leakPath = result.leakPath();
+                        stall(level, lost);
+                    }
+                    // The surface rose over part of the room: the air there was clean already, and the
+                    // murk cannot get into a room shut against it.
+                    if (!space.onShip() && bandBefore != Integer.MIN_VALUE && lastBandTop > bandBefore) {
+                        for (int i = 0; i < order.size(); i++) {
+                            long c = order.getLong(i);
+                            if (BlockPos.getY(c) > bandBefore) {
+                                cells.add(c);
+                            }
+                        }
+                    }
                 } else {
                     cells.clear();
                 }
-                savedState = State.OFF;
                 pending = new LongArrayList(order.size());
                 for (int i = 0; i < order.size(); i++) {
                     long c = order.getLong(i);
@@ -1016,8 +1084,13 @@ public final class AirCompressorCore {
                     }
                 }
                 cursor = 0;
-                leakPath = new long[0];
+                if (!(result.spilled() && stallTicks > 0)) {
+                    leakPath = new long[0];
+                }
                 shrinking = false;
+                if (stallTicks > 0) {
+                    return; // stalled by the air it just lost: STALLED until it spools back up
+                }
                 setState(pending.isEmpty() ? State.SEALED : State.PRESSURIZING);
             }
             case LEAK -> {
@@ -1034,6 +1107,7 @@ public final class AirCompressorCore {
                         || state == State.OVERSIZE || draining || shrinking);
                 if (held) {
                     shrinking = true;
+                    shrinkTo = Integer.MAX_VALUE;
                     draining = false;
                     pending = new LongArrayList();
                     cursor = 0;
@@ -1156,6 +1230,10 @@ public final class AirCompressorCore {
     private void flood(State why) {
         draining = false;
         shrinking = false;
+        shrinkTo = Integer.MAX_VALUE;
+        roomCapped = false;
+        roomSpilled = false;
+        airFloor = Integer.MAX_VALUE;
         roomOrder = new LongArrayList();
         drainCursor = 0;
         if (space != null) {
@@ -1361,6 +1439,9 @@ public final class AirCompressorCore {
         }
         tag.putInt("Running", running);
         tag.putInt("Stall", (h.stallTicks + 19) / 20);
+        // How far down the air reaches, for a room that holds only the top of itself.
+        tag.putInt("Floor", (h.roomCapped || h.roomSpilled) && h.airFloor != Integer.MAX_VALUE
+                ? h.airFloor : Integer.MIN_VALUE);
     }
 
     /** Read what {@link #writeClient} wrote. */
@@ -1380,6 +1461,7 @@ public final class AirCompressorCore {
         shownPolluted = tag.getInt("Polluted");
         shownClogged = tag.getInt("Clogged");
         shownStall = tag.getInt("Stall");
+        shownFloor = tag.contains("Floor") ? tag.getInt("Floor") : Integer.MIN_VALUE;
     }
 
     /**
@@ -1417,7 +1499,11 @@ public final class AirCompressorCore {
         pair(tooltip, "fogged.goggles.room", net.minecraft.network.chat.Component.translatable(
                 c.shownVolume > 0 ? "fogged.goggles.room_value" : "fogged.goggles.room_none",
                 amount(c.shownVolume), amount(c.shownCapacity))
-                .withStyle(c.shownVolume > c.shownCapacity ? gold : aqua));
+                .withStyle(c.shownVolume > c.shownCapacity ? gold : aqua)
+                .append(c.shownFloor == Integer.MIN_VALUE || c.shownVolume <= 0
+                        ? net.minecraft.network.chat.Component.empty()
+                        : net.minecraft.network.chat.Component.translatable("fogged.goggles.room_floor", c.shownFloor)
+                                .withStyle(gray)));
         // How full it is, only while that is news: filling up, or losing air.
         if (c.shownVolume > 0 && c.shownHeld < c.shownVolume) {
             pair(tooltip, "fogged.goggles.air", net.minecraft.network.chat.Component.translatable(

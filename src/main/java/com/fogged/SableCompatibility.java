@@ -250,6 +250,16 @@ final class SableCompatibility {
         }
 
         @Override
+        public double worldY(BlockPos pos) {
+            return own == null ? pos.getY() + 0.5 : world(pos).y;
+        }
+
+        @Override
+        public boolean onShip() {
+            return own != null;
+        }
+
+        @Override
         public boolean ownHas(BlockPos pos) {
             // A plot chunk that was never made holds nothing; asking the level for it would say it is
             // not loaded and stall the fill for good.

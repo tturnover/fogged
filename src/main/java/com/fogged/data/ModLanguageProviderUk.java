@@ -50,6 +50,7 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.goggles.losing_rate", ", втрачає %s/с");
         add("fogged.goggles.stall_left", ", ще %s");
         add("fogged.goggles.room_value", " %s/%s блоків");
+        add("fogged.goggles.room_floor", " · до Y %s");
         add("fogged.goggles.room_none", " 0/%2$s блоків");
         add("fogged.goggles.air", "Повітря:");
         add("fogged.goggles.air_value", " заповнено на %s%%");

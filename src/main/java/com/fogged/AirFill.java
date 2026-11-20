@@ -7,13 +7,18 @@ import java.util.List;
 import com.fogged.registry.ModTags;
 
 import it.unimi.dsi.fastutil.doubles.DoubleList;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ByteOpenHashMap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +33,7 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
  * The flood fill behind an airtight space: from the cells in front of a compressor's outlet, spread
- * through every neighbouring cell the air can reach, and report whether it stayed shut in.
+ * through every neighbouring cell the air can reach, and work out how much of it the air can hold.
  *
  * <p>Air crosses from one cell into the next unless either block closes that face with its
  * <em>collision</em> shape: the leaving cell's face on that side, or the entering cell's opposite
@@ -41,11 +46,30 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
  * <p>This is Starship EVO's life-support idea -- release air and see whether it gets out -- with an
  * exact fill instead of molecules bouncing in a box, so an L-shaped room is as tight as a square one.
  *
- * <p>The fill fails as a {@link Result#LEAK} the moment it reaches a cell open to the sky or the edge
- * of the world, stops as {@link Result#UNLOADED} at a chunk that is not loaded (there is no telling
- * what is in it yet), and fails as {@link Result#OVERSIZE} once it holds
- * more cells than the compressor can keep: a cave or an open valley is just a very big room. Either way
- * the room floods. Runs on the server thread only.
+ * <h2>The murk is heavier than air</h2>
+ * The murk lies under its surface ({@link FogBand#surfaceY}) like a heavy liquid, and the air sits on
+ * it the way air sits in a diving bell. So the fill goes highest cell first: the air collects under the
+ * ceiling and works its way down, and what it can hold follows from where it would get out.
+ * <ul>
+ * <li>A cell under the open sky below the surface is a way into the murk outside -- unless the murk
+ * over it is walled in at the surface, a shaft or a pit whose walls stand clear of the murk (see
+ * {@link #opensToMurk}). Reached at height {@code L}, the air spills out there: the room keeps what it
+ * holds above {@code L} ({@link Result#PARTIAL}, {@link #spilled()}). A moonpool in the floor holds the
+ * air down to its lip; a door opened at the floor keeps the air above the door's top; a hole in the
+ * roof keeps nothing ({@link Result#LEAK}).</li>
+ * <li>Above the surface the air is clean anyway: those cells are walked to learn the room's shape but
+ * neither held nor counted against capacity. One open to the sky there <em>vents</em> the room to the
+ * open air, so a shaft standing out of the murk can be pumped clear. A vented room with any way into
+ * the murk floods outright: the murk comes up inside it to its own level, as water does in a U-tube.</li>
+ * <li>Too big for the compressors, a room holds the air down as far as their capacity reaches, a whole
+ * layer at a time so its air line stays flat ({@link #capped()}); a room whose top layer alone is too
+ * big is {@link Result#OVERSIZE}.</li>
+ * </ul>
+ * Outside a fogged dimension there is no surface: nothing vents, and every way out to the sky is a way
+ * out, as it always was.
+ *
+ * <p>The fill stops as {@link Result#UNLOADED} at a chunk that is not loaded (there is no telling what
+ * is in it yet). Runs on the server thread only.
  *
  * <h2>Other frames</h2>
  * With Sable loaded, the blocks around a room need not all be in one frame: a ship can be parked in a
@@ -56,17 +80,24 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
  * cell under the open sky of its own frame still counts as covered while another frame's block stands
  * over it. A segment test cannot slip through a closed shell however the frames are turned against each
  * other, so a dome of ship blocks over a world room seals it as a roof of world blocks would. Outside
- * its own plot a ship's frame holds nothing: there its air is bounded by the other frames alone.
+ * its own plot a ship's frame holds nothing: there its air is bounded by the other frames alone. A
+ * ship's cells are ordered and judged against the surface by their height in the world; the walled-in
+ * surface test is not made on a ship, where any way out to its sky under the surface is a way out.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirFill {
 
     public enum Result {
-        /** Shut in and within capacity: {@link #order()} is the room. */
+        /** Shut in and within capacity: {@link #air()} is the room, all of it. */
         SEALED,
-        /** Escaped to the sky or into the unknown: {@link #leakPath()} leads from the outlet to the hole. */
+        /**
+         * The room holds air above a line: it spills into the murk lower down ({@link #spilled()}), or
+         * is bigger than the compressors can hold ({@link #capped()}). {@link #air()} is what it holds.
+         */
+        PARTIAL,
+        /** Nothing held: {@link #leakPath()} leads from the outlet to the hole. */
         LEAK,
-        /** Bigger than the compressor can hold. */
+        /** Bigger than the compressor can hold, its top layer alone. */
         OVERSIZE,
         /** Every outlet cell is walled off: there is no room in front of the compressor at all. */
         BLOCKED,
@@ -75,6 +106,12 @@ public final class AirFill {
     }
 
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final Direction[] DOWN_ONLY = { Direction.DOWN };
+
+    /** Cells of murk surface walled in this far or less are a shaft's; more, the murk outside. */
+    static final int SURFACE_ENCLOSURE_LIMIT = 1024;
+    /** The fewest cells above the surface a fill walks before it takes what is up there for open air. */
+    private static final int MIN_ABOVE_BUDGET = 64;
 
     // Bit per Direction ordinal: whether the state's collision shape covers that face completely.
     // Kept per state, and only for blocks whose shape is fixed; a dynamic-shape block is asked each time.
@@ -82,20 +119,28 @@ public final class AirFill {
 
     private final Result result;
     private final LongArrayList order;
+    private final LongArrayList air;
     private final Long2LongOpenHashMap parent;
     private final long leakFrom;
     private final long leakTo;
-
     private final boolean foreign;
+    private final boolean spilled;
+    private final boolean capped;
+    private final boolean vented;
+    private final int airFloor;
 
-    private AirFill(Result result, LongArrayList order, Long2LongOpenHashMap parent, long leakFrom, long leakTo,
-            boolean foreign) {
-        this.foreign = foreign;
+    private AirFill(Result result, Walk w, LongArrayList air, long leakFrom, long leakTo) {
         this.result = result;
-        this.order = order;
-        this.parent = parent;
+        this.order = w.order;
+        this.air = air;
+        this.parent = w.parent;
         this.leakFrom = leakFrom;
         this.leakTo = leakTo;
+        this.foreign = w.foreign;
+        this.spilled = result == Result.PARTIAL && w.spilled;
+        this.capped = result == Result.PARTIAL && w.capped;
+        this.vented = w.vented;
+        this.airFloor = w.floorAbove(air == w.airCells ? Integer.MIN_VALUE : w.keptAbove);
     }
 
     /**
@@ -109,6 +154,12 @@ public final class AirFill {
      * Sable sub-level but the fill's own. All positions are cells of the fill's own frame.
      */
     interface Others {
+        /** World-space height of the centre of the fill's own cell {@code pos}. */
+        double worldY(BlockPos pos);
+
+        /** Whether the fill's own frame is a ship's plot, not the world. */
+        boolean onShip();
+
         /** Whether the fill's own frame has anything at {@code pos}; outside it, the cell is empty air. */
         boolean ownHas(BlockPos pos);
 
@@ -127,85 +178,293 @@ public final class AirFill {
 
     private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
 
-    /** Flood the air in from {@code seeds} up to {@code capacity} cells. */
+    /**
+     * The cells waiting to be walked, highest first: one first-in first-out queue per whole block of
+     * world height, so cells at one height go in the order they were reached.
+     */
+    private static final class HeightQueue {
+        private final Int2ObjectOpenHashMap<LongArrayFIFOQueue> buckets = new Int2ObjectOpenHashMap<>();
+        private int top = Integer.MIN_VALUE;
+        private int size;
+        /** The height of the cell last taken. */
+        int level;
+
+        void add(long cell, int level) {
+            LongArrayFIFOQueue q = buckets.get(level);
+            if (q == null) {
+                q = new LongArrayFIFOQueue();
+                buckets.put(level, q);
+            }
+            q.enqueue(cell);
+            top = Math.max(top, level);
+            size++;
+        }
+
+        boolean isEmpty() {
+            return size == 0;
+        }
+
+        long take() {
+            while (true) {
+                LongArrayFIFOQueue q = buckets.get(top);
+                if (q != null && !q.isEmpty()) {
+                    size--;
+                    level = top;
+                    return q.dequeueLong();
+                }
+                top--; // neighbours differ by a block or two in height, so the gaps are short
+            }
+        }
+    }
+
+    /** One fill's working state. */
+    private static final class Walk {
+        final Level level;
+        final Others others;
+        final double surface;
+        final boolean ship;
+        final LongArrayList order = new LongArrayList();
+        final Long2LongOpenHashMap parent = new Long2LongOpenHashMap();
+        final HeightQueue queue = new HeightQueue();
+        // The cells the air holds as walked so far, with the height of each.
+        final LongArrayList airCells = new LongArrayList();
+        final IntArrayList airLevels = new IntArrayList();
+        // Per cell of the murk's top layer the shaft test has seen: 1 open murk, 0 walled in.
+        final Long2ByteOpenHashMap surfaceCells = new Long2ByteOpenHashMap();
+        boolean foreign;
+        boolean vented;
+        boolean spilled;
+        boolean capped;
+
+        Walk(Level level, Others others) {
+            this.level = level;
+            this.others = others;
+            this.ship = others != null && others.onShip();
+            this.surface = Config.dimensionEnabled(level) ? FogBand.surfaceY(level) : Double.POSITIVE_INFINITY;
+            parent.defaultReturnValue(Long.MIN_VALUE);
+            surfaceCells.defaultReturnValue((byte) -1);
+        }
+
+        double worldY(BlockPos pos) {
+            return others == null ? pos.getY() + 0.5 : others.worldY(pos);
+        }
+
+        int levelOf(BlockPos pos) {
+            return Mth.floor(worldY(pos));
+        }
+
+        // The height the last airAbove kept above.
+        int keptAbove = Integer.MIN_VALUE;
+
+        // The lowest height of the cells held above `level`.
+        int floorAbove(int level) {
+            int floor = Integer.MAX_VALUE;
+            for (int i = 0; i < airLevels.size(); i++) {
+                int l = airLevels.getInt(i);
+                if (l > level) {
+                    floor = Math.min(floor, l);
+                }
+            }
+            return floor;
+        }
+
+        // The cells held above `level`, in the order the air reached them.
+        LongArrayList airAbove(int level) {
+            keptAbove = level;
+            LongArrayList out = new LongArrayList();
+            for (int i = 0; i < airCells.size(); i++) {
+                if (airLevels.getInt(i) > level) {
+                    out.add(airCells.getLong(i));
+                }
+            }
+            return out;
+        }
+    }
+
+    /** Flood the air in from {@code seeds}, holding up to {@code capacity} cells of it. */
     public static AirFill run(Level level, Collection<Seed> seeds, int capacity) {
         Others others = SABLE && !seeds.isEmpty() ? SableCompatibility.frames(level, seeds, capacity) : null;
-        boolean foreign = false;
-        LongArrayList order = new LongArrayList();
-        Long2LongOpenHashMap parent = new Long2LongOpenHashMap();
-        parent.defaultReturnValue(Long.MIN_VALUE);
-        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        Walk w = new Walk(level, others);
+        HeightQueue queue = w.queue;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+        int aboveBudget = Math.max(capacity, MIN_ABOVE_BUDGET);
+        int above = 0;
+        int held = 0;
 
         for (Seed s : seeds) {
             BlockPos seed = s.pos();
             long key = seed.asLong();
-            if (parent.containsKey(key)) {
+            if (w.parent.containsKey(key)) {
                 continue;
             }
             if (!loaded(level, others, seed)) {
-                return new AirFill(Result.UNLOADED, order, parent, key, key, foreign);
+                return new AirFill(Result.UNLOADED, w, new LongArrayList(), key, key);
             }
             if (closes(level, seed, stateAt(level, others, seed), s.into().getOpposite())) {
                 continue; // a wall right against the outlet: this seed is no way in
             }
             if (others != null && others.occupied(seed)) {
-                foreign = true;
+                w.foreign = true;
                 continue; // another frame's block right against it: no way in either
             }
-            parent.put(key, key); // a seed is its own parent: the leak path stops here
-            order.add(key);
-            queue.enqueue(key);
+            w.parent.put(key, key); // a seed is its own parent: the leak path stops here
+            queue.add(key, w.levelOf(seed));
         }
-        if (order.isEmpty()) {
-            return new AirFill(Result.BLOCKED, order, parent, 0L, 0L, foreign);
+        if (queue.isEmpty()) {
+            return new AirFill(Result.BLOCKED, w, new LongArrayList(), 0L, 0L);
         }
 
         while (!queue.isEmpty()) {
-            long cur = queue.dequeueLong();
+            long cur = queue.take();
+            int lv = queue.level;
             at.set(cur);
-            if (escapes(level, others, at)) {
-                if (others != null && others.covered(at)) {
-                    foreign = true; // open in its own frame, but under another's roof
-                } else {
-                    // Out under the sky: the way out is straight up, so the leak sprays from here upward.
-                    return new AirFill(Result.LEAK, order, parent, cur, BlockPos.offset(cur, Direction.UP), foreign);
+            w.order.add(cur);
+            boolean open = escapes(level, others, at);
+            if (open && others != null && others.covered(at)) {
+                w.foreign = true; // open in its own frame, but under another's roof
+                open = false;
+            }
+            Direction[] ways = DIRECTIONS;
+            if (w.worldY(at) >= w.surface) {
+                // Clean air already: walked for the room's shape, never held.
+                if (open) {
+                    w.vented = true;
+                    ways = DOWN_ONLY; // out in the open air: only back down into whatever is below
+                } else if (++above > aboveBudget) {
+                    w.vented = true; // a building this big is as good as the open air
+                    continue;
                 }
+            } else {
+                if (open) {
+                    byte murk = w.ship ? 1 : opensToMurk(w, at);
+                    if (murk < 0) {
+                        return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, cur);
+                    }
+                    if (murk > 0) {
+                        // Out into the murk: the air holds above here, if anything does.
+                        long up = BlockPos.offset(cur, Direction.UP);
+                        LongArrayList kept = w.vented ? new LongArrayList() : w.airAbove(lv);
+                        if (kept.isEmpty()) {
+                            return new AirFill(Result.LEAK, w, kept, cur, up);
+                        }
+                        w.spilled = true;
+                        return new AirFill(Result.PARTIAL, w, kept, cur, up);
+                    }
+                }
+                if (++held > capacity) {
+                    // As much as the compressors hold, a whole layer at a time.
+                    LongArrayList kept = w.airAbove(lv);
+                    if (kept.isEmpty()) {
+                        return new AirFill(Result.OVERSIZE, w, kept, cur, cur);
+                    }
+                    w.capped = true;
+                    return new AirFill(Result.PARTIAL, w, kept, cur, cur);
+                }
+                w.airCells.add(cur);
+                w.airLevels.add(lv);
             }
             BlockState here = stateAt(level, others, at);
-            for (Direction d : DIRECTIONS) {
+            for (Direction d : ways) {
                 if (closes(level, at, here, d)) {
                     continue;
                 }
                 next.setWithOffset(at, d);
                 long key = next.asLong();
-                if (parent.containsKey(key)) {
+                if (w.parent.containsKey(key)) {
                     continue;
                 }
-                if (next.getY() < level.getMinBuildHeight() || next.getY() >= level.getMaxBuildHeight()) {
-                    return new AirFill(Result.LEAK, order, parent, cur, key, foreign);
+                if (next.getY() < level.getMinBuildHeight()) {
+                    return new AirFill(Result.LEAK, w, new LongArrayList(), cur, key);
+                }
+                if (next.getY() >= level.getMaxBuildHeight()) {
+                    w.vented = true; // out of the top of the world: the open air
+                    continue;
                 }
                 if (!loaded(level, others, next)) {
-                    return new AirFill(Result.UNLOADED, order, parent, cur, key, foreign);
+                    return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, key);
                 }
                 if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
                     continue;
                 }
                 if (others != null && others.blocks(at, next)) {
-                    foreign = true;
+                    w.foreign = true;
                     continue;
                 }
-                parent.put(key, cur);
-                order.add(key);
-                if (order.size() > capacity) {
-                    return new AirFill(Result.OVERSIZE, order, parent, cur, key, foreign);
+                w.parent.put(key, cur);
+                queue.add(key, w.levelOf(next));
+            }
+        }
+        // Nothing under the surface to hold: a room wholly above it is sealed with nothing to do, while
+        // air let out into the open above it has simply gone.
+        return new AirFill(w.airCells.isEmpty() && w.vented ? Result.LEAK : Result.SEALED, w, w.airCells, 0L, 0L);
+    }
+
+    /**
+     * Whether the murk over {@code pos} -- a cell of the world under the open sky, below the surface --
+     * is the murk outside, rather than murk walled in at the surface by a shaft or a pit whose sides
+     * stand clear of it. The cell's column is open all the way up, so it meets the murk's top layer
+     * ({@link FogBand#bandTopY}); spread through that layer from there, sideways only: walled in within
+     * {@link #SURFACE_ENCLOSURE_LIMIT} cells, it is a shaft's. 1 for the murk outside, 0 walled in, -1
+     * when the layer runs into a chunk that is not loaded.
+     */
+    private static byte opensToMurk(Walk w, BlockPos pos) {
+        Level level = w.level;
+        int top = FogBand.bandTopY(level);
+        if (top < level.getMinBuildHeight() || top >= level.getMaxBuildHeight()) {
+            return 1;
+        }
+        long start = BlockPos.asLong(pos.getX(), top, pos.getZ());
+        byte known = w.surfaceCells.get(start);
+        if (known >= 0) {
+            return known;
+        }
+        LongOpenHashSet seen = new LongOpenHashSet();
+        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+        seen.add(start);
+        queue.enqueue(start);
+        byte answer = 0;
+        search:
+        while (!queue.isEmpty()) {
+            long cur = queue.dequeueLong();
+            byte met = w.surfaceCells.get(cur);
+            if (met >= 0) {
+                answer = met; // joins a stretch of surface already judged
+                break;
+            }
+            at.set(cur);
+            BlockState here = level.getBlockState(at);
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (closes(level, at, here, d)) {
+                    continue;
+                }
+                next.setWithOffset(at, d);
+                long key = next.asLong();
+                if (seen.contains(key)) {
+                    continue;
+                }
+                if (!level.isLoaded(next)) {
+                    return -1;
+                }
+                if (closes(level, next, level.getBlockState(next), d.getOpposite())) {
+                    continue;
+                }
+                seen.add(key);
+                if (seen.size() > SURFACE_ENCLOSURE_LIMIT) {
+                    answer = 1;
+                    break search;
                 }
                 queue.enqueue(key);
             }
         }
-        return new AirFill(Result.SEALED, order, parent, 0L, 0L, foreign);
+        for (long c : seen) {
+            w.surfaceCells.put(c, answer);
+        }
+        return answer;
     }
+
 
     // The fill's own block at pos: air where its own frame has nothing (a ship's frame past its plot).
     private static BlockState stateAt(Level level, Others others, BlockPos pos) {
@@ -328,9 +587,40 @@ public final class AirFill {
         return foreign;
     }
 
-    /** Every cell reached, in the order the air reached them: seeds first, then outward. */
+    /**
+     * Every cell walked, highest first: the air held, what it passed through on the way, and the clean
+     * air above the surface. What a room watches for changes, and where other compressors are found.
+     */
     public LongArrayList order() {
         return order;
+    }
+
+    /**
+     * The cells the air holds: every cell walked under the surface, down to where it spills or the
+     * capacity ends. In the order the air reached them, so from the top down.
+     */
+    public LongArrayList air() {
+        return air;
+    }
+
+    /** A {@link Result#PARTIAL} room open into the murk below: it holds only what lies above the way out. */
+    public boolean spilled() {
+        return spilled;
+    }
+
+    /** A {@link Result#PARTIAL} room bigger than the capacity it ran with: it holds the top of itself. */
+    public boolean capped() {
+        return capped;
+    }
+
+    /** Whether the room is open to the clean air above the surface somewhere. */
+    public boolean vented() {
+        return vented;
+    }
+
+    /** The lowest height, in whole blocks of the world, of any cell the air holds; MAX_VALUE with none. */
+    public int airFloorY() {
+        return airFloor;
     }
 
     /** The cell the air came from on its way into {@code cell}; a seed is its own parent. */
@@ -339,11 +629,12 @@ public final class AirFill {
     }
 
     /**
-     * For a {@link Result#LEAK}: the cells from an outlet seed to the hole, ending with the last cell
-     * still inside followed by the first cell outside. Empty for any other result.
+     * For a {@link Result#LEAK}, or a room that {@link #spilled()}: the cells from an outlet seed to the
+     * hole, ending with the last cell still inside followed by the first cell outside. Empty for any
+     * other result.
      */
     public long[] leakPath() {
-        if (result != Result.LEAK) {
+        if (result != Result.LEAK && !spilled) {
             return new long[0];
         }
         LongArrayList path = new LongArrayList();

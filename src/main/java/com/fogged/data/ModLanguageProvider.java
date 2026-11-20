@@ -46,6 +46,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.goggles.losing_rate", ", losing %s/s");
         add("fogged.goggles.stall_left", ", %s to go");
         add("fogged.goggles.room_value", " %s/%s blocks");
+        add("fogged.goggles.room_floor", " · down to Y %s");
         add("fogged.goggles.room_none", " 0/%2$s blocks");
         add("fogged.goggles.air", "Air:");
         add("fogged.goggles.air_value", " %s%% full");

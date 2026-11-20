@@ -595,8 +595,9 @@ public class Config {
 
     public static final ModConfigSpec.IntValue COMPRESSOR_VOLUME = COMMON
             .comment("Blocks of room one compressor holds at full power; several opening into one room add",
-                    "up (two hold 200 at the default). A room bigger than the compressors",
-                    "holds counts as leaking.")
+                    "up (two hold 200 at the default). A room bigger than the compressors hold",
+                    "keeps air in its top, down as far as they reach; only the space under the murk's",
+                    "surface counts.")
             .defineInRange("compressorVolumePerFace", 100, 8, 1_000_000);
 
     public static final ModConfigSpec.IntValue COMPRESSOR_FILL_RATE = COMMON

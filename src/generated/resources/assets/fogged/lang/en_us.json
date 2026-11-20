@@ -303,6 +303,7 @@
   "fogged.goggles.not_connected": "Not connected to a compressor",
   "fogged.goggles.per_second_one": "%s blocks/s",
   "fogged.goggles.room": "Room:",
+  "fogged.goggles.room_floor": " · down to Y %s",
   "fogged.goggles.room_none": " 0/%2$s blocks",
   "fogged.goggles.room_value": " %s/%s blocks",
   "fogged.goggles.running": " %s, %s running",
