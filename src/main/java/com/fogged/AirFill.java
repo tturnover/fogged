@@ -286,6 +286,11 @@ public final class AirFill {
         int aboveBudget = Math.max(capacity, MIN_ABOVE_BUDGET);
         int above = 0;
         int held = 0;
+        // Cells walked under the surface, per whole block of height: what a layer and everything over
+        // it comes to. Only that counts against the capacity -- not the way the air rose up to the
+        // ceiling from an outlet lower down, which it does not keep.
+        it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap perLevel = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+        int walkLimit = capacity * 4 + SURFACE_ENCLOSURE_LIMIT;
 
         for (Seed s : seeds) {
             BlockPos seed = s.pos();
@@ -347,7 +352,14 @@ public final class AirFill {
                         return new AirFill(Result.PARTIAL, w, kept, cur, up);
                     }
                 }
-                if (++held > capacity) {
+                perLevel.addTo(lv, 1);
+                int fromHere = 0;
+                for (it.unimi.dsi.fastutil.ints.Int2IntMap.Entry e : perLevel.int2IntEntrySet()) {
+                    if (e.getIntKey() >= lv) {
+                        fromHere += e.getIntValue();
+                    }
+                }
+                if (fromHere > capacity || ++held > walkLimit) {
                     // As much as the compressors hold, a whole layer at a time.
                     LongArrayList kept = w.airAbove(lv);
                     if (kept.isEmpty()) {
