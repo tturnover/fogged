@@ -87,6 +87,9 @@ public final class MurkMotes {
             if (AirtightView.inRoom(at)) {
                 continue; // a sealed room's air is clean
             }
+            if (at.getY() > FogBand.bandTopY(level) && AirtightView.surfaceOverRoom(level, x, z)) {
+                continue; // over a room's air up through the surface, where the murk is not either
+            }
             // Mostly sideways, sinking a little: the murk settles rather than boils (the vapour layer
             // is what boils -- see FogVapor).
             level.addParticle(mote, x, y, z,

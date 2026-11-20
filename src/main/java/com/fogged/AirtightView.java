@@ -36,6 +36,16 @@ public final class AirtightView {
         return at != null && room.cells().contains(BlockPos.containing(at).asLong());
     }
 
+    /**
+     * Whether the murk's surface at world column {@code x}, {@code z} lies over a sealed room's air: the
+     * room holds the murk's top layer there ({@link FogBand#bandTopY}), so there is no surface in that
+     * column to throw foam -- a shaft pumped clear, a room built across the surface. Asked of the top
+     * layer because a room keeps no cells above the surface, where its air is clean anyway.
+     */
+    public static boolean surfaceOverRoom(net.minecraft.world.level.Level level, double x, double z) {
+        return inRoom(BlockPos.containing(x, FogBand.bandTopY(level) + 0.5, z));
+    }
+
     // A world point in the room's own coordinates: itself for a room in the world, mapped through the
     // ship's pose this frame for one on a Sable ship (whose cells sit in its plot). Null if the ship
     // cannot be found.
