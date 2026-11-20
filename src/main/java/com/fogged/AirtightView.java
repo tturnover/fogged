@@ -12,7 +12,8 @@ import net.minecraft.world.phys.Vec3;
  * <p>Two sets come from the server ({@link AirtightSync}): the room the player stands in
  * ({@link AirtightSync.RoomCells}, a room on a Sable ship mapped through the ship's pose each frame,
  * whose cells sit in its plot), and every other sealed room in the world near them
- * ({@link AirtightSync.NearbyCells}), so a room seen through a window is clear of them too.
+ * ({@link AirtightSync.NearbyCells}), so a room seen through a window is clear of them too, and the
+ * rooms on Sable ships near them ({@link AirtightSync.NearbyShipRooms}), mapped like the first.
  *
  * <p>Client only; every answer is false when nothing has been sent.
  */
@@ -28,7 +29,21 @@ public final class AirtightView {
         if (!nearby.isEmpty() && nearby.contains(pos.asLong())) {
             return true;
         }
-        AirtightSync.ClientRoom room = AirtightSync.clientRoom;
+        if (holds(AirtightSync.clientRoom, pos)) {
+            return true;
+        }
+        if (SABLE) {
+            for (AirtightSync.ClientRoom ship : AirtightSync.nearbyShips) {
+                if (holds(ship, pos)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Whether `room` holds the world block `pos` in its air.
+    private static boolean holds(AirtightSync.ClientRoom room, BlockPos pos) {
         if (room.cells().isEmpty()) {
             return false;
         }

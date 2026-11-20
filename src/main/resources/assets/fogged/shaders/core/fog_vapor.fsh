@@ -11,6 +11,9 @@ uniform sampler2D Sampler0;     // waterline map, for thinning the mist where th
 uniform sampler2D Sampler1;     // the baked noise fields (NoiseField); see fogged_field_sample.glsl
 uniform sampler2D Sampler2;     // the columns a sealed room's air runs up through the surface in (RoomColumns)
 uniform vec3 ColumnInfo;        // their corner (anchored as WorldOffset) and edge, 0 when none
+uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
+uniform int ShipCount;      // how many of them, up to 4
+uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
 uniform sampler2D Sampler3;     // scene depth snapshot (taken just before the plane) for the soft edge
 uniform vec2 NoiseOrigin;       // anchor-relative world XZ of the noise texture's corner
 uniform float NoiseCells;       // its edge length in texels
@@ -67,6 +70,7 @@ const float NOISE_PERIOD_BLOCKS = 4096.0; // MUST equal FogPlaneRenderer.NOISE_A
 
 // Room air up through the surface (see fogged_columns.glsl): no mist over a pumped-out shaft.
 #moj_import <fogged:fogged_columns.glsl>
+#moj_import <fogged:fogged_ships.glsl>
 
 // How much of the mist the foam takes away where it is at full strength. Not all of it: the two are
 // the same surface seen two ways, and a hard hole in the mist around every block reads worse than a
@@ -78,7 +82,7 @@ void main() {
     // that used to be separate per-draw uniforms now ride per-vertex in Color instead: Color.r is this
     // sheet's terrace threshold (0..1), Color.a is this sheet's alpha, Color.g/b are unused. The actual
     // tint is shared by every sheet, so it now comes from the VaporColor uniform instead of vertexColor.
-    if (fogged_columnDepth(worldXZ) > 0.0) {
+    if (fogged_columnDepth(worldXZ) > 0.0 || fogged_inShipAir(relPos)) {
         discard;
     }
     float stepThreshold = vertexColor.r;

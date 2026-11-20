@@ -4,7 +4,8 @@
     "samplers": [
         { "name": "Sampler0" },
         { "name": "Sampler1" },
-        { "name": "Sampler2" }
+        { "name": "Sampler2" },
+        { "name": "Sampler6" }
     ],
     "attributes": [
         "Position"
@@ -23,6 +24,8 @@
         { "name": "FogInside", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Darkness", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
-        { "name": "ColumnTop", "type": "float", "count": 1, "values": [ 0.0 ] }
+        { "name": "ColumnTop", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ShipCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] }
     ]
 }

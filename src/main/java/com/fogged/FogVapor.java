@@ -258,6 +258,7 @@ public final class FogVapor {
         // per-sheet data instead (see the sheet loop), so the tint now travels as a uniform.
         shader.safeGetUniform("VaporColor").set(vr, vg, vb);
         RoomColumns.apply(shader, ax, az);
+        ShipRooms.apply(shader);
 
         // Fade the vapour out across the visible range (the shader dissolves its alpha by FogStart/End;
         // it keeps its own vertex colour, so no fog colour is needed here). On the dry side that range
@@ -412,6 +413,7 @@ public final class FogVapor {
                     IrisCompatibility.uniform4f(program, "fogged_WaterlineInfo", (float) (WaterlineMap.originX() - ax),
                             (float) (WaterlineMap.originZ() - az), (float) WaterlineMap.size(), WaterlineMap.MAX_DIST);
                     RoomColumns.applyToPack(program, ax, az);
+                    ShipRooms.applyToPack(program);
                 });
             }
         }

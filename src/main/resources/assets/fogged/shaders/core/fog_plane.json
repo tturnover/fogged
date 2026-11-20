@@ -7,7 +7,8 @@
         { "name": "Sampler2" },
         { "name": "Sampler3" },
         { "name": "Sampler4" },
-        { "name": "Sampler5" }
+        { "name": "Sampler5" },
+        { "name": "Sampler6" }
     ],
     "attributes": [
         "Position",
@@ -53,6 +54,8 @@
         { "name": "FarInner", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "MaskPass", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
-        { "name": "LocalSurface", "type": "float", "count": 1, "values": [ 0.0 ] }
+        { "name": "LocalSurface", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ShipCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] }
     ]
 }

@@ -5,7 +5,8 @@
         { "name": "Sampler0" },
         { "name": "Sampler1" },
         { "name": "Sampler2" },
-        { "name": "Sampler3" }
+        { "name": "Sampler3" },
+        { "name": "Sampler6" }
     ],
     "attributes": [
         "Position",
@@ -38,6 +39,8 @@
         { "name": "NoiseTime", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "LodActive", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "FarFadeIn", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
-        { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] }
+        { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "ShipCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] }
     ]
 }

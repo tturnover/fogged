@@ -22,6 +22,9 @@ uniform sampler2D Sampler1;
 uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
 uniform vec3 ColumnInfo;    // their corner, camera-relative, and edge (0 when none)
 uniform float ColumnTop;    // camera-relative height of the top of the murk's top layer of blocks
+uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
+uniform int ShipCount;      // how many of them, up to 4
+uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
 uniform float OpaqueValid;  // 0 when there is no pre-water copy from this frame: measure to Sampler0
 
 uniform mat4 InvProjMat;    // inverse of the world projection, to unproject depth into view space
@@ -48,6 +51,7 @@ uniform vec2 PlaneFade;
 out vec4 fragColor;
 
 #moj_import <fogged:fogged_columns.glsl>
+#moj_import <fogged:fogged_ships.glsl>
 
 const float WATER_SEE_THROUGH = 0.8; // the share of the murk behind water that shows through it: a pack's water is mostly refraction, so most of it
 
@@ -136,6 +140,11 @@ void main() {
                 float floorY = ColumnTop - air;
                 float d1 = rel.y - floorY;
                 t = d1 >= 0.0 ? 1.0 : (0.0 - floorY) / (0.0 - floorY - d1);
+            }
+            // Down into a ship's room, pumped clear through the surface: taken as clear all the way, the
+            // ship's own walls being what bounds it.
+            if (MurkSide > 0.0 && fogged_inShipAir(rel * t)) {
+                t = 1.0;
             }
             float inMurk = (1.0 - t) * dist;
             // The rim fade scales the fog, not the path: past the rim the path under the surface is

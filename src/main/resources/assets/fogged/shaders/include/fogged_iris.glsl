@@ -30,6 +30,9 @@ uniform int fogged_DebugView;         // == Config.DebugView's ordinal; see fogg
 uniform sampler2D fogged_Noise;       // the baked noise fields (NoiseField), on a unit of its own
 uniform sampler2D fogged_Columns;     // where sealed rooms' air runs up through the surface (RoomColumns), on a unit of its own
 uniform vec3 fogged_ColumnInfo;       // its corner (anchored as WorldOffset) and edge, 0 when nothing is cut
+uniform sampler2D fogged_ShipCols;    // where sealed rooms on Sable ships hold air (ShipRooms), on a unit of its own
+uniform int fogged_ShipCount;
+uniform vec4 fogged_ShipMats[16];     // a matrix each, column by column (see fogged_ships.glsl)
 uniform vec4 fogged_NoiseInfo;        // its anchored XZ origin, edge length in texels (0 = none this frame), cells per block
 
 // Camera-relative world position of this fragment, rebuilt from its depth. The pack's own varyings
@@ -179,6 +182,24 @@ void fogged_apply() {
         if (col.x >= 0.0 && col.y >= 0.0 && col.x < fogged_ColumnInfo.z && col.y < fogged_ColumnInfo.z
                 && texelFetch(fogged_Columns, ivec2(col), 0).r > 0.5 / 255.0) {
             discard;
+        }
+    }
+    // Nor in a ship room's air, as fogged_ships.glsl finds it for this mod's own shaders.
+    for (int i = 0; i < 4; i++) {
+        if (i >= fogged_ShipCount) {
+            break;
+        }
+        mat4 m = mat4(fogged_ShipMats[i * 4], fogged_ShipMats[i * 4 + 1], fogged_ShipMats[i * 4 + 2], fogged_ShipMats[i * 4 + 3]);
+        vec3 p = (m * vec4(rel, 1.0)).xyz;
+        vec2 c = floor(p.xz);
+        if (c.x >= 0.0 && c.y >= 0.0 && c.x < 64.0 && c.y < 64.0) {
+            vec4 t = texelFetch(fogged_ShipCols, ivec2(int(c.x) + i * 64, int(c.y)), 0);
+            float lo = floor(t.r * 255.0 + 0.5);
+            float hi = floor(t.g * 255.0 + 0.5);
+            float y = floor(p.y) + 1.0;
+            if (lo > 0.5 && y >= lo && y <= hi + 1.0) {
+                discard;
+            }
         }
     }
     float vis = fogged_Mode == 1 ? fogged_planeVisibility(rel) : fogged_vaporVisibility(rel);

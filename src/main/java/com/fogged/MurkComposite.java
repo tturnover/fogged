@@ -185,6 +185,7 @@ public final class MurkComposite {
         // Where sealed rooms' air runs up through the surface: the murk starts under that air.
         Vec3 cam = camera.getPosition();
         RoomColumns.apply(shader, cam.x, cam.z);
+        ShipRooms.apply(shader);
         shader.safeGetUniform("ColumnTop").set((float) (FogBand.bandTopY(mc.level) + 1 - cam.y));
 
         Tesselator tess = Tesselator.getInstance();
