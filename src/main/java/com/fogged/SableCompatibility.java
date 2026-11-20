@@ -255,11 +255,6 @@ final class SableCompatibility {
         }
 
         @Override
-        public boolean onShip() {
-            return own != null;
-        }
-
-        @Override
         public boolean ownHas(BlockPos pos) {
             // A plot chunk that was never made holds nothing; asking the level for it would say it is
             // not loaded and stall the fill for good.

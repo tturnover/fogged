@@ -81,8 +81,8 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
  * over it. A segment test cannot slip through a closed shell however the frames are turned against each
  * other, so a dome of ship blocks over a world room seals it as a roof of world blocks would. Outside
  * its own plot a ship's frame holds nothing: there its air is bounded by the other frames alone. A
- * ship's cells are ordered and judged against the surface by their height in the world; the walled-in
- * surface test is not made on a ship, where any way out to its sky under the surface is a way out.
+ * ship's cells are ordered and judged against the surface by their height in the world, so an open hold
+ * standing out of the murk is pumped out as a shaft is.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirFill {
@@ -157,9 +157,6 @@ public final class AirFill {
         /** World-space height of the centre of the fill's own cell {@code pos}. */
         double worldY(BlockPos pos);
 
-        /** Whether the fill's own frame is a ship's plot, not the world. */
-        boolean onShip();
-
         /** Whether the fill's own frame has anything at {@code pos}; outside it, the cell is empty air. */
         boolean ownHas(BlockPos pos);
 
@@ -222,7 +219,6 @@ public final class AirFill {
         final Level level;
         final Others others;
         final double surface;
-        final boolean ship;
         final LongArrayList order = new LongArrayList();
         final Long2LongOpenHashMap parent = new Long2LongOpenHashMap();
         final HeightQueue queue = new HeightQueue();
@@ -239,7 +235,6 @@ public final class AirFill {
         Walk(Level level, Others others) {
             this.level = level;
             this.others = others;
-            this.ship = others != null && others.onShip();
             this.surface = Config.dimensionEnabled(level) ? FogBand.surfaceY(level) : Double.POSITIVE_INFINITY;
             parent.defaultReturnValue(Long.MIN_VALUE);
             surfaceCells.defaultReturnValue((byte) -1);
@@ -337,7 +332,7 @@ public final class AirFill {
                 }
             } else {
                 if (open) {
-                    byte murk = w.ship ? 1 : opensToMurk(w, at);
+                    byte murk = opensToMurk(w, at);
                     if (murk < 0) {
                         return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, cur);
                     }
@@ -401,28 +396,45 @@ public final class AirFill {
     }
 
     /**
-     * Whether the murk over {@code pos} -- a cell of the world under the open sky, below the surface --
-     * is the murk outside, rather than murk walled in at the surface by a shaft or a pit whose sides
-     * stand clear of it. The cell's column is open all the way up, so it meets the murk's top layer
-     * ({@link FogBand#bandTopY}); spread through that layer from there, sideways only: walled in within
-     * {@link #SURFACE_ENCLOSURE_LIMIT} cells, it is a shaft's. 1 for the murk outside, 0 walled in, -1
-     * when the layer runs into a chunk that is not loaded.
+     * Whether the murk over {@code pos} -- a cell under the open sky of its own frame, below the
+     * surface -- is the murk outside, rather than murk walled in at the surface by a shaft, a pit or a
+     * ship's open hold whose sides stand clear of it. The cell's column is open all the way up, so it
+     * meets the murk's top layer: the last cell up it whose centre is still under the surface. Spread
+     * through that layer from there, sideways only, in the fill's own frame: walled in within
+     * {@link #SURFACE_ENCLOSURE_LIMIT} cells, it is a shaft's; out past the fill's own frame (off a
+     * ship's plot) it is the open murk. On a tilted ship the layer is the plot's, which only roughly
+     * follows the surface. 1 for the murk outside, 0 walled in, -1 when the layer runs into a chunk that
+     * is not loaded.
      */
     private static byte opensToMurk(Walk w, BlockPos pos) {
         Level level = w.level;
-        int top = FogBand.bandTopY(level);
-        if (top < level.getMinBuildHeight() || top >= level.getMaxBuildHeight()) {
-            return 1;
+        Others others = w.others;
+        if (others != null && !others.ownHas(pos)) {
+            return 1; // off a ship's plot: out in the open
         }
-        long start = BlockPos.asLong(pos.getX(), top, pos.getZ());
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos().set(pos);
+        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+        // Up the column to the murk's top layer.
+        for (int guard = 0; ; guard++) {
+            next.setWithOffset(at, Direction.UP);
+            if (guard > 512 || next.getY() >= level.getMaxBuildHeight()) {
+                return 1;
+            }
+            if (others != null && !others.ownHas(next)) {
+                return 1;
+            }
+            if (w.worldY(next) >= w.surface) {
+                break;
+            }
+            at.set(next);
+        }
+        long start = at.asLong();
         byte known = w.surfaceCells.get(start);
         if (known >= 0) {
             return known;
         }
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
         seen.add(start);
         queue.enqueue(start);
         byte answer = 0;
@@ -435,7 +447,7 @@ public final class AirFill {
                 break;
             }
             at.set(cur);
-            BlockState here = level.getBlockState(at);
+            BlockState here = stateAt(level, others, at);
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 if (closes(level, at, here, d)) {
                     continue;
@@ -445,10 +457,14 @@ public final class AirFill {
                 if (seen.contains(key)) {
                     continue;
                 }
-                if (!level.isLoaded(next)) {
+                if (others != null && !others.ownHas(next)) {
+                    answer = 1; // out past the ship's plot: the open murk
+                    break search;
+                }
+                if (!loaded(level, others, next)) {
                     return -1;
                 }
-                if (closes(level, next, level.getBlockState(next), d.getOpposite())) {
+                if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
                     continue;
                 }
                 seen.add(key);
@@ -464,7 +480,6 @@ public final class AirFill {
         }
         return answer;
     }
-
 
     // The fill's own block at pos: air where its own frame has nothing (a ship's frame past its plot).
     private static BlockState stateAt(Level level, Others others, BlockPos pos) {
