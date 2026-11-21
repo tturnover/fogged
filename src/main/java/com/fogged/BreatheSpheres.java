@@ -131,5 +131,16 @@ public final class BreatheSpheres {
         return false;
     }
 
+    /** Every sphere the client knows of in {@code level}: its world-space centre and radius. */
+    public static void forEachClient(Level level, java.util.function.BiConsumer<Vec3, Double> out) {
+        Map<BlockPos, Sphere> dim = CLIENT.get(level.dimension());
+        if (dim == null) {
+            return;
+        }
+        for (Sphere s : dim.values()) {
+            out.accept(s.center(), s.radius());
+        }
+    }
+
     private BreatheSpheres() {}
 }

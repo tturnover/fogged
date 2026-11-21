@@ -18,9 +18,15 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 // suppression: that mixin is require=0 and can silently fail to apply under a renderer that
 // restructures LevelRenderer (see its comment). FOG_DISTANCE is kept short/dense enough that an
 // un-suppressed sky or rain reads as a faint smudge through dense murk rather than a jarring reveal --
-// don't decouple this fog from "below the boundary" without preserving that margin.
+// don't decouple this fog from "below the boundary" without preserving that margin. With the
+// volumetric murk (MurkComposite) that backstop is the murk pass itself, which fogs the sky's pixels
+// too, so these uniforms are then left unfogged -- only once the pass has drawn, and back to the murk
+// fog the frame after it stops.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogModifier {
+
+    // A fog start past anything drawn: no fog at all, as far as the fog uniforms go.
+    private static final float UNFOGGED = 1.0e6F;
 
     // LOW priority: run after any other mod's own RenderFog listener, so what we override is whatever
     // that mod already computed rather than a stale vanilla default.
@@ -36,7 +42,16 @@ public class FogModifier {
         // fogged in that biome's colour with the murk nowhere in it. Above the boundary every other
         // mod's fog is untouched.
         float far = Config.synced(Config.FOG_DISTANCE);
-        // A sealed room under the murk still looks it: its air is breathable, its fog stays.
+        // The volumetric murk fogs the inside itself, and leaves sealed rooms and breathing spheres
+        // clear, which no fog uniform can: these must then keep out of its way. Its colour still goes
+        // on, as the backdrop under everything the pass lays the murk over.
+        if (MurkComposite.volumeOwnsFog()) {
+            event.setNearPlaneDistance(UNFOGGED);
+            event.setFarPlaneDistance(UNFOGGED * 2.0F);
+            event.setCanceled(true);
+            return;
+        }
+        // Without it, a sealed room under the murk still looks it: its air is breathable, its fog stays.
         event.setNearPlaneDistance(far * 0.25F);
         event.setFarPlaneDistance(far);
         // The shape too, and SPHERE on purpose. Vanilla hands the terrain fog CYLINDER
@@ -84,8 +99,9 @@ public class FogModifier {
         }
         float murkEnd = Config.synced(Config.FOG_DISTANCE);
         float[] c = Config.planeColor();
-        RenderSystem.setShaderFogStart(murkEnd * 0.25F);
-        RenderSystem.setShaderFogEnd(murkEnd);
+        boolean volume = MurkComposite.volumeOwnsFog(); // see onRenderFog
+        RenderSystem.setShaderFogStart(volume ? UNFOGGED : murkEnd * 0.25F);
+        RenderSystem.setShaderFogEnd(volume ? UNFOGGED * 2.0F : murkEnd);
         RenderSystem.setShaderFogShape(FogShape.SPHERE); // as the event sets it; see there for why
         RenderSystem.setShaderFogColor(c[0], c[1], c[2], 1.0F);
     }

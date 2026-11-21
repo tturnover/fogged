@@ -964,6 +964,24 @@ public class Config {
                     "0 leaves the lighting alone.")
             .defineInRange("murkDarkness", 0.35, 0.0, 1.0);
 
+    public static final ModConfigSpec.BooleanValue VOLUMETRIC_MURK = CLIENT
+            .comment("Draw the murk under the surface as a volume the line of sight is marched through, rather",
+                    "than as plain distance fog: the air in sealed rooms (on Sable ships too) and in nozzle",
+                    "filters' spheres is left clear, and the murk's darkness is in the murk itself, deepening",
+                    "with depth, instead of dimming everything under the surface. Without a shader pack only;",
+                    "off is the plain distance fog.")
+            .define("volumetricMurk", true);
+
+    public static final ModConfigSpec.IntValue MURK_MARCH_STEPS = CLIENT
+            .comment("Most steps the volumetric murk takes along a line of sight (half a block each, longer",
+                    "far off). Fewer is cheaper; too few and the far murk is judged by fewer samples.")
+            .defineInRange("murkMarchSteps", 96, 16, 256);
+
+    public static final ModConfigSpec.DoubleValue MURK_LIGHT_DEPTH = CLIENT
+            .comment("With volumetricMurk: how many blocks under the surface the murk's light is dimmed all",
+                    "the way (by murkDarkness), easing in from the surface.")
+            .defineInRange("murkLightDepth", 12.0, 1.0, 64.0);
+
     public static final ModConfigSpec.IntValue WATERLINE_CELLS_PER_BLOCK = CLIENT
             .comment("Sub-block resolution of the foam distance-field grid (see WaterlineMap), in cells",
                     "per block. Lower trades a coarser foam ring for a smaller grid: halving this quarters",

@@ -64,10 +64,15 @@ public final class MurkComposite {
         // Not under a shader pack: there this pass runs from Iris' own finalize hook, long after these
         // stages, against whatever depth the pack has ended up with -- so the early copy would be of
         // the wrong buffer. The pack path keeps taking its own, as it always has.
+        //
+        // Except for the volumetric murk seen from inside it: there this pass is the only fog anything
+        // gets (FogModifier hands it over), so a mote or a puff floating in the murk has to be fogged by
+        // its own distance, not by the world's behind it -- which buried every one near the camera.
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS
                 && !IrisCompatibility.shaderPackActive()) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.level != null && Config.dimensionEnabled(mc.level)) {
+            if (mc.level != null && Config.dimensionEnabled(mc.level)
+                    && !(volume(false) && Config.fogged(mc.level, mc.gameRenderer.getMainCamera().getPosition().y))) {
                 SceneDepth.SCENE.capture();
                 depthTakenEarly = SceneDepth.SCENE.depthAvailable();
             }
@@ -84,6 +89,20 @@ public final class MurkComposite {
         render(true);
     }
 
+    /** Whether the volumetric murk is to be drawn: asked for, and no shader pack in the way. */
+    static boolean volume(boolean pack) {
+        return !pack && Config.VOLUMETRIC_MURK.getAsBoolean() && FogShaders.MURK_COMPOSITE != null;
+    }
+
+    // Whether the last frame's pass drew the volumetric murk. Until it has, and as soon as it fails to,
+    // the fog uniforms fog the murk's inside as they always did (see FogModifier).
+    private static volatile boolean volumeDrawn;
+
+    /** Whether the volumetric murk fogs the murk's inside, so the fog uniforms must leave it be. */
+    public static boolean volumeOwnsFog() {
+        return volumeDrawn && volume(IrisCompatibility.shaderPackActive());
+    }
+
     static double lastMs; // wall time of the last pass, for the debug HUD
     static final GpuTimer gpu = new GpuTimer();
 
@@ -93,18 +112,20 @@ public final class MurkComposite {
         if (hud) {
             gpu.begin();
         }
-        renderPass(pack);
+        volumeDrawn = renderPass(pack);
         if (hud) {
             gpu.end();
         }
         lastMs = (System.nanoTime() - start) / 1.0e6;
     }
 
-    private static void renderPass(boolean pack) {
+    // Draws the pass; true when it drew the volumetric murk.
+    private static boolean renderPass(boolean pack) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !Config.dimensionEnabled(mc.level)) {
-            return;
+            return false;
         }
+        boolean volume = volume(pack);
         Camera camera = mc.gameRenderer.getMainCamera();
         boolean inside = Config.fogged(mc.level, camera.getPosition().y);
         // The dim is the surface's shadow on the world beneath it, pixel by pixel in the shader, from
@@ -112,12 +133,12 @@ public final class MurkComposite {
         float darkness = (float) (double) Config.MURK_DARKNESS.get();
         // Without a pack the vanilla fog uniforms fog the murk's inside; this pass then only dims it.
         boolean fogInside = pack;
-        if (inside && !pack && darkness <= 0.0F) {
-            return;
+        if (inside && !pack && !volume && darkness <= 0.0F) {
+            return false;
         }
         ShaderInstance shader = FogShaders.MURK_COMPOSITE;
         if (shader == null) {
-            return;
+            return false;
         }
         // Read the depth from a copy, never from the main target's own attachment: main is what this
         // draws into, and sampling a texture attached to the framebuffer being drawn is undefined even
@@ -130,11 +151,12 @@ public final class MurkComposite {
         }
         depthTakenEarly = false;
         if (!SceneDepth.SCENE.depthAvailable()) {
-            return;
+            return false;
         }
         int depth = SceneDepth.SCENE.depthTextureId();
         // Under a pack, the pre-water copy from the plane's stage (see SceneDepth.OPAQUE).
-        boolean opaqueValid = pack && FogPlaneRenderer.lastDrawn && SceneDepth.OPAQUE.depthAvailable()
+        // The volumetric murk takes one without a pack too (FogPlaneRenderer), for the water.
+        boolean opaqueValid = (pack || volume) && FogPlaneRenderer.lastDrawn && SceneDepth.OPAQUE.depthAvailable()
                 && SceneDepth.OPAQUE.depthTextureId() != 0;
 
         // The projection still on RenderSystem here is the world's -- GameRenderer swaps it for the
@@ -185,7 +207,19 @@ public final class MurkComposite {
         // Where sealed rooms' air runs up through the surface: the murk starts under that air.
         Vec3 cam = camera.getPosition();
         RoomColumns.apply(shader, cam.x, cam.z);
-        ShipRooms.apply(shader);
+        ShipRooms.applyCells(shader);
+        shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
+        if (volume) {
+            MurkAirMask.update(mc.level, cam);
+            MurkAirMask.apply(shader, cam);
+            shader.safeGetUniform("MarchSteps").set(Config.MURK_MARCH_STEPS.getAsInt());
+            shader.safeGetUniform("LightDepth").set((float) (double) Config.MURK_LIGHT_DEPTH.get());
+            shader.safeGetUniform("WorldTexel").set((float) (cam.x - Math.floor(cam.x)), (float) (cam.y - Math.floor(cam.y)),
+                    (float) (cam.z - Math.floor(cam.z)));
+        } else {
+            shader.safeGetUniform("AirInfo").set(0.0F, 0.0F, 0.0F, 0.0F);
+            shader.safeGetUniform("SphereCount").set(0);
+        }
         shader.safeGetUniform("ColumnTop").set((float) (FogBand.bandTopY(mc.level) + 1 - cam.y));
 
         Tesselator tess = Tesselator.getInstance();
@@ -201,5 +235,6 @@ public final class MurkComposite {
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
         RenderSystem.defaultBlendFunc();
+        return volume;
     }
 }

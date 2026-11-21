@@ -194,7 +194,7 @@ public class FogPlaneRenderer {
         // the code spliced into the pack's program, where it comes out as a dither around every edge.
         lastCaptureMs = 0.0;
         lastProxyMs = 0.0;
-        if (pack) {
+        if (pack || MurkComposite.volume(false)) {
             SceneDepth.OPAQUE.capture(); // for MurkComposite (see SceneDepth.OPAQUE)
         }
         if (softEdges) {

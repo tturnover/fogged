@@ -5,6 +5,8 @@
         { "name": "Sampler0" },
         { "name": "Sampler1" },
         { "name": "Sampler2" },
+        { "name": "Sampler3" },
+        { "name": "Sampler4" },
         { "name": "Sampler6" }
     ],
     "attributes": [
@@ -26,6 +28,16 @@
         { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "ColumnTop", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ShipCount", "type": "int", "count": 1, "values": [ 0 ] },
-        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] }
+        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] },
+        { "name": "Volume", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "MarchSteps", "type": "int", "count": 1, "values": [ 96 ] },
+        { "name": "LightDepth", "type": "float", "count": 1, "values": [ 12.0 ] },
+        { "name": "AirInfo", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "SphereCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "Spheres", "type": "float", "count": 64, "values": [ 0.0 ] },
+        { "name": "WorldTexel", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "AirBoxMin", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "AirBoxMax", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "ShipBoxes", "type": "float", "count": 24, "values": [ 0.0 ] }
     ]
 }

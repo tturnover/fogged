@@ -59,6 +59,8 @@ final class ShipRooms {
     private static long builtTime = Long.MIN_VALUE;
     private static DynamicTexture texture;
     private static final float[] MATS = new float[MAX * 16];
+    // Each room's box in the world this frame, camera-relative: min xyz, max xyz (min > max: none).
+    private static final float[] BOXES = new float[MAX * 6];
     private static int count;
 
     /** Bring the rooms, their texture and this frame's matrices up to date. Render thread. */
@@ -82,6 +84,7 @@ final class ShipRooms {
             Matrix4d toWorld = SableClientCompat.plotToWorld(level, s.anchor(), partial);
             int at = i * 16;
             count = i + 1;
+            box(s, toWorld, cam, i * 6);
             if (toWorld == null) {
                 // Its ship is not here this frame: a matrix that puts everything far off its square.
                 java.util.Arrays.fill(MATS, at, at + 16, 0.0F);
@@ -99,6 +102,39 @@ final class ShipRooms {
             MATS[at + 8] = (float) m.m20(); MATS[at + 9] = (float) m.m21(); MATS[at + 10] = (float) m.m22(); MATS[at + 11] = (float) m.m23();
             MATS[at + 12] = (float) m.m30(); MATS[at + 13] = (float) m.m31(); MATS[at + 14] = (float) m.m32(); MATS[at + 15] = (float) m.m33();
         }
+    }
+
+    // The world box around a room's cells as its ship stands now, camera-relative, into BOXES at `at`.
+    private static void box(Ship s, Matrix4d toWorld, Vec3 cam, int at) {
+        if (toWorld == null) {
+            java.util.Arrays.fill(BOXES, at, at + 3, 1.0F);
+            java.util.Arrays.fill(BOXES, at + 3, at + 6, 0.0F);
+            return;
+        }
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (long c : s.cells()) {
+            x0 = Math.min(x0, BlockPos.getX(c));
+            y0 = Math.min(y0, BlockPos.getY(c));
+            z0 = Math.min(z0, BlockPos.getZ(c));
+            x1 = Math.max(x1, BlockPos.getX(c) + 1);
+            y1 = Math.max(y1, BlockPos.getY(c) + 1);
+            z1 = Math.max(z1, BlockPos.getZ(c) + 1);
+        }
+        double[] lo = { Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE };
+        double[] hi = { -Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE };
+        Vector3d v = new Vector3d();
+        for (int k = 0; k < 8; k++) {
+            toWorld.transformPosition((k & 1) == 0 ? x0 : x1, (k & 2) == 0 ? y0 : y1, (k & 4) == 0 ? z0 : z1, v);
+            lo[0] = Math.min(lo[0], v.x); lo[1] = Math.min(lo[1], v.y); lo[2] = Math.min(lo[2], v.z);
+            hi[0] = Math.max(hi[0], v.x); hi[1] = Math.max(hi[1], v.y); hi[2] = Math.max(hi[2], v.z);
+        }
+        BOXES[at] = (float) (lo[0] - cam.x);
+        BOXES[at + 1] = (float) (lo[1] - cam.y);
+        BOXES[at + 2] = (float) (lo[2] - cam.z);
+        BOXES[at + 3] = (float) (hi[0] - cam.x);
+        BOXES[at + 4] = (float) (hi[1] - cam.y);
+        BOXES[at + 5] = (float) (hi[2] - cam.z);
     }
 
     private static void rebuild(ClientLevel level, List<AirtightSync.ClientRoom> nearby, AirtightSync.ClientRoom room) {
@@ -178,6 +214,40 @@ final class ShipRooms {
             }
         }
         texture.upload();
+
+        // And each room's every block of air, a bit apiece, as MurkAirMask has the world's: its square
+        // of TILE columns, two texels of 32 blocks a column, TILE blocks up from the room's lowest.
+        if (cells == null) {
+            cells = new DynamicTexture(new NativeImage(NativeImage.Format.RGBA, TILE * MAX * 2, TILE, false));
+            cells.setFilter(false, false);
+            RenderSystem.bindTexture(cells.getId());
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        }
+        NativeImage bits = cells.getPixels();
+        bits.fillRect(0, 0, TILE * MAX * 2, TILE, 0);
+        for (int i = 0; i < ships.size(); i++) {
+            Ship s = ships.get(i);
+            for (long c : s.cells()) {
+                int x = BlockPos.getX(c) - s.ox();
+                int y = BlockPos.getY(c) - s.oy();
+                int z = BlockPos.getZ(c) - s.oz();
+                if (x >= TILE || y >= TILE || z >= TILE) {
+                    continue;
+                }
+                MurkAirMask.setBit(bits, i * TILE * 2 + x * 2 + (y >> 5), z, y & 31);
+            }
+        }
+        cells.upload();
+    }
+
+    private static DynamicTexture cells;
+
+    /** As {@link #apply}, and the rooms' every block of air to Sampler4 (fogged_ships3d.glsl). */
+    static void applyCells(ShaderInstance shader) {
+        apply(shader);
+        RenderSystem.setShaderTexture(4, count > 0 && cells != null ? cells.getId() : 0);
+        shader.safeGetUniform("ShipBoxes").set(BOXES);
     }
 
     /** How far over a ship room's air the mist is left out, at most: past the highest sheet. */

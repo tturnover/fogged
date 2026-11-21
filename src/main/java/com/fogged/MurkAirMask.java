@@ -1,0 +1,169 @@
+package com.fogged;
+
+import java.util.Arrays;
+
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The clear air the volumetric murk is marched around (murk_composite.fsh): every block of a sealed
+ * room's air in the world about the camera, and the nozzle filters' breathing spheres. Rooms on Sable
+ * ships are {@link ShipRooms}' to give, in their own frame.
+ *
+ * <p>The rooms go in a texture, a bit per block: {@link #SIZE} x {@link #HEIGHT} x {@link #SIZE} blocks
+ * about the camera, each texel holding 32 blocks of one column (8 to a channel), two texels side by side
+ * per column. Rebuilt only when the rooms the server has sent change or the camera wanders off the middle
+ * of it. The spheres go in as a uniform array, taken afresh every frame.
+ *
+ * <p>Client only.
+ */
+final class MurkAirMask {
+
+    private MurkAirMask() {}
+
+    /** Edge of the box of rooms, in blocks across. */
+    static final int SIZE = 128;
+    /** Its height in blocks: two texels of 32 a column. Must match the shader. */
+    static final int HEIGHT = 64;
+    /** Most spheres passed on. Must match the shader's array. */
+    static final int MAX_SPHERES = 16;
+
+    private static DynamicTexture texture;
+    private static int originX;
+    private static int originY;
+    private static int originZ;
+    private static boolean any;
+    // The box the air in it lies in, in world blocks (min inclusive, max exclusive).
+    private static int minX, minY, minZ, maxX, maxY, maxZ;
+    private static int builtVersion = -1;
+    private static ClientLevel builtLevel;
+
+    private static final float[] SPHERES = new float[MAX_SPHERES * 4];
+    private static int sphereCount;
+
+    /** Bring the rooms and spheres up to date for a camera at {@code cam}. Render thread. */
+    static void update(ClientLevel level, Vec3 cam) {
+        sphereCount = 0;
+        if (level == null) {
+            return;
+        }
+        updateRooms(level, cam);
+        // The spheres near enough to matter: within the murk's reach of the camera, nearest first should
+        // there be too many (rare: a handful of filters at most).
+        double reach = Config.synced(Config.FOG_DISTANCE) + 16.0;
+        double[][] found = new double[MAX_SPHERES][];
+        BreatheSpheres.forEachClient(level, (center, radius) -> {
+            double d = center.distanceTo(cam) - radius;
+            if (d > reach) {
+                return;
+            }
+            if (sphereCount < MAX_SPHERES) {
+                found[sphereCount++] = new double[] { center.x - cam.x, center.y - cam.y, center.z - cam.z, radius, d };
+                return;
+            }
+            int worst = 0;
+            for (int i = 1; i < MAX_SPHERES; i++) {
+                if (found[i][4] > found[worst][4]) {
+                    worst = i;
+                }
+            }
+            if (found[worst][4] > d) {
+                found[worst] = new double[] { center.x - cam.x, center.y - cam.y, center.z - cam.z, radius, d };
+            }
+        });
+        Arrays.fill(SPHERES, 0.0F);
+        for (int i = 0; i < sphereCount; i++) {
+            for (int k = 0; k < 4; k++) {
+                SPHERES[i * 4 + k] = (float) found[i][k];
+            }
+        }
+    }
+
+    private static void updateRooms(ClientLevel level, Vec3 cam) {
+        boolean on = Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+        LongOpenHashSet cells = on ? RoomAir.cells() : new LongOpenHashSet();
+        int version = RoomAir.version();
+        int cx = Mth.floor(cam.x);
+        int cy = Mth.floor(cam.y);
+        int cz = Mth.floor(cam.z);
+        boolean centred = Math.abs(cx - (originX + SIZE / 2)) < SIZE / 4 && Math.abs(cz - (originZ + SIZE / 2)) < SIZE / 4
+                && Math.abs(cy - (originY + HEIGHT / 2)) < HEIGHT / 4;
+        boolean stale = texture == null || version != builtVersion || level != builtLevel || !centred;
+        if (!stale) {
+            return;
+        }
+        builtVersion = version;
+        builtLevel = level;
+        if (texture == null) {
+            texture = new DynamicTexture(new NativeImage(NativeImage.Format.RGBA, SIZE * 2, SIZE, false));
+            texture.setFilter(false, false);
+            RenderSystem.bindTexture(texture.getId());
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        }
+        originX = cx - SIZE / 2;
+        originY = cy - HEIGHT / 2;
+        originZ = cz - SIZE / 2;
+        NativeImage img = texture.getPixels();
+        img.fillRect(0, 0, SIZE * 2, SIZE, 0);
+        boolean found = false;
+        minX = minY = minZ = Integer.MAX_VALUE;
+        maxX = maxY = maxZ = Integer.MIN_VALUE;
+        for (long c : cells) {
+            int x = BlockPos.getX(c) - originX;
+            int y = BlockPos.getY(c) - originY;
+            int z = BlockPos.getZ(c) - originZ;
+            if (x < 0 || y < 0 || z < 0 || x >= SIZE || y >= HEIGHT || z >= SIZE) {
+                continue;
+            }
+            setBit(img, x * 2 + (y >> 5), z, y & 31);
+            found = true;
+            minX = Math.min(minX, x + originX);
+            minY = Math.min(minY, y + originY);
+            minZ = Math.min(minZ, z + originZ);
+            maxX = Math.max(maxX, x + originX + 1);
+            maxY = Math.max(maxY, y + originY + 1);
+            maxZ = Math.max(maxZ, z + originZ + 1);
+        }
+        any = found;
+        texture.upload();
+    }
+
+    /** Set bit {@code bit} (0..31: 8 to a channel, red first) of the texel at {@code px, py}. */
+    static void setBit(NativeImage img, int px, int py, int bit) {
+        // NativeImage's int is the texel's bytes in memory order: red lowest.
+        img.setPixelRGBA(px, py, img.getPixelRGBA(px, py) | (1 << bit));
+    }
+
+    /**
+     * Bind the rooms to Sampler3 and set AirInfo (the box's corner, camera-relative, and its edge, 0
+     * when it holds no air), SphereCount and Spheres (centre camera-relative, and radius, in fours).
+     */
+    static void apply(ShaderInstance shader, Vec3 cam) {
+        boolean on = any && texture != null;
+        RenderSystem.setShaderTexture(3, on ? texture.getId() : 0);
+        shader.safeGetUniform("AirInfo").set((float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z),
+                on ? (float) SIZE : 0.0F);
+        if (on) {
+            shader.safeGetUniform("AirBoxMin").set((float) (minX - cam.x), (float) (minY - cam.y), (float) (minZ - cam.z));
+            shader.safeGetUniform("AirBoxMax").set((float) (maxX - cam.x), (float) (maxY - cam.y), (float) (maxZ - cam.z));
+        } else {
+            shader.safeGetUniform("AirBoxMin").set(1.0F, 1.0F, 1.0F);
+            shader.safeGetUniform("AirBoxMax").set(0.0F, 0.0F, 0.0F);
+        }
+        shader.safeGetUniform("SphereCount").set(sphereCount);
+        shader.safeGetUniform("Spheres").set(SPHERES);
+    }
+}

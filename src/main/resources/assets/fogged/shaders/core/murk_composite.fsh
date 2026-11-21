@@ -48,10 +48,27 @@ const float DARKNESS_RAMP_BLOCKS = 3.0; // the shadow reaches full this deep und
 // reveals there has to be the horizon: fogging it turned the whole fade zone into a dark band.
 uniform vec2 PlaneFade;
 
+// The volumetric murk (volumetricMurk, no shader pack): the line of sight is marched through the murk,
+// and the clear air in it -- sealed rooms, on ships too, and breathing spheres -- is left out of it.
+uniform float Volume;       // 1: march (the rest of these only matter then)
+uniform int MarchSteps;     // the most steps a line of sight takes
+uniform float LightDepth;   // blocks under the surface the murk's light is dimmed all the way, by Darkness
+uniform sampler2D Sampler3; // sealed rooms' air in the world about the camera, a bit a block (MurkAirMask)
+uniform vec4 AirInfo;       // its corner, camera-relative, and edge (0 when it holds none)
+uniform sampler2D Sampler4; // the same for the rooms on ships, in each ship's square (ShipRooms)
+uniform int SphereCount;    // breathing spheres about, up to 16
+uniform float Spheres[64];  // centre (camera-relative) and radius of each
+uniform vec3 WorldTexel;    // the camera's place within its block, to keep a dither on the world's grid
+uniform vec3 AirBoxMin;     // the box the world's rooms' air lies in, camera-relative (empty: min > max)
+uniform vec3 AirBoxMax;
+uniform float ShipBoxes[24]; // the same for each ship room, in the world: min xyz, max xyz
+
 out vec4 fragColor;
 
 #moj_import <fogged:fogged_columns.glsl>
 #moj_import <fogged:fogged_ships.glsl>
+#moj_import <fogged:fogged_dither.glsl>
+#moj_import <fogged:fogged_air.glsl>
 
 const float WATER_SEE_THROUGH = 0.8; // the share of the murk behind water that shows through it: a pack's water is mostly refraction, so most of it
 
@@ -91,6 +108,172 @@ bool onPlaneSurface(vec3 rel, float dist, float depth, float behind) {
         && (OpaqueValid < 0.5 || behind > depth);
 }
 
+// How much of the murk's fog lies over a pixel with m blocks of murk crossed on the way to it: the same
+// curve as the fog uniforms draw it inside the murk (FogModifier), so with no air in the way the volume
+// comes out exactly the distance fog it replaces.
+float murkFog(float m) {
+    return smoothstep(MurkRange.x, MurkRange.y, m);
+}
+
+// How lit the murk is at p: the light comes down from the surface and dies in the murk, so the murk
+// itself darkens with depth -- and so does whatever is seen through it, while what stands in clear air
+// keeps its own light.
+float murkLight(vec3 p) {
+    float under = MurkSide * (PlaneY - p.y);
+    return mix(1.0, 1.0 - Darkness, smoothstep(0.0, LightDepth, under));
+}
+
+// Where a line of sight from the camera along dir is in the box mn..mx: distances in and out (in > out
+// when it misses).
+vec2 rayBox(vec3 dir, vec3 mn, vec3 mx) {
+    // Kept off zero, so an axis the line runs square to gives an endless slab rather than a NaN.
+    vec3 safe = mix(dir, vec3(1.0e-6), vec3(lessThan(abs(dir), vec3(1.0e-6))));
+    vec3 inv = 1.0 / safe;
+    vec3 t0 = mn * inv;
+    vec3 t1 = mx * inv;
+    vec3 lo = min(t0, t1);
+    vec3 hi = max(t0, t1);
+    return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+}
+
+// The running sums of a line of sight through the murk: blocks of murk crossed (m), the fog so far (f),
+// and its light (lit, weighted by each step's share of f).
+struct Murk {
+    float m;
+    float f;
+    float lit;
+};
+
+// From s0 to s1 along dir all of it murk, with no air in it: a few samples are plenty, as only its light
+// changes along it, and that slowly. Only as far as the fog still deepens, which also keeps a line of
+// sight to the sky from being lit as from thousands of blocks down.
+Murk solidMurk(Murk k, vec3 dir, float s0, float s1) {
+    s1 = min(s1, s0 + max(MurkRange.y - k.m, 0.0));
+    float len = (s1 - s0) / 4.0;
+    for (int i = 0; i < 4; i++) {
+        if (len <= 0.0 || k.f >= 1.0) {
+            break;
+        }
+        k.m += len;
+        float fn = murkFog(k.m);
+        k.lit += (fn - k.f) * murkLight(dir * (s0 + len * (float(i) + 0.5)));
+        k.f = fn;
+    }
+    return k;
+}
+
+// The volumetric murk over this pixel: its colour, and how much of it there is (alpha). The stretch of
+// the line of sight on the murk's side of the surface is taken front to back, each bit of murk adding
+// its share of the fog in its own light. Where it runs through clear air -- the boxes the rooms, ships
+// and spheres lie in -- it is marched, half a block at a time to begin with, and a step in air adds
+// nothing; the rest is all murk and is summed in a few samples.
+vec4 marchMurk(vec3 rel, float dist, float depth, float behind, bool onPlane) {
+    if (onPlane) {
+        // The surface itself: from the clear side the murk is behind it, and from inside it is drawn
+        // fogged its own way (FogPlaneRenderer), the light coming down through it.
+        return vec4(0.0);
+    }
+    float h0 = MurkSide * (0.0 - PlaneY);
+    float h1 = MurkSide * (rel.y - PlaneY);
+    float ta;
+    float tb;
+    if (h0 < 0.0 && h1 < 0.0) {
+        ta = 0.0;
+        tb = 1.0;
+    } else if (h0 < 0.0) {
+        ta = 0.0;
+        tb = h0 / (h0 - h1);
+    } else if (h1 < 0.0) {
+        ta = h0 / (h0 - h1);
+        tb = 1.0;
+    } else {
+        return vec4(0.0); // all of it on the clear side
+    }
+    vec3 dir = rel / max(dist, 1.0e-4);
+    float a = ta * dist;
+    float b = tb * dist;
+
+    // Where along it there may be air at all.
+    float ea = 1.0e9;
+    float eb = -1.0e9;
+    if (AirInfo.w > 0.0) {
+        vec2 r = rayBox(dir, AirBoxMin, AirBoxMax);
+        if (r.x < r.y) {
+            ea = min(ea, r.x);
+            eb = max(eb, r.y);
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        if (i >= ShipCount) {
+            break;
+        }
+        vec2 r = rayBox(dir, vec3(ShipBoxes[i * 6], ShipBoxes[i * 6 + 1], ShipBoxes[i * 6 + 2]),
+                vec3(ShipBoxes[i * 6 + 3], ShipBoxes[i * 6 + 4], ShipBoxes[i * 6 + 5]));
+        if (r.x < r.y) {
+            ea = min(ea, r.x);
+            eb = max(eb, r.y);
+        }
+    }
+    for (int i = 0; i < 16; i++) {
+        if (i >= SphereCount) {
+            break;
+        }
+        vec3 c = vec3(Spheres[i * 4], Spheres[i * 4 + 1], Spheres[i * 4 + 2]);
+        float rad = Spheres[i * 4 + 3];
+        vec2 r = rayBox(dir, c - vec3(rad), c + vec3(rad));
+        if (r.x < r.y) {
+            ea = min(ea, r.x);
+            eb = max(eb, r.y);
+        }
+    }
+    ea = max(ea, a);
+    eb = min(eb, b);
+
+    Murk k = Murk(0.0, 0.0, 0.0);
+    if (ea >= eb) {
+        k = solidMurk(k, dir, a, b);
+    } else {
+        k = solidMurk(k, dir, a, ea);
+        float jitter = fogged_bayer(gl_FragCoord.xy, 1.0);
+        float s = ea;
+        for (int i = 0; i < 256; i++) {
+            if (i >= MarchSteps || s >= eb || k.f >= 1.0) {
+                break;
+            }
+            float ds = min(max(0.5, (s - ea) * 0.06), eb - s);
+            vec3 p = dir * (s + ds * jitter);
+            if (!fogged_air(p)) {
+                k.m += ds;
+                float fn = murkFog(k.m);
+                k.lit += (fn - k.f) * murkLight(p);
+                k.f = fn;
+            }
+            s += ds;
+        }
+        k = solidMurk(k, dir, s, b); // the rest: past the air, or past where the steps ran out
+    }
+    float f = k.f;
+    float lit = k.lit;
+    // Water in front of something: the world behind it is in the murk too, and shows through it.
+    if (OpaqueValid > 0.5 && behind > depth && h1 < 0.0) {
+        float beyond = max(length(unproject(behind)) - dist, 0.0);
+        float more = (1.0 - f) * WATER_SEE_THROUGH * murkFog(k.m + beyond) * smoothstep(0.06, 0.14, dist);
+        lit += more * murkLight(rel);
+        f += more;
+    }
+    // From the clear side, the murk ends where the surface starts to fade (see PlaneFade).
+    if (CameraInside < 0.5) {
+        vec3 entry = dir * a;
+        float rim = 1.0 - smoothstep(PlaneFade.x * 0.9, PlaneFade.x, max(length(entry.xz), abs(entry.y)));
+        lit *= rim;
+        f *= rim;
+    }
+    if (f <= 0.0) {
+        return vec4(0.0);
+    }
+    return vec4(MurkColor * (lit / f), f);
+}
+
 void main() {
     float depth = texelFetch(Sampler0, ivec2(gl_FragCoord.xy), 0).r;
     vec3 rel = unproject(depth);
@@ -98,6 +281,15 @@ void main() {
     // The frame before the plane and the water, where there is one this frame (see SceneDepth.OPAQUE).
     float behind = OpaqueValid > 0.5 ? texelFetch(Sampler1, ivec2(gl_FragCoord.xy), 0).r : depth;
     bool onPlane = onPlaneSurface(rel, dist, depth, behind);
+
+    if (Volume > 0.5) {
+        vec4 v = marchMurk(rel, dist, depth, behind, onPlane);
+        if (v.a <= 0.0) {
+            discard;
+        }
+        fragColor = v;
+        return;
+    }
 
     float fog;
     if (CameraInside > 0.5 && FogInside < 0.5) {

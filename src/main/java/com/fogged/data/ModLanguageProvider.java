@@ -462,6 +462,14 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("murkDarkness", "Murk Darkness",
                 "The surface's shadow: how much darker the world under the boundary is drawn, by how deep under "
                         + "it each thing lies, from either side. 0 leaves the lighting alone.");
+        cfg("volumetricMurk", "Volumetric Murk",
+                "Draw the murk under the surface as a volume: the air in sealed rooms and nozzle filters' "
+                        + "spheres stays clear, and the murk darkens with depth instead of dimming everything "
+                        + "under the surface. Without a shader pack only.");
+        cfg("murkMarchSteps", "Murk March Steps",
+                "Most steps the volumetric murk takes along a line of sight. Fewer is cheaper.");
+        cfg("murkLightDepth", "Murk Light Depth",
+                "How many blocks under the surface the murk's light is fully dimmed (by Murk Darkness).");
         cfg("waterlineCellsPerBlock", "Foam Grid Resolution",
                 "Cells per block in the foam distance field. Lower is coarser foam and noticeably cheaper.");
         cfg("planeNearDither", "Near-Camera Dither",
