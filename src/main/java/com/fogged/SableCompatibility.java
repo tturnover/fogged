@@ -572,8 +572,8 @@ final class SableCompatibility {
         if (container == null) {
             return;
         }
-        Vector3d src = new Vector3d();
-        Vector3d dst = new Vector3d();
+        Vector3d a = new Vector3d();
+        Vector3d b = new Vector3d();
         BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
 
         for (SubLevel sub : container.getAllSubLevels()) {
@@ -588,16 +588,57 @@ final class SableCompatibility {
             if (dx * dx + dz * dz > range * range) {
                 continue;
             }
-            Pose3dc pose = sub.logicalPose();
+            LevelPlot plot = sub.getPlot();
+            if (plot == null) {
+                continue;
+            }
+            // The pose the hull is drawn with this frame, not the logical one (where it will be at the
+            // end of the tick): the discs went on ahead of a moving ship and caught up once a tick.
+            Pose3dc pose = level.isClientSide() ? SableClientCompat.drawnPose(sub) : sub.logicalPose();
             Level subLevel = sub.getLevel();
+            var box = plot.getBoundingBox();
+            int[] lo = { box.minX(), box.minY(), box.minZ() };
+            int[] hi = { box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1 };
             // The hull's own height nearest the surface: a hull just clear of it is still asked about
             // at the row facing it, which is what its disc is then faded out by.
             double probeY = Mth.clamp(surfaceY, bb.minY(), bb.maxY());
-            for (double wz = bb.minZ(); wz <= bb.maxZ(); wz += spacing) {
-                for (double wx = bb.minX(); wx <= bb.maxX(); wx += spacing) {
-                    if (solidAt(subLevel, pose, src, dst, local, wx, probeY, wz)) {
-                        sink.accept(wx, wz, radius, gap);
+            // The lattice is laid on the ship's own grid, across the two of its axes that lie flattest,
+            // and each point carried along the third to where it meets probeY. Laid on the world's grid
+            // (as it was) a moving or turning hull slid under it, and its discs popped in and out.
+            pose.transformPosition(b.set(0.0, 0.0, 0.0), a);
+            double[] rise = new double[3];
+            for (int k = 0; k < 3; k++) {
+                pose.transformPosition(b.set(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0), b);
+                rise[k] = b.y - a.y;
+            }
+            int up = 0;
+            for (int k = 1; k < 3; k++) {
+                if (Math.abs(rise[k]) > Math.abs(rise[up])) {
+                    up = k;
+                }
+            }
+            if (Math.abs(rise[up]) < 1.0e-6) {
+                continue;
+            }
+            int u = up == 0 ? 1 : 0;
+            int v = up == 2 ? 1 : 2;
+            double[] p = new double[3];
+            for (double cu = lo[u] + 0.5 * spacing; cu < hi[u]; cu += spacing) {
+                for (double cv = lo[v] + 0.5 * spacing; cv < hi[v]; cv += spacing) {
+                    p[u] = cu;
+                    p[v] = cv;
+                    p[up] = 0.0;
+                    pose.transformPosition(a.set(p[0], p[1], p[2]), b);
+                    p[up] = (probeY - b.y) / rise[up];
+                    if (p[up] < lo[up] || p[up] >= hi[up]) {
+                        continue;
                     }
+                    local.set(Mth.floor(p[0]), Mth.floor(p[1]), Mth.floor(p[2]));
+                    if (!subLevel.getBlockState(local).blocksMotion()) {
+                        continue;
+                    }
+                    pose.transformPosition(a.set(p[0], p[1], p[2]), b);
+                    sink.accept(b.x, b.z, radius, gap);
                 }
             }
         }

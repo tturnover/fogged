@@ -45,6 +45,17 @@ final class SableClientCompat {
         return drawn != null ? drawn : client.renderPose(partialTick);
     }
 
+    /** The pose {@code sub} is drawn with this frame (its logical pose where it is not a client one). */
+    static dev.ryanhcode.sable.companion.math.Pose3dc drawnPose(SubLevel sub) {
+        if (sub instanceof ClientSubLevel client) {
+            dev.ryanhcode.sable.companion.math.Pose3dc drawn = client.renderPose();
+            if (drawn != null) {
+                return drawn;
+            }
+        }
+        return sub.logicalPose();
+    }
+
     static Matrix4d plotToWorld(Level level, BlockPos anchor, float partialTick) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null || !container.inBounds(anchor)) {
