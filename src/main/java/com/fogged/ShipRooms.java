@@ -31,7 +31,8 @@ import net.neoforged.fml.ModList;
  * <p>The cells come from the server ({@link AirtightSync.NearbyShipRooms}, and the room the player
  * stands in) in each ship's plot, and do not change as the ship moves: what does is the ship's pose,
  * taken afresh every frame. Each of up to {@link #MAX} rooms gets a {@link #TILE}-block square of one
- * texture, a texel per plot column holding the lowest and highest block of air in it; and a matrix taking
+ * texture, a texel per plot column holding the lowest block of air in it and the highest that is clean (the
+ * air, and the open hull over it, which the murk's mist stays out of); and a matrix taking
  * a camera-relative point in the world into that square. The shaders read both (fogged_ships.glsl).
  *
  * <p>Client only, and only with Sable loaded.
@@ -129,6 +130,8 @@ final class ShipRooms {
         }
         NativeImage img = texture.getPixels();
         img.fillRect(0, 0, TILE * MAX, TILE, 0);
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos up = new BlockPos.MutableBlockPos();
         for (int i = 0; i < ships.size(); i++) {
             Ship s = ships.get(i);
             for (long c : s.cells()) {
@@ -146,9 +149,39 @@ final class ShipRooms {
                 hi = Math.max(hi, y);
                 img.setPixelRGBA(px, z, 0xFF000000 | (hi << 8) | lo);
             }
+            // The air stops under the murk's surface, but what is over it in the hull is clean too: the
+            // mist that hangs over the surface is left out up to the ceiling (or, in a hold open to the
+            // sky, for a while up), as it is all the way up a room's column in the world.
+            for (int x = 0; x < TILE; x++) {
+                for (int z = 0; z < TILE; z++) {
+                    int px = i * TILE + x;
+                    int v = img.getPixelRGBA(px, z);
+                    int lo = v & 0xFF;
+                    if (lo == 0) {
+                        continue;
+                    }
+                    int hi = (v >> 8) & 0xFF;
+                    at.set(s.ox() + x, s.oy() + hi - 1, s.oz() + z);
+                    int top = hi;
+                    for (int n = 0; n < CLEAR_ABOVE && top < 254; n++) {
+                        up.setWithOffset(at, Direction.UP);
+                        if (!level.isLoaded(up)
+                                || AirFill.closes(level, at, level.getBlockState(at), Direction.UP)
+                                || AirFill.closes(level, up, level.getBlockState(up), Direction.DOWN)) {
+                            break;
+                        }
+                        top++;
+                        at.set(up);
+                    }
+                    img.setPixelRGBA(px, z, 0xFF000000 | (top << 8) | lo);
+                }
+            }
         }
         texture.upload();
     }
+
+    /** How far over a ship room's air the mist is left out, at most: past the highest sheet. */
+    private static final int CLEAR_ABOVE = 8;
 
     // The faces of a ship room's air line: the bottom of a block of air with open murk under it, "under"
     // being the plot's own down. As RoomSurfaces does in the world.
