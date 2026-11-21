@@ -170,6 +170,8 @@ public final class AirCompressorCore {
     // The murk's top layer at the last fill (FogBand.bandTopY): the surface moving re-checks the room,
     // and the cells it rose over were clean air already.
     private int lastBandTop = Integer.MIN_VALUE;
+    // The room's clean cells over the surface at the last look (AirFill#clean), to tell what sank under it.
+    private LongOpenHashSet lastClean = new LongOpenHashSet();
     // The last fill held only the top of the room: it was too big (capped) or spills below (spilled),
     // the air reaching down to airFloor.
     private boolean roomCapped;
@@ -1014,6 +1016,9 @@ public final class AirCompressorCore {
                         || (state == State.STALLED && !cells.isEmpty());
                 int bandBefore = lastBandTop;
                 lastBandTop = com.fogged.FogBand.bandTopY(level);
+                LongOpenHashSet lastClean = this.lastClean;
+                this.lastClean = new LongOpenHashSet(result.clean());
+                space.clean(result.clean().toLongArray());
                 roomCapped = result.capped();
                 roomSpilled = result.spilled();
                 airFloor = result.airFloorY();
@@ -1071,6 +1076,14 @@ public final class AirCompressorCore {
                             if (BlockPos.getY(c) > bandBefore) {
                                 cells.add(c);
                             }
+                        }
+                    }
+                    // Or the room sank under it, as a ship riding the murk does with every swell: what
+                    // was over the surface last time, and is the room's air now, is just as clean.
+                    for (int i = 0; i < order.size(); i++) {
+                        long c = order.getLong(i);
+                        if (lastClean.contains(c)) {
+                            cells.add(c);
                         }
                     }
                 } else {
@@ -1228,6 +1241,10 @@ public final class AirCompressorCore {
     }
 
     private void flood(State why) {
+        lastClean = new LongOpenHashSet();
+        if (space != null) {
+            space.clean(new long[0]);
+        }
         draining = false;
         shrinking = false;
         shrinkTo = Integer.MAX_VALUE;

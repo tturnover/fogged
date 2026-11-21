@@ -118,6 +118,21 @@ public final class AirtightRooms {
             return cells;
         }
 
+        /**
+         * The room's clean space over the murk's surface as last found ({@link AirFill#clean}), not held
+         * but the room's: sent with a ship's air to the clients, so the murk is left out of it the moment
+         * the ship dips it under the surface rather than at the next look. Not saved.
+         */
+        volatile long[] clean = new long[0];
+
+        public long[] clean() {
+            return clean;
+        }
+
+        public void clean(long[] clean) {
+            this.clean = clean;
+        }
+
         /** Whether the room rides a Sable sub-level. */
         public boolean onShip() {
             return plot;

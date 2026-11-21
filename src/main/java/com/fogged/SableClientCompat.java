@@ -40,6 +40,11 @@ final class SableClientCompat {
         return new Vec3(p.x, p.y, p.z);
     }
 
+    private static dev.ryanhcode.sable.companion.math.Pose3dc renderedPose(ClientSubLevel client, float partialTick) {
+        dev.ryanhcode.sable.companion.math.Pose3dc drawn = client.renderPose();
+        return drawn != null ? drawn : client.renderPose(partialTick);
+    }
+
     static Matrix4d plotToWorld(Level level, BlockPos anchor, float partialTick) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null || !container.inBounds(anchor)) {
@@ -50,7 +55,11 @@ final class SableClientCompat {
         if (sub == null) {
             return null;
         }
-        var pose = sub instanceof ClientSubLevel client ? client.renderPose(partialTick) : sub.logicalPose();
+        // The pose the ship was drawn with this frame. Not renderPose(partialTick): that one is cached on
+        // the ship and recomputed whenever asked with another partial tick, so asking it with ours both
+        // put the murk's cut a step off the ship's hull and moved the hull Sable then drew. Our partial
+        // only comes in where Sable has not drawn the ship yet this frame.
+        var pose = sub instanceof ClientSubLevel client ? renderedPose(client, partialTick) : sub.logicalPose();
         return pose.bakeIntoMatrix(new Matrix4d());
     }
 }

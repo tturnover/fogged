@@ -271,7 +271,8 @@ public final class AirtightSync {
                 rooms.add(s);
                 total += s.cells().size();
             }
-            signature = signature * 31 + s.anchor.asLong() * 7 + s.cells().size() + (s.plot ? 1 : 0);
+            signature = signature * 31 + s.anchor.asLong() * 7 + s.cells().size() + (s.plot ? 1 : 0)
+                    + (s.plot ? 1009L * s.clean().length : 0L);
         }
         Long last = NEARBY_SIGNATURE.put(id, signature);
         if (last != null && last == signature) {
@@ -289,7 +290,14 @@ public final class AirtightSync {
         long[][] shipCells = new long[ships.size()][];
         for (int k = 0; k < ships.size(); k++) {
             anchors[k] = ships.get(k).anchor.asLong();
-            shipCells[k] = ships.get(k).cells().toLongArray();
+            // With the room's clean space over the surface: for drawing the murk around a ship, which
+            // rides the swell, the two are one room -- what dips under is clean the moment it does.
+            AirtightRooms.Space ship = ships.get(k);
+            LongOpenHashSet all = new LongOpenHashSet(ship.cells());
+            for (long c : ship.clean()) {
+                all.add(c);
+            }
+            shipCells[k] = all.toLongArray();
         }
         PacketDistributor.sendToPlayer(player, new NearbyShipRooms(anchors, shipCells));
     }

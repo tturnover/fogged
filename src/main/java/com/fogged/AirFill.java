@@ -119,6 +119,7 @@ public final class AirFill {
 
     private final Result result;
     private final LongArrayList order;
+    private final LongArrayList clean;
     private final LongArrayList air;
     private final Long2LongOpenHashMap parent;
     private final long leakFrom;
@@ -132,6 +133,7 @@ public final class AirFill {
     private AirFill(Result result, Walk w, LongArrayList air, long leakFrom, long leakTo) {
         this.result = result;
         this.order = w.order;
+        this.clean = w.clean;
         this.air = air;
         this.parent = w.parent;
         this.leakFrom = leakFrom;
@@ -220,6 +222,8 @@ public final class AirFill {
         final Others others;
         final double surface;
         final LongArrayList order = new LongArrayList();
+        // The cells walked over the murk's surface: clean, so never held, but the room's all the same.
+        final LongArrayList clean = new LongArrayList();
         final Long2LongOpenHashMap parent = new Long2LongOpenHashMap();
         final HeightQueue queue = new HeightQueue();
         // The cells the air holds as walked so far, with the height of each.
@@ -328,6 +332,7 @@ public final class AirFill {
             Direction[] ways = DIRECTIONS;
             if (w.worldY(at) >= w.surface) {
                 // Clean air already: walked for the room's shape, never held.
+                w.clean.add(cur);
                 if (open) {
                     w.vented = true;
                     ways = DOWN_ONLY; // out in the open air: only back down into whatever is below
@@ -612,6 +617,14 @@ public final class AirFill {
      */
     public boolean foreign() {
         return foreign;
+    }
+
+    /**
+     * The cells walked over the murk's surface: the room's, and clean air already, so not in
+     * {@link #air}. A room on a ship that dips sinks some of them under the surface, and they stay clean.
+     */
+    public LongArrayList clean() {
+        return clean;
     }
 
     /**
