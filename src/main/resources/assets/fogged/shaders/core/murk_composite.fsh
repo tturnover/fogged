@@ -75,12 +75,22 @@ const float WATER_SEE_THROUGH = 0.8; // the share of the murk behind water that 
 // Camera-relative world position of the pixel at this depth. Sky and anything undrawn sit at depth
 // 1, which unprojects to infinity: take the direction from a point half-way in instead and push it
 // out past any fog range.
+vec3 unprojectAt(vec2 uv, float depth) {
+    vec4 view = InvProjMat * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+    return (InvViewMat * vec4(view.xyz / view.w, 1.0)).xyz;
+}
+
 vec3 unproject(float depth) {
     vec2 uv = gl_FragCoord.xy / vec2(textureSize(Sampler0, 0));
-    bool sky = depth >= 1.0;
-    vec4 view = InvProjMat * vec4(vec3(uv, sky ? 0.5 : depth) * 2.0 - 1.0, 1.0);
-    vec3 rel = (InvViewMat * vec4(view.xyz / view.w, 1.0)).xyz;
-    return sky ? normalize(rel) * 1.0e5 : rel;
+    if (depth < 1.0) {
+        return unprojectAt(uv, depth);
+    }
+    // The pixel's line of sight from two points along it, not from the camera to one: the view bobbing
+    // as one walks shifts the eye a tenth of a block off the camera, which against a point a few
+    // hundredths of a block out swung the direction by tens of degrees, every frame of a stride.
+    vec3 near = unprojectAt(uv, 0.0);
+    vec3 far = unprojectAt(uv, 0.9);
+    return near + normalize(far - near) * 1.0e5;
 }
 
 // Whether this pixel is the murk surface itself rather than something else that happens to reach its
@@ -167,14 +177,20 @@ Murk solidMurk(Murk k, vec3 dir, float s0, float s1) {
 // its share of the fog in its own light. Where it runs through clear air -- the boxes the rooms, ships
 // and spheres lie in -- it is marched, half a block at a time to begin with, and a step in air adds
 // nothing; the rest is all murk and is summed in a few samples.
-vec4 marchMurk(vec3 rel, float dist, float depth, float behind, bool onPlane) {
-    if (onPlane) {
-        // The surface itself: from the clear side the murk is behind it, and from inside it is drawn
-        // fogged its own way (FogPlaneRenderer), the light coming down through it.
-        return vec4(0.0);
-    }
+//
+// The surface itself is taken like anything else, with no test for which pixels are it: seen from the
+// clear side the line of sight to it never reaches the murk, and from inside it is fogged by the murk
+// in front of it. A test by height, as onPlaneSurface makes, comes apart far off, where the depth
+// buffer no longer holds the surface's height to within its tolerance -- and the view bobbing as one
+// walks tipped whole rows of the far surface in and out of it every frame, flashing them bright.
+vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
     float h0 = MurkSide * (0.0 - PlaneY);
     float h1 = MurkSide * (rel.y - PlaneY);
+    if (h0 >= 0.0 && h1 > -(0.05 + dist * 0.004)) {
+        // From the clear side, what the depth buffer puts within its own error of the surface is the
+        // surface: the far end of the plane must not pick up a sliver of murk it is not under.
+        return vec4(0.0);
+    }
     float ta;
     float tb;
     if (h0 < 0.0 && h1 < 0.0) {
@@ -283,7 +299,7 @@ void main() {
     bool onPlane = onPlaneSurface(rel, dist, depth, behind);
 
     if (Volume > 0.5) {
-        vec4 v = marchMurk(rel, dist, depth, behind, onPlane);
+        vec4 v = marchMurk(rel, dist, depth, behind);
         if (v.a <= 0.0) {
             discard;
         }

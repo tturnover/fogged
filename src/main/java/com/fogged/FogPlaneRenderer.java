@@ -194,7 +194,7 @@ public class FogPlaneRenderer {
         // the code spliced into the pack's program, where it comes out as a dither around every edge.
         lastCaptureMs = 0.0;
         lastProxyMs = 0.0;
-        if (pack || MurkComposite.volume(false)) {
+        if (pack) {
             SceneDepth.OPAQUE.capture(); // for MurkComposite (see SceneDepth.OPAQUE)
         }
         if (softEdges) {
@@ -309,7 +309,12 @@ public class FogPlaneRenderer {
         float savedFogStart = RenderSystem.getShaderFogStart();
         float savedFogEnd = RenderSystem.getShaderFogEnd();
         float[] savedFogColor = RenderSystem.getShaderFogColor();
-        if (below) {
+        if (below && MurkComposite.volumeOwnsFog()) {
+            // The volumetric murk fogs the surface over the camera by the murk in front of it, as it
+            // does everything else (murk_composite.fsh): a fog of its own here would be a second one.
+            RenderSystem.setShaderFogStart(1.0e6F);
+            RenderSystem.setShaderFogEnd(2.0e6F);
+        } else if (below) {
             RenderSystem.setShaderFogStart(0.0F);
             RenderSystem.setShaderFogEnd(far * 0.15F);
             RenderSystem.setShaderFogColor(r, g, b, 1.0F); // plane colour, like the fog beneath it
@@ -342,6 +347,13 @@ public class FogPlaneRenderer {
         }
         if (shader != null) {
             drawRoomSurfaces(shader, mc, cam, fadeStart, fadeEnd, depthValid, savedFogStart, savedFogEnd, savedFogColor, partial);
+        }
+        // The volumetric murk's copy is taken only now, with the surface in it: it is there to tell
+        // where water stands in front of something (murk_composite.fsh), and taken before the surface
+        // it took every pixel of the surface for water too -- flashing it bright as the depth of the
+        // far surface wavered.
+        if (MurkComposite.volume(false)) {
+            SceneDepth.OPAQUE.capture();
         }
 
         mvStack.popMatrix();
