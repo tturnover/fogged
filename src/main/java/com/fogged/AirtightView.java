@@ -56,7 +56,11 @@ public final class AirtightView {
         if (!MurkComposite.volume(IrisCompatibility.shaderPackActive())) {
             return true;
         }
-        return !(inRoom(BlockPos.containing(cam)) || BreatheSpheres.isBreathable(level, cam));
+        BlockPos at = BlockPos.containing(cam);
+        // A room keeps no air over the surface, but the block the surface runs through is over it by
+        // its middle while its lower part is still under: there the room's air is the block below.
+        boolean straddles = at.getY() > FogBand.bandTopY(level);
+        return !(inRoom(at) || straddles && inRoom(at.below()) || BreatheSpheres.isBreathable(level, cam));
     }
 
     // Whether `room` holds the world block `pos` in its air.
