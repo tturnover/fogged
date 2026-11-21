@@ -522,7 +522,7 @@ public class FogPlaneRenderer {
         shader.safeGetUniform("HolesActive").set(holesActive);
         shader.safeGetUniform("FoamFog").set(foamFog);
         RoomColumns.apply(shader, ax, az);
-        ShipRooms.apply(shader);
+        ShipRooms.applyCells(shader);
         DistantHorizonsCompatibility.applyUniforms(shader);
     }
 

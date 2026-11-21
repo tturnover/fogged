@@ -1,7 +1,6 @@
 // The sealed rooms on Sable ships about the camera (ShipRooms): whether a camera-relative point lies in
 // one's air. Each room has a 64-block square of Sampler6, a texel per column of its ship's plot holding
-// the lowest (r) block of air in it and the highest (g) block that is clean, the air or the open hull
-// over it, offset by one so 0 is "none"; and a matrix in
+// the lowest (r) and highest (g) block of air in it, offset by one so 0 is "none"; and a matrix in
 // ShipMats taking a camera-relative point into that square, in the ship's own frame. Needs Sampler6,
 // ShipCount and ShipMats (float[64]) declared by the includer.
 //

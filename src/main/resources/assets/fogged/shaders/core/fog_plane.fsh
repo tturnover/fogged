@@ -10,6 +10,7 @@ uniform vec3 ColumnInfo;    // their corner (anchored as WorldOffset) and edge, 
 // each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
 uniform float LocalSurface;
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
+uniform sampler2D Sampler7; // every block of the ship rooms' air (ShipRooms, fogged_shipcells.glsl)
 uniform int ShipCount;      // how many of them, up to 4
 uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
 uniform sampler2D Sampler3; // scene depth snapshot (captured just before the plane) for soft edges
@@ -99,6 +100,8 @@ const float FOAM_STEPS = 4.0;
 // Room air up through the surface (fogged_columnDepth -- see fogged_columns.glsl).
 #moj_import <fogged:fogged_columns.glsl>
 #moj_import <fogged:fogged_ships.glsl>
+#moj_import <fogged:fogged_shipcells.glsl>
+
 
 // A room's air-line face (LocalSurface): how far the point f in its block (0..1 each way, at a foam
 // pixel's centre so the ring keeps to the foam grid) is from the face's edges on the sides that are not
@@ -169,7 +172,7 @@ void main() {
 
     // No surface where a sealed room's air runs up through it: that column holds no murk. Whole block
     // columns, so the cut keeps to the block grid.
-    if (fogged_columnDepth(worldXZ) > 0.0 || LocalSurface < 0.5 && fogged_inShipAir(relPos)) {
+    if (fogged_columnDepth(worldXZ) > 0.0 || LocalSurface < 0.5 && fogged_shipAirUnderSurface(relPos, relPos.y)) {
         discard;
     }
 

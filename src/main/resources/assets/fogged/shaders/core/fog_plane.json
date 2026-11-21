@@ -8,7 +8,8 @@
         { "name": "Sampler3" },
         { "name": "Sampler4" },
         { "name": "Sampler5" },
-        { "name": "Sampler6" }
+        { "name": "Sampler6" },
+        { "name": "Sampler7" }
     ],
     "attributes": [
         "Position",

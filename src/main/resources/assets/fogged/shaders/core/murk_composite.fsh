@@ -55,7 +55,7 @@ uniform int MarchSteps;     // the most steps a line of sight takes
 uniform float LightDepth;   // blocks under the surface the murk's light is dimmed all the way, by Darkness
 uniform sampler2D Sampler3; // sealed rooms' air in the world about the camera, a bit a block (MurkAirMask)
 uniform vec4 AirInfo;       // its corner, camera-relative, and edge (0 when it holds none)
-uniform sampler2D Sampler4; // the same for the rooms on ships, in each ship's square (ShipRooms)
+uniform sampler2D Sampler7; // the same for the rooms on ships, in each ship's square (ShipRooms)
 uniform int SphereCount;    // breathing spheres about, up to 16
 uniform float Spheres[64];  // centre (camera-relative) and radius of each
 uniform vec3 WorldTexel;    // the camera's place within its block, to keep a dither on the world's grid
@@ -68,6 +68,7 @@ out vec4 fragColor;
 #moj_import <fogged:fogged_columns.glsl>
 #moj_import <fogged:fogged_ships.glsl>
 #moj_import <fogged:fogged_dither.glsl>
+#moj_import <fogged:fogged_shipcells.glsl>
 #moj_import <fogged:fogged_air.glsl>
 
 const float WATER_SEE_THROUGH = 0.8; // the share of the murk behind water that shows through it: a pack's water is mostly refraction, so most of it

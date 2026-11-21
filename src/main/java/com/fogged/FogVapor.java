@@ -258,7 +258,8 @@ public final class FogVapor {
         // per-sheet data instead (see the sheet loop), so the tint now travels as a uniform.
         shader.safeGetUniform("VaporColor").set(vr, vg, vb);
         RoomColumns.apply(shader, ax, az);
-        ShipRooms.apply(shader);
+        ShipRooms.applyCells(shader);
+        shader.safeGetUniform("SurfaceRelY").set(relY);
 
         // Fade the vapour out across the visible range (the shader dissolves its alpha by FogStart/End;
         // it keeps its own vertex colour, so no fog colour is needed here). On the dry side that range
