@@ -134,6 +134,6 @@ public class FogModifier {
         if (level == null) {
             return false;
         }
-        return Config.fogged(level, cam.getPosition().y);
+        return AirtightView.viewInMurk(level, cam.getPosition()); // clear air under the surface is not in it
     }
 }

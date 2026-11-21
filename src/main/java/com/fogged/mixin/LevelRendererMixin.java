@@ -55,7 +55,7 @@ public class LevelRendererMixin {
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, FogPlaneRenderer.frameClearColor);
         FogPlaneRenderer.frameClearValid = true;
         Level level = Minecraft.getInstance().level;
-        if (level != null && Config.fogged(level, camera.getPosition().y)) {
+        if (level != null && com.fogged.AirtightView.viewInMurk(level, camera.getPosition())) {
             // Repaint the background to the murk colour before dropping the sky pass. Cancelling alone
             // used to be enough because the framebuffer had already been cleared to the fog colour --
             // but that clear colour comes out of FogRenderer.setupColor, and a mod injecting at its
@@ -74,7 +74,7 @@ public class LevelRendererMixin {
                                           double camX, double camY, double camZ, CallbackInfo ci) {
         MixinHealthCheck.weatherFired = true;
         Level level = Minecraft.getInstance().level;
-        if (level != null && Config.fogged(level, camY)) {
+        if (level != null && com.fogged.AirtightView.viewInMurk(level, new net.minecraft.world.phys.Vec3(camX, camY, camZ))) {
             ci.cancel();
         }
     }
@@ -85,7 +85,7 @@ public class LevelRendererMixin {
     private void fogged$skipRainSplashesInMurk(Camera camera, CallbackInfo ci) {
         MixinHealthCheck.rainTickFired = true;
         Level level = Minecraft.getInstance().level;
-        if (level != null && Config.fogged(level, camera.getPosition().y)) {
+        if (level != null && com.fogged.AirtightView.viewInMurk(level, camera.getPosition())) {
             ci.cancel();
         }
     }
@@ -137,7 +137,7 @@ public class LevelRendererMixin {
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         var player = mc.player;
-        if (level != null && player != null && Config.fogged(level, player.getEyeY())) {
+        if (level != null && player != null && com.fogged.AirtightView.viewInMurk(level, player.getEyePosition())) {
             ci.cancel();
         }
     }

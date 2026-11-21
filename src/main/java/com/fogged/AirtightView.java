@@ -42,6 +42,23 @@ public final class AirtightView {
         return false;
     }
 
+    /**
+     * Whether a camera at {@code cam} looks out from inside the murk: under its surface, and -- with the
+     * volumetric murk, which leaves clear air clear -- not stood in a sealed room's air or a breathing
+     * sphere. From clear air under the surface the sky, the weather and the plain scene fog stay as they
+     * are over it, and the murk pass lays the murk over whatever is seen through murk: up a pumped
+     * shaft, the sky; out of a window, murk.
+     */
+    public static boolean viewInMurk(net.minecraft.world.level.Level level, Vec3 cam) {
+        if (!Config.fogged(level, cam.y)) {
+            return false;
+        }
+        if (!MurkComposite.volume(IrisCompatibility.shaderPackActive())) {
+            return true;
+        }
+        return !(inRoom(BlockPos.containing(cam)) || BreatheSpheres.isBreathable(level, cam));
+    }
+
     // Whether `room` holds the world block `pos` in its air.
     private static boolean holds(AirtightSync.ClientRoom room, BlockPos pos) {
         if (room.cells().isEmpty()) {
