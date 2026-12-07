@@ -284,7 +284,11 @@ public final class FilterPollution {
     }
 
     private static void sync(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.LevelChunk chunk) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingChunk(level, chunk.getPos(), tintOf(level, chunk));
+        PlacedTint tint = tintOf(level, chunk);
+        for (net.minecraft.server.level.ServerPlayer player
+                : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false)) {
+            AirtightSync.send(player, tint);
+        }
     }
 
     // A player starts watching a chunk with polluted filters set down in it.
@@ -293,7 +297,7 @@ public final class FilterPollution {
         net.minecraft.world.level.chunk.LevelChunk chunk = event.getChunk();
         if (chunk.hasData(com.fogged.registry.ModAttachments.PLACED_POLLUTION)
                 && !chunk.getData(com.fogged.registry.ModAttachments.PLACED_POLLUTION).isEmpty()) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(event.getPlayer(), tintOf(event.getLevel(), chunk));
+            AirtightSync.send(event.getPlayer(), tintOf(event.getLevel(), chunk));
         }
     }
 

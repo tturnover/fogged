@@ -23,7 +23,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
@@ -100,7 +99,7 @@ public final class AirtightDebug {
                     if (!on) {
                         WATCHING.remove(player.getUUID());
                         LAST_SENT.remove(player.getUUID());
-                        PacketDistributor.sendToPlayer(player, new Snapshot(List.of()));
+                        AirtightSync.send(player, new Snapshot(List.of()));
                     }
                     ctx.getSource().sendSuccess(() -> Component.literal(on
                             ? "Airtight debug view on: green sealed, yellow pressurizing, red the way to a leak."
@@ -137,7 +136,7 @@ public final class AirtightDebug {
             }
             Long last = LAST_SENT.put(id, print);
             if (last == null || last != print) {
-                PacketDistributor.sendToPlayer(player, new Snapshot(rooms));
+                AirtightSync.send(player, new Snapshot(rooms));
             }
         }
     }

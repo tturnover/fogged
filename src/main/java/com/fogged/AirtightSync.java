@@ -223,7 +223,7 @@ public final class AirtightSync {
             SHELTERED.put(id, now);
             Boolean was = LAST.put(id, now);
             if (was == null ? now : was != now) {
-                PacketDistributor.sendToPlayer(player, new Status(now));
+                send(player, new Status(now));
             }
             syncRoom(player, id, event.getServer().getTickCount());
             if ((event.getServer().getTickCount() + id.hashCode()) % ROOM_RESEND == 0) {
@@ -257,7 +257,7 @@ public final class AirtightSync {
             ROOM.put(id, keep);
         }
         ROOM_SIZE.put(id, size);
-        PacketDistributor.sendToPlayer(player, keep == null ? RoomCells.none()
+        send(player, keep == null ? RoomCells.none()
                 : new RoomCells(keep.anchor.asLong(), keep.plot, keep.cells().toLongArray()));
     }
 
@@ -334,7 +334,7 @@ public final class AirtightSync {
                 cells[i++] = c;
             }
         }
-        PacketDistributor.sendToPlayer(player, new NearbyCells(cells));
+        send(player, new NearbyCells(cells));
         long[] anchors = new long[ships.size()];
         long[] origins = new long[ships.size()];
         long[][] shipCells = new long[ships.size()][];
@@ -351,7 +351,7 @@ public final class AirtightSync {
             shipCells[k] = all.toLongArray();
             origins[k] = origin(ship.cells(), shipCells[k]);
         }
-        PacketDistributor.sendToPlayer(player, new NearbyShipRooms(anchors, origins, shipCells));
+        send(player, new NearbyShipRooms(anchors, origins, shipCells));
     }
 
     @SubscribeEvent
@@ -370,10 +370,10 @@ public final class AirtightSync {
         ROOM.remove(event.getEntity().getUUID());
         ROOM_SIZE.remove(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player) {
-            PacketDistributor.sendToPlayer(player, RoomCells.none());
+            send(player, RoomCells.none());
             NEARBY_SIGNATURE.remove(player.getUUID());
-            PacketDistributor.sendToPlayer(player, new NearbyCells(new long[0]));
-            PacketDistributor.sendToPlayer(player, new NearbyShipRooms(new long[0], new long[0], new long[0][]));
+            send(player, new NearbyCells(new long[0]));
+            send(player, new NearbyShipRooms(new long[0], new long[0], new long[0][]));
         }
     }
 
@@ -394,6 +394,17 @@ public final class AirtightSync {
                     }
                     nearbyShips = java.util.List.copyOf(list);
                 }));
+    }
+
+    /**
+     * Send {@code payload} to {@code player} if their connection takes it. The payloads are optional, so
+     * a client without the mod (or a server-side fake player) may join; sending one it never agreed to
+     * throws, and from the server tick that took the whole server down.
+     */
+    static void send(ServerPlayer player, CustomPacketPayload payload) {
+        if (player.connection.hasChannel(payload)) {
+            PacketDistributor.sendToPlayer(player, payload);
+        }
     }
 
     private AirtightSync() {}
