@@ -1203,14 +1203,19 @@ public class Config {
         if (level == cachedHeightLevel && dayTime == cachedHeightDayTime) {
             return cachedHeight;
         }
-        double day = (double) dayTime / TICKS_PER_DAY;
-        int timeOfDay = (int) Math.floorMod(dayTime, TICKS_PER_DAY);
-        double raw = scheduledHeight(day) + overdayOffset(timeOfDay);
-        double result = Math.round(raw / HEIGHT_STEP) * HEIGHT_STEP;
+        double result = breathHeightAt(dayTime);
         cachedHeightLevel = level;
         cachedHeightDayTime = dayTime;
         cachedHeight = result;
         return result;
+    }
+
+    /** The breathing boundary at world day-time {@code dayTime}, as {@link #breathHeight} gives it then. */
+    public static double breathHeightAt(long dayTime) {
+        double day = (double) dayTime / TICKS_PER_DAY;
+        int timeOfDay = (int) Math.floorMod(dayTime, TICKS_PER_DAY);
+        double raw = scheduledHeight(day) + overdayOffset(timeOfDay);
+        return Math.round(raw / HEIGHT_STEP) * HEIGHT_STEP;
     }
 
     /**

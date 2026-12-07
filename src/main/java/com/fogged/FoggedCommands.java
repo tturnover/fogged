@@ -34,6 +34,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  *   <li>{@code /fogged airtight} -- show or hide the airtight rooms near you (see {@link AirtightDebug}).</li>
  *   <li>{@code /fogged pockets} -- the air the murk has trapped near you (see {@link AirPockets}): where
  *       each pocket's air line and lip are, and how far its air is squeezed.</li>
+ *   <li>{@code /fogged testmap} -- build a row of signed buildings to watch the murk trap air in (see
+ *       {@link PocketTestMap}).</li>
  *   <li>{@code /fogged animTest} -- pick the one mob that circles you, and steer it from clickable
  *       chat buttons (see {@link AnimTestControl}).</li>
  * </ul>
@@ -62,6 +64,7 @@ public final class FoggedCommands {
                 .then(AirtightDebug.command())
                 .then(Commands.literal("pockets")
                         .executes(FoggedCommands::pockets))
+                .then(PocketTestMap.command())
                 .then(Commands.literal("locate")
                         .then(Commands.literal("pillars")
                                 .executes(ctx -> locatePillars(ctx, KarstPillarsFeature.Layout.ANY)))

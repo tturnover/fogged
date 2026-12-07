@@ -318,6 +318,11 @@ public final class AirPockets {
 
     // The surface moved: every pocket's air line follows its depth, and one whose way out is now in the
     // open air -- or, with none, that lies wholly over the surface -- lets go.
+    //
+    // The squeeze only goes one way. A deeper surface presses the air smaller; a shallower one does not
+    // let it spread back out -- the murk it let in stays, and the line holds where it was, until a
+    // compressor pushes it back out (or the lip comes clear and the pocket is gone). The air is cut to
+    // what fills the room over the held line at the new depth, so the next rise squeezes from there.
     private static void resqueeze(Dim dim, double surface) {
         List<Pocket> gone = new ArrayList<>();
         for (Pocket p : dim.byId.values()) {
@@ -328,6 +333,9 @@ public final class AirPockets {
             double was = p.line;
             double had = p.air;
             settle(p, surface);
+            if (!p.sealed() && p.line < was) {
+                hold(p, was, surface);
+            }
             if (was != p.line) {
                 dim.version++;
             }
@@ -364,6 +372,14 @@ public final class AirPockets {
             return;
         }
         p.line = lineFor(p, p.lip, surface);
+    }
+
+    // Keep the air line of `p` at `line` with the surface at `surface`: as much air as, at that depth,
+    // takes up the room over it.
+    private static void hold(Pocket p, double line, double surface) {
+        double room = p.volumeAbove(line);
+        p.air = room / Math.max(1.0 / pressure(line, surface), Config.POCKET_MIN_VOLUME.get());
+        p.line = line;
     }
 
     // The height over `floor` where the room above meets what the air needs there.

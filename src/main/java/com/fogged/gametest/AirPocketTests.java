@@ -33,6 +33,7 @@ public final class AirPocketTests {
 
     private static final long NOON = 6000L;
     private static final long MIDNIGHT = 18000L;
+    private static final long LATE_EVENING = 14000L; // three quarters of the way up from noon
 
     @GameTest(template = "empty", timeoutTicks = 800)
     public static void murkTrapsAirAndLetsItGo(GameTestHelper helper) {
@@ -78,6 +79,8 @@ public final class AirPocketTests {
         player.moveTo(base.getX() + 8.5, yb + 6.0, base.getZ() + 5.5);
 
         BlockPos bellTop = bell.offset(2, 3, 2); // highest air cell, under the roof's middle
+        double[] bellLine = new double[1];
+        double[] bellFull = new double[1];
         BlockPos boxMid = box.offset(2, 2, 2);
 
         helper.startSequence()
@@ -118,11 +121,84 @@ public final class AirPocketTests {
                             String.format("[AirPocketTests] surface %.2f; bell lip %.2f line %.3f air %.2f full %.3f;"
                                     + " box line %.2f full %.3f", surface, p.lip(), p.line(), p.air(), full,
                                     q.line(), q.fullness())));
+                    bellLine[0] = p.line();
+                    bellFull[0] = full;
+                    // Part of the way back down, the lip still under: the squeezed air must not spread
+                    // back out.
+                    level.setDayTime(LATE_EVENING);
+                })
+                .thenExecuteAfter(20, () -> {
+                    double surface = FogBand.surfaceY(level);
+                    check(surface > yb && surface < bellLine[0] + 6.0,
+                            "the evening surface (" + surface + ") is not between the bell's lip and its midnight depth");
+                    AirPockets.Pocket p = AirPockets.at(level, bellTop);
+                    check(p != null, "the bell lost its pocket with its lip still under");
+                    check(p.line() >= bellLine[0] - 1.0e-6,
+                            "the bell's air spread back out as the surface fell: line " + bellLine[0] + " -> " + p.line());
+                    check(p.fullness() <= bellFull[0] + 1.0e-6,
+                            "the bell's air grew as the surface fell: " + bellFull[0] + " -> " + p.fullness());
                     level.setDayTime(NOON);
                 })
                 .thenExecuteAfter(20, () -> {
                     check(AirPockets.at(level, bellTop) == null, "the bell kept its pocket after the surface fell");
                     check(AirPockets.at(level, boxMid) == null, "the box kept its pocket after the surface fell");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Every building {@code /fogged testmap} puts up does what its sign says once the surface rises over
+     * it: holds its air above its lip, holds it sealed, or floods.
+     */
+    @GameTest(template = "empty", timeoutTicks = 800, batch = "pocket_test_map")
+    public static void testMapBuildingsDoWhatTheirSignsSay(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        level.setDayTime(NOON);
+        int yb = Mth.floor(FogBand.surfaceY(level)) + 1;
+        double high = Config.breathHeightAt(MIDNIGHT) + Config.PLANE_SURFACE_OFFSET;
+        BlockPos feet = helper.absolutePos(BlockPos.ZERO);
+        // The fill tells the murk outside from a shaft's by spreading along the surface up to 1024
+        // cells; the test world loads only a few chunks, so load the map's surroundings as a player's
+        // view would.
+        java.util.List<net.minecraft.world.level.ChunkPos> forced = new java.util.ArrayList<>();
+        for (int cx = (feet.getX() - 48) >> 4; cx <= (feet.getX() + 112) >> 4; cx++) {
+            for (int cz = (feet.getZ() - 48) >> 4; cz <= (feet.getZ() + 64) >> 4; cz++) {
+                level.setChunkForced(cx, cz, true);
+                forced.add(new net.minecraft.world.level.ChunkPos(cx, cz));
+            }
+        }
+        java.util.List<com.fogged.PocketTestMap.Probe> probes =
+                com.fogged.PocketTestMap.buildAt(level, feet, yb, Mth.ceil(high) + 3);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.CREATIVE);
+        player.moveTo(feet.getX() + 30.5, yb + 8.0, feet.getZ() + 8.5);
+
+        helper.startSequence()
+                .thenExecuteAfter(60, () -> level.setDayTime(MIDNIGHT))
+                .thenExecuteAfter(200, () -> {
+                    StringBuilder wrong = new StringBuilder();
+                    for (com.fogged.PocketTestMap.Probe probe : probes) {
+                        AirPockets.Pocket p = AirPockets.at(level, probe.top());
+                        String got = p == null ? "no pocket"
+                                : p.sealed() ? "sealed, full " + p.fullness()
+                                : "lip " + p.lip() + ", line " + p.line() + ", full " + p.fullness();
+                        boolean ok = switch (probe.expect()) {
+                            case FLOODS -> p == null;
+                            case SEALED -> p != null && p.sealed() && Math.abs(p.fullness() - 1.0) < 1.0e-6;
+                            case LIPPED -> p != null && !p.sealed() && Math.abs(p.lip() - probe.lip()) < 1.0e-6
+                                    && p.line() >= probe.lip() && p.line() < probe.top().getY() + 1;
+                        };
+                        helper.getLevel().getServer().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                                "[testmap] " + probe.name() + ": " + got + (ok ? "" : "  <-- expected " + probe.expect()
+                                        + (probe.expect() == com.fogged.PocketTestMap.Expect.LIPPED ? " at " + probe.lip() : ""))));
+                        if (!ok) {
+                            wrong.append(probe.name()).append(" (").append(got).append("); ");
+                        }
+                    }
+                    for (net.minecraft.world.level.ChunkPos c : forced) {
+                        level.setChunkForced(c.x, c.z, false);
+                    }
+                    check(wrong.isEmpty(), "not as signed: " + wrong);
                 })
                 .thenSucceed();
     }
