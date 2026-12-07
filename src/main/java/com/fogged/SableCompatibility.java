@@ -550,6 +550,11 @@ final class SableCompatibility {
         }
     }
 
+    // Per sub-level, which of its axes the hole lattice was laid along last (see sampleHoles), and how far
+    // another must rise past it before the lattice is laid along that one instead.
+    private static final java.util.Map<SubLevel, Integer> HOLE_UP = new java.util.WeakHashMap<>();
+    private static final double UP_HYSTERESIS = 1.25;
+
     /** Receives one dissolve disc for a sub-level crossing the surface, in world XZ. */
     @FunctionalInterface
     interface HoleSink {
@@ -577,14 +582,24 @@ final class SableCompatibility {
         BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
 
         for (SubLevel sub : container.getAllSubLevels()) {
+            // The pose the hull is drawn with this frame, not the logical one (where it will be at the
+            // end of the tick): the discs went on ahead of a moving ship and caught up once a tick.
+            Pose3dc pose = level.isClientSide() ? SableClientCompat.drawnPose(sub) : sub.logicalPose();
+            // The bounds follow the logical pose, so they are carried to where the hull is drawn, or a
+            // fast ship is judged clear of the surface (or out of range) a tick before it is.
             BoundingBox3dc bb = sub.boundingBox();
-            double gap = Math.max(0.0, Math.max(surfaceY - bb.maxY(), bb.minY() - surfaceY));
+            Vector3dc drawnAt = pose.position();
+            Vector3dc logicalAt = sub.logicalPose().position();
+            double sx = drawnAt.x() - logicalAt.x();
+            double sy = drawnAt.y() - logicalAt.y();
+            double sz = drawnAt.z() - logicalAt.z();
+            double gap = Math.max(0.0, Math.max(surfaceY - (bb.maxY() + sy), (bb.minY() + sy) - surfaceY));
             if (gap > vertRange) {
                 continue; // clear of the surface: nothing of it pokes through the plane
             }
             // Nearest point of the footprint to the camera, so a long hull alongside still qualifies.
-            double dx = Math.max(0.0, Math.max(bb.minX() - camX, camX - bb.maxX()));
-            double dz = Math.max(0.0, Math.max(bb.minZ() - camZ, camZ - bb.maxZ()));
+            double dx = Math.max(0.0, Math.max(bb.minX() + sx - camX, camX - (bb.maxX() + sx)));
+            double dz = Math.max(0.0, Math.max(bb.minZ() + sz - camZ, camZ - (bb.maxZ() + sz)));
             if (dx * dx + dz * dz > range * range) {
                 continue;
             }
@@ -592,16 +607,13 @@ final class SableCompatibility {
             if (plot == null) {
                 continue;
             }
-            // The pose the hull is drawn with this frame, not the logical one (where it will be at the
-            // end of the tick): the discs went on ahead of a moving ship and caught up once a tick.
-            Pose3dc pose = level.isClientSide() ? SableClientCompat.drawnPose(sub) : sub.logicalPose();
             Level subLevel = sub.getLevel();
             var box = plot.getBoundingBox();
             int[] lo = { box.minX(), box.minY(), box.minZ() };
             int[] hi = { box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1 };
             // The hull's own height nearest the surface: a hull just clear of it is still asked about
             // at the row facing it, which is what its disc is then faded out by.
-            double probeY = Mth.clamp(surfaceY, bb.minY(), bb.maxY());
+            double probeY = Mth.clamp(surfaceY, bb.minY() + sy, bb.maxY() + sy);
             // The lattice is laid on the ship's own grid, across the two of its axes that lie flattest,
             // and each point carried along the third to where it meets probeY. Laid on the world's grid
             // (as it was) a moving or turning hull slid under it, and its discs popped in and out.
@@ -617,6 +629,14 @@ final class SableCompatibility {
                     up = k;
                 }
             }
+            // The axis it was laid across last time stays the one until another rises clearly past it:
+            // at the tie, rolling through 45 degrees, it flipped back and forth and the whole lattice
+            // jumped between two sets of axes with every flip.
+            Integer was = HOLE_UP.get(sub);
+            if (was != null && was != up && Math.abs(rise[was]) * UP_HYSTERESIS >= Math.abs(rise[up])) {
+                up = was;
+            }
+            HOLE_UP.put(sub, up);
             if (Math.abs(rise[up]) < 1.0e-6) {
                 continue;
             }

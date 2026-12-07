@@ -147,11 +147,18 @@ final class ShipRooms {
             if (out.size() >= MAX || r.cells().isEmpty()) {
                 continue;
             }
+            // Where the server says its textures start (worked out from its held air), else its lowest corner.
             int ox = Integer.MAX_VALUE, oy = Integer.MAX_VALUE, oz = Integer.MAX_VALUE;
-            for (long c : r.cells()) {
-                ox = Math.min(ox, BlockPos.getX(c));
-                oy = Math.min(oy, BlockPos.getY(c));
-                oz = Math.min(oz, BlockPos.getZ(c));
+            if (r.origin() != null) {
+                ox = r.origin().getX();
+                oy = r.origin().getY();
+                oz = r.origin().getZ();
+            } else {
+                for (long c : r.cells()) {
+                    ox = Math.min(ox, BlockPos.getX(c));
+                    oy = Math.min(oy, BlockPos.getY(c));
+                    oz = Math.min(oz, BlockPos.getZ(c));
+                }
             }
             out.add(new Ship(r.anchor(), r.cells(), ox, oy, oz, faces(level, r.cells())));
         }
@@ -171,7 +178,7 @@ final class ShipRooms {
                 int x = BlockPos.getX(c) - s.ox();
                 int z = BlockPos.getZ(c) - s.oz();
                 int y = BlockPos.getY(c) - s.oy() + 1; // 0 is "no air in this column"
-                if (x >= TILE || z >= TILE || y > 254) {
+                if (x < 0 || z < 0 || y < 1 || x >= TILE || z >= TILE || y > 254) {
                     continue;
                 }
                 int px = i * TILE + x;
@@ -202,7 +209,7 @@ final class ShipRooms {
                 int x = BlockPos.getX(c) - s.ox();
                 int y = BlockPos.getY(c) - s.oy();
                 int z = BlockPos.getZ(c) - s.oz();
-                if (x >= TILE || y >= TILE || z >= TILE) {
+                if (x < 0 || y < 0 || z < 0 || x >= TILE || y >= TILE || z >= TILE) {
                     continue;
                 }
                 MurkAirMask.setBit(bits, i * TILE * 2 + x * 2 + (y >> 5), z, y & 31);

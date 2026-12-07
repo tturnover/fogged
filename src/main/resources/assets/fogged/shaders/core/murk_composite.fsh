@@ -187,7 +187,11 @@ Murk solidMurk(Murk k, vec3 dir, float s0, float s1) {
 vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
     float h0 = MurkSide * (0.0 - PlaneY);
     float h1 = MurkSide * (rel.y - PlaneY);
-    if (h0 >= 0.0 && h1 > -(0.05 + dist * 0.004)) {
+    // The depth buffer's error lies along the line of sight, growing with distance; how much of it shows
+    // as height is that times how steeply the line runs (rel.y / dist), so the tolerance is in height
+    // 0.05 + dist * 0.004 * |rel.y| / dist. Taken whole as height, it grew to a block and more far off,
+    // and something truly under the surface there, seen from above, came through with no murk at all.
+    if (h0 >= 0.0 && h1 > -(0.05 + abs(rel.y) * 0.004)) {
         // From the clear side, what the depth buffer puts within its own error of the surface is the
         // surface: the far end of the plane must not pick up a sliver of murk it is not under.
         return vec4(0.0);

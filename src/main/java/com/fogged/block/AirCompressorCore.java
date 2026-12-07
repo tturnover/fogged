@@ -1025,6 +1025,15 @@ public final class AirCompressorCore {
                 boolean savedWasSealed = savedState == State.SEALED;
                 savedState = State.OFF;
                 if (held && result.capped()) {
+                    // What was over the surface last time and has sunk into the room's air is clean all the
+                    // same, as below -- taken here too, before this path returns, since lastClean has
+                    // already moved on and would otherwise forget it.
+                    for (int i = 0; i < order.size(); i++) {
+                        long c = order.getLong(i);
+                        if (lastClean.contains(c)) {
+                            cells.add(c);
+                        }
+                    }
                     // Too big for what the group holds now: keep what is in, and lose what lies past the
                     // capacity slowly, from the bottom up (see tickController).
                     LongArrayList stale = new LongArrayList();

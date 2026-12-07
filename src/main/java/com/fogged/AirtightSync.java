@@ -97,23 +97,28 @@ public final class AirtightSync {
      * plot is found) and its air cells in that plot. The client maps them through the ship's pose every
      * frame, so they need sending again only when the air changes, not when the ship moves.
      */
-    public record NearbyShipRooms(long[] anchors, long[][] cells) implements CustomPacketPayload {
+    // origins: per room, the corner its cells are laid out from in the client's textures (ShipRooms),
+    // worked out here from the room's held air, which the client cannot tell from the clean cells sent
+    // with it.
+    public record NearbyShipRooms(long[] anchors, long[] origins, long[][] cells) implements CustomPacketPayload {
         public static final Type<NearbyShipRooms> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "airtight_nearby_ships"));
         public static final StreamCodec<FriendlyByteBuf, NearbyShipRooms> CODEC = StreamCodec.of(
                 (buf, r) -> {
                     buf.writeLongArray(r.anchors);
+                    buf.writeLongArray(r.origins);
                     for (long[] c : r.cells) {
                         buf.writeLongArray(c);
                     }
                 },
                 buf -> {
                     long[] anchors = buf.readLongArray();
+                    long[] origins = buf.readLongArray();
                     long[][] cells = new long[anchors.length][];
                     for (int i = 0; i < anchors.length; i++) {
                         cells[i] = buf.readLongArray();
                     }
-                    return new NearbyShipRooms(anchors, cells);
+                    return new NearbyShipRooms(anchors, origins, cells);
                 });
 
         @Override
@@ -146,8 +151,10 @@ public final class AirtightSync {
      * The room the local player was last sent, read by the client renderers. A room on a Sable ship
      * ({@code plot}) has its cells in the ship's plot, found through its compressor at {@code anchor}.
      */
-    record ClientRoom(LongOpenHashSet cells, BlockPos anchor, boolean plot) {
-        static final ClientRoom NONE = new ClientRoom(new LongOpenHashSet(), BlockPos.ZERO, false);
+    // origin: where a ship room's textures start (see NearbyShipRooms), or null to start them at its
+    // cells' lowest corner -- the player's own room, which is held air alone.
+    record ClientRoom(LongOpenHashSet cells, BlockPos anchor, boolean plot, BlockPos origin) {
+        static final ClientRoom NONE = new ClientRoom(new LongOpenHashSet(), BlockPos.ZERO, false, null);
     }
 
     static volatile ClientRoom clientRoom = ClientRoom.NONE;
@@ -254,6 +261,46 @@ public final class AirtightSync {
                 : new RoomCells(keep.anchor.asLong(), keep.plot, keep.cells().toLongArray()));
     }
 
+    // Where a ship room's textures start, axis by axis: as far toward its lowest cell as they can while
+    // still reaching its highest block of held air, and never past its lowest. The client keeps only
+    // ShipRooms.TILE blocks from it, and clean space reaching out past the held air -- an upper deck, a
+    // vented hold -- would otherwise push the start out and drop the far end of the held air.
+    private static long origin(LongOpenHashSet held, long[] all) {
+        int[] lo = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE };
+        for (long c : all) {
+            lo[0] = Math.min(lo[0], BlockPos.getX(c));
+            lo[1] = Math.min(lo[1], BlockPos.getY(c));
+            lo[2] = Math.min(lo[2], BlockPos.getZ(c));
+        }
+        if (held.isEmpty()) {
+            return BlockPos.asLong(lo[0], lo[1], lo[2]);
+        }
+        int[] hlo = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE };
+        int[] hhi = { Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE };
+        for (long c : held) {
+            int[] p = { BlockPos.getX(c), BlockPos.getY(c), BlockPos.getZ(c) };
+            for (int a = 0; a < 3; a++) {
+                hlo[a] = Math.min(hlo[a], p[a]);
+                hhi[a] = Math.max(hhi[a], p[a]);
+            }
+        }
+        int[] o = new int[3];
+        for (int a = 0; a < 3; a++) {
+            o[a] = Math.min(hlo[a], Math.max(lo[a], hhi[a] - (ShipRooms.TILE - 1)));
+        }
+        return BlockPos.asLong(o[0], o[1], o[2]);
+    }
+
+    // What a ship room's clean cells are, not only how many: as a ship rolls, one side's cells sink and
+    // the other's rise, and the set changes at the same size. Summed, so their order does not matter.
+    private static long cleanHash(long[] clean) {
+        long h = clean.length;
+        for (long c : clean) {
+            h += it.unimi.dsi.fastutil.HashCommon.mix(c);
+        }
+        return h;
+    }
+
     // Tell the player of the sealed rooms near them, again whenever which rooms or how much air in them
     // changes.
     private static void syncNearby(ServerPlayer player, UUID id) {
@@ -262,7 +309,9 @@ public final class AirtightSync {
         java.util.List<AirtightRooms.Space> rooms = new java.util.ArrayList<>();
         java.util.List<AirtightRooms.Space> ships = new java.util.ArrayList<>();
         for (AirtightRooms.Space s : AirtightRooms.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
-            if (s.cells().isEmpty()) {
+            // A ship's room with all its air over the surface holds no cells yet but is still its room:
+            // what dips under is clean the moment it does, so it has to be on the client before then.
+            if (s.cells().isEmpty() && (!s.plot || s.clean().length == 0)) {
                 continue;
             }
             if (s.plot) {
@@ -272,7 +321,7 @@ public final class AirtightSync {
                 total += s.cells().size();
             }
             signature = signature * 31 + s.anchor.asLong() * 7 + s.cells().size() + (s.plot ? 1 : 0)
-                    + (s.plot ? 1009L * s.clean().length : 0L);
+                    + (s.plot ? 1009L * cleanHash(s.clean()) : 0L);
         }
         Long last = NEARBY_SIGNATURE.put(id, signature);
         if (last != null && last == signature) {
@@ -287,19 +336,22 @@ public final class AirtightSync {
         }
         PacketDistributor.sendToPlayer(player, new NearbyCells(cells));
         long[] anchors = new long[ships.size()];
+        long[] origins = new long[ships.size()];
         long[][] shipCells = new long[ships.size()][];
         for (int k = 0; k < ships.size(); k++) {
             anchors[k] = ships.get(k).anchor.asLong();
             // With the room's clean space over the surface: for drawing the murk around a ship, which
             // rides the swell, the two are one room -- what dips under is clean the moment it does.
             AirtightRooms.Space ship = ships.get(k);
+            long[] clean = ship.clean();
             LongOpenHashSet all = new LongOpenHashSet(ship.cells());
-            for (long c : ship.clean()) {
+            for (long c : clean) {
                 all.add(c);
             }
             shipCells[k] = all.toLongArray();
+            origins[k] = origin(ship.cells(), shipCells[k]);
         }
-        PacketDistributor.sendToPlayer(player, new NearbyShipRooms(anchors, shipCells));
+        PacketDistributor.sendToPlayer(player, new NearbyShipRooms(anchors, origins, shipCells));
     }
 
     @SubscribeEvent
@@ -321,7 +373,7 @@ public final class AirtightSync {
             PacketDistributor.sendToPlayer(player, RoomCells.none());
             NEARBY_SIGNATURE.remove(player.getUUID());
             PacketDistributor.sendToPlayer(player, new NearbyCells(new long[0]));
-            PacketDistributor.sendToPlayer(player, new NearbyShipRooms(new long[0], new long[0][]));
+            PacketDistributor.sendToPlayer(player, new NearbyShipRooms(new long[0], new long[0], new long[0][]));
         }
     }
 
@@ -330,14 +382,15 @@ public final class AirtightSync {
                 (status, ctx) -> ctx.enqueueWork(() -> localSheltered = status.sheltered()));
         event.registrar("1").optional().playToClient(RoomCells.TYPE, RoomCells.CODEC,
                 (room, ctx) -> ctx.enqueueWork(() -> clientRoom = room.cells().length == 0 ? ClientRoom.NONE
-                        : new ClientRoom(new LongOpenHashSet(room.cells()), BlockPos.of(room.anchor()), room.plot())));
+                        : new ClientRoom(new LongOpenHashSet(room.cells()), BlockPos.of(room.anchor()), room.plot(), null)));
         event.registrar("1").optional().playToClient(NearbyCells.TYPE, NearbyCells.CODEC,
                 (nearby, ctx) -> ctx.enqueueWork(() -> nearbyCells = new LongOpenHashSet(nearby.cells())));
         event.registrar("1").optional().playToClient(NearbyShipRooms.TYPE, NearbyShipRooms.CODEC,
                 (ships, ctx) -> ctx.enqueueWork(() -> {
                     java.util.List<ClientRoom> list = new java.util.ArrayList<>(ships.anchors().length);
                     for (int k = 0; k < ships.anchors().length; k++) {
-                        list.add(new ClientRoom(new LongOpenHashSet(ships.cells()[k]), BlockPos.of(ships.anchors()[k]), true));
+                        list.add(new ClientRoom(new LongOpenHashSet(ships.cells()[k]), BlockPos.of(ships.anchors()[k]), true,
+                                BlockPos.of(ships.origins()[k])));
                     }
                     nearbyShips = java.util.List.copyOf(list);
                 }));
