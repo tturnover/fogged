@@ -56,10 +56,12 @@ final class MurkAirMask {
     /** Bring the rooms and spheres up to date for a camera at {@code cam}. Render thread. */
     static void update(ClientLevel level, Vec3 cam) {
         sphereCount = 0;
+        pocketCount = 0;
         if (level == null) {
             return;
         }
         updateRooms(level, cam);
+        updatePockets(cam);
         // The spheres near enough to matter: within the murk's reach of the camera, nearest first should
         // there be too many (rare: a handful of filters at most).
         double reach = Config.synced(Config.FOG_DISTANCE) + 16.0;
@@ -141,6 +143,59 @@ final class MurkAirMask {
         texture.upload();
     }
 
+    private static final int MAX_POCKETS = 16;
+    private static final float[] POCKETS = new float[MAX_POCKETS * 5];
+    private static int pocketCount;
+    // Per pocket, by version: its line and the footprint of the layer the line runs through (world).
+    private static int footprintsVersion = -1;
+    private static java.util.List<double[]> footprints = java.util.List.of();
+
+    // The pockets whose line runs through a layer the mask marks as air, nearest first, for the shader
+    // to put the murk back under their lines (fogged_underPocketLine).
+    private static void updatePockets(Vec3 cam) {
+        int version = RoomAir.version();
+        if (version != footprintsVersion) {
+            footprintsVersion = version;
+            java.util.List<double[]> out = new java.util.ArrayList<>();
+            for (AirtightSync.ClientPocket p : RoomAir.pockets()) {
+                int layer = Mth.floor(p.line());
+                if (p.line() - layer < 1.0e-4) {
+                    continue; // on a block face: the mask is right as it is
+                }
+                int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+                for (long c : p.cells()) {
+                    if (BlockPos.getY(c) == layer) {
+                        x0 = Math.min(x0, BlockPos.getX(c));
+                        z0 = Math.min(z0, BlockPos.getZ(c));
+                        x1 = Math.max(x1, BlockPos.getX(c) + 1);
+                        z1 = Math.max(z1, BlockPos.getZ(c) + 1);
+                    }
+                }
+                if (x0 < x1) {
+                    out.add(new double[] { p.line(), x0, z0, x1, z1 });
+                }
+            }
+            footprints = out;
+        }
+        java.util.List<double[]> near = new java.util.ArrayList<>(footprints);
+        near.sort(java.util.Comparator.comparingDouble(f -> {
+            double dx = Mth.clamp(cam.x, f[1], f[3]) - cam.x;
+            double dz = Mth.clamp(cam.z, f[2], f[4]) - cam.z;
+            double dy = f[0] - cam.y;
+            return dx * dx + dy * dy + dz * dz;
+        }));
+        Arrays.fill(POCKETS, 0.0F);
+        pocketCount = Math.min(MAX_POCKETS, near.size());
+        for (int i = 0; i < pocketCount; i++) {
+            double[] f = near.get(i);
+            POCKETS[i * 5] = (float) (f[0] - cam.y);
+            POCKETS[i * 5 + 1] = (float) (f[1] - cam.x);
+            POCKETS[i * 5 + 2] = (float) (f[2] - cam.z);
+            POCKETS[i * 5 + 3] = (float) (f[3] - cam.x);
+            POCKETS[i * 5 + 4] = (float) (f[4] - cam.z);
+        }
+    }
+
     /** Set bit {@code bit} (0..31: 8 to a channel, red first) of the texel at {@code px, py}. */
     static void setBit(NativeImage img, int px, int py, int bit) {
         // NativeImage's int is the texel's bytes in memory order: red lowest.
@@ -163,6 +218,8 @@ final class MurkAirMask {
             shader.safeGetUniform("AirBoxMin").set(1.0F, 1.0F, 1.0F);
             shader.safeGetUniform("AirBoxMax").set(0.0F, 0.0F, 0.0F);
         }
+        shader.safeGetUniform("PocketCount").set(on ? pocketCount : 0);
+        shader.safeGetUniform("Pockets").set(POCKETS);
         shader.safeGetUniform("SphereCount").set(sphereCount);
         shader.safeGetUniform("Spheres").set(SPHERES);
     }

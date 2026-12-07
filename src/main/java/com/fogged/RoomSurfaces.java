@@ -1,5 +1,8 @@
 package com.fogged;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -14,6 +17,10 @@ import net.minecraft.core.Direction;
  * out. Each is the bottom face of a block of room air with open murk under it, drawn as the plane is
  * drawn (see {@link FogPlaneRenderer}), at that face's height. Whole block faces, so it keeps to the
  * block grid.
+ *
+ * <p>And the surface of every air pocket the murk has trapped ({@link AirPockets}): a plane of its own at
+ * its air line, which the murk's weight sets part of the way up a block, across the pocket's cells in
+ * the layer the line runs through.
  *
  * <p>The foam the plane rings everything crossing it with comes from a map of the world at the plane's
  * own height ({@link WaterlineMap}), which says nothing at these. Each face carries instead which of
@@ -35,33 +42,72 @@ final class RoomSurfaces {
 
     private static final int REBUILD_TICKS = 20;
 
-    /** Per height (the world Y of the faces), the faces there: x, z and the neighbour bits, in threes. */
-    private static Int2ObjectOpenHashMap<IntArrayList> faces = new Int2ObjectOpenHashMap<>();
+    /** One surface: its world height, and its faces there -- x, z and the neighbour bits, in threes. */
+    record Surface(double y, IntArrayList faces) {}
+
+    private static List<Surface> surfaces = List.of();
     private static int builtVersion = -1;
     private static int builtBand = Integer.MIN_VALUE;
     private static long builtTime = Long.MIN_VALUE;
     private static ClientLevel builtLevel;
 
-    /** The faces by height, brought up to date first. Render thread. */
-    static Int2ObjectOpenHashMap<IntArrayList> faces(ClientLevel level) {
+    /** Every surface: the rooms', one per height, and one per pocket, brought up to date first. Render thread. */
+    static List<Surface> surfaces(ClientLevel level) {
         if (level == null || !Config.dimensionEnabled(level) || Config.synced(Config.FLIP_FOG)) {
-            faces = new Int2ObjectOpenHashMap<>();
+            surfaces = List.of();
             builtLevel = null;
-            return faces;
+            return surfaces;
         }
         int version = RoomAir.version();
         int band = FogBand.bandTopY(level);
         long time = level.getGameTime();
         if (version == builtVersion && band == builtBand && level == builtLevel
                 && time - builtTime < REBUILD_TICKS && time >= builtTime) {
-            return faces;
+            return surfaces;
         }
         builtVersion = version;
         builtBand = band;
         builtLevel = level;
         builtTime = time;
-        faces = build(level, RoomAir.cells(), band);
-        return faces;
+        List<Surface> out = new ArrayList<>();
+        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<IntArrayList> e : build(level, RoomAir.roomCells(), band).int2ObjectEntrySet()) {
+            out.add(new Surface(e.getIntKey(), e.getValue()));
+        }
+        for (AirtightSync.ClientPocket p : RoomAir.pockets()) {
+            IntArrayList faces = pocketFaces(level, p);
+            if (!faces.isEmpty()) {
+                out.add(new Surface(p.line(), faces));
+            }
+        }
+        surfaces = List.copyOf(out);
+        return surfaces;
+    }
+
+    // A pocket's surface: its cells in the layer its air line runs through. With the line on a block's
+    // very bottom -- full to its lip -- a cell standing on a floor there has no murk under it, so none.
+    private static IntArrayList pocketFaces(ClientLevel level, AirtightSync.ClientPocket p) {
+        int layer = (int) Math.floor(p.line());
+        boolean onFace = p.line() - layer < 1.0e-4;
+        LongOpenHashSet surface = new LongOpenHashSet();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos under = new BlockPos.MutableBlockPos();
+        for (long c : p.cells()) {
+            if (BlockPos.getY(c) != layer) {
+                continue;
+            }
+            if (onFace) {
+                long below = BlockPos.offset(c, Direction.DOWN);
+                at.set(c);
+                under.set(below);
+                if (!p.cells().contains(below) && (!level.isLoaded(under)
+                        || AirFill.closes(level, at, level.getBlockState(at), Direction.DOWN)
+                        || AirFill.closes(level, under, level.getBlockState(under), Direction.UP))) {
+                    continue;
+                }
+            }
+            surface.add(c);
+        }
+        return withEdges(surface);
     }
 
     private static Int2ObjectOpenHashMap<IntArrayList> build(ClientLevel level, LongOpenHashSet air, int band) {
@@ -90,22 +136,37 @@ final class RoomSurfaces {
             surface.add(c);
         }
         for (long c : surface) {
-            int x = BlockPos.getX(c), y = BlockPos.getY(c), z = BlockPos.getZ(c);
-            int bits = 0;
-            for (int i = 0; i < NEIGHBOURS.length; i++) {
-                if (!surface.contains(BlockPos.asLong(x + NEIGHBOURS[i][0], y, z + NEIGHBOURS[i][1]))) {
-                    bits |= 1 << i;
-                }
-            }
+            int y = BlockPos.getY(c);
             IntArrayList level0 = out.get(y);
             if (level0 == null) {
                 level0 = new IntArrayList();
                 out.put(y, level0);
             }
-            level0.add(x);
-            level0.add(z);
-            level0.add(bits);
+            addFace(level0, surface, c);
         }
         return out;
+    }
+
+    // Every cell of `surface` as a face: x, z, and which of its eight neighbours at its height are not
+    // surface, for the shader to ring with foam.
+    private static IntArrayList withEdges(LongOpenHashSet surface) {
+        IntArrayList out = new IntArrayList(surface.size() * 3);
+        for (long c : surface) {
+            addFace(out, surface, c);
+        }
+        return out;
+    }
+
+    private static void addFace(IntArrayList out, LongOpenHashSet surface, long c) {
+        int x = BlockPos.getX(c), y = BlockPos.getY(c), z = BlockPos.getZ(c);
+        int bits = 0;
+        for (int i = 0; i < NEIGHBOURS.length; i++) {
+            if (!surface.contains(BlockPos.asLong(x + NEIGHBOURS[i][0], y, z + NEIGHBOURS[i][1]))) {
+                bits |= 1 << i;
+            }
+        }
+        out.add(x);
+        out.add(z);
+        out.add(bits);
     }
 }

@@ -9,7 +9,9 @@
         { "name": "Sampler4" },
         { "name": "Sampler5" },
         { "name": "Sampler6" },
-        { "name": "Sampler7" }
+        { "name": "Sampler7" },
+        { "name": "Sampler8" },
+        { "name": "Sampler9" }
     ],
     "attributes": [
         "Position",
@@ -57,6 +59,7 @@
         { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "LocalSurface", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ShipCount", "type": "int", "count": 1, "values": [ 0 ] },
-        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] }
+        { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] },
+        { "name": "ShipPeel", "type": "float", "count": 1, "values": [ 0.0 ] }
     ]
 }

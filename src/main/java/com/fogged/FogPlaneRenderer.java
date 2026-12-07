@@ -182,6 +182,9 @@ public class FogPlaneRenderer {
         // And the rooms on Sable ships, which move: their poses are taken afresh every frame.
         ShipRooms.update(mc.level, cam, event.getPartialTick().getGameTimeDeltaPartialTick(false));
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        // And where each line of sight runs through their air, to the pixel, through the pose Sable drew
+        // each ship with (ShipPeel). Read by the plane here and by the volumetric murk after the level.
+        ShipPeel.render(mc.level, cam, event.getModelViewMatrix(), event.getProjectionMatrix(), partial);
 
         // Snapshot the scene depth BEFORE drawing the plane, so the plane and the vapour can soft-fade
         // against occluding geometry (the plane writes depth, so sampling the live depth buffer would
@@ -382,9 +385,8 @@ public class FogPlaneRenderer {
     // tighter fog the plane takes from inside the murk.
     private static void drawRoomSurfaces(ShaderInstance shader, Minecraft mc, Vec3 cam, float fadeStart, float fadeEnd,
             float depthValid, float fogStart, float fogEnd, float[] fogColor, float partial) {
-        it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> faces =
-                RoomSurfaces.faces(mc.level);
-        if (faces.isEmpty() && ShipRooms.ships().isEmpty()) {
+        java.util.List<RoomSurfaces.Surface> surfaces = RoomSurfaces.surfaces(mc.level);
+        if (surfaces.isEmpty() && ShipRooms.ships().isEmpty()) {
             return;
         }
         float start = RenderSystem.getShaderFogStart();
@@ -395,9 +397,8 @@ public class FogPlaneRenderer {
         RenderSystem.setShaderFogColor(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
         float[] plane = Config.planeColor();
         boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
-        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<it.unimi.dsi.fastutil.ints.IntArrayList> e
-                : faces.int2ObjectEntrySet()) {
-            int y = e.getIntKey();
+        for (RoomSurfaces.Surface surface : surfaces) {
+            double y = surface.y();
             boolean under = cam.y < y;
             setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
             shader.safeGetUniform("ColumnInfo").set(0.0F, 0.0F, 0.0F); // these are the air's own edge
@@ -406,7 +407,7 @@ public class FogPlaneRenderer {
             shader.safeGetUniform("EntityHoleCount").set(holes);
             shader.safeGetUniform("EntityHoles").set(entityHoleBuf);
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            roomFaces(bb, e.getValue(), cam, y, plane[0], plane[1], plane[2], false);
+            roomFaces(bb, surface.faces(), cam, y, plane[0], plane[1], plane[2], false);
             BufferUploader.drawWithShader(bb.buildOrThrow());
         }
         // Rooms on ships: their faces turned with the ship, so each keeps to the ship's grid. Their colour
@@ -443,7 +444,7 @@ public class FogPlaneRenderer {
     // One height's faces (x, z, neighbour bits in threes) as camera-relative quads. The core path packs
     // the neighbour bits into the vertex alpha for the shader; the pack path, whose colour is a texture,
     // points every UV off the foam map's footprint instead, where it holds the bare plane colour.
-    private static void roomFaces(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList faces, Vec3 cam, int y,
+    private static void roomFaces(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList faces, Vec3 cam, double y,
             float r, float g, float b, boolean pack) {
         float ry = (float) (y - cam.y);
         for (int i = 0; i < faces.size(); i += 3) {
@@ -523,6 +524,7 @@ public class FogPlaneRenderer {
         shader.safeGetUniform("FoamFog").set(foamFog);
         RoomColumns.apply(shader, ax, az);
         ShipRooms.applyCells(shader);
+        ShipPeel.apply(shader);
         DistantHorizonsCompatibility.applyUniforms(shader);
     }
 
@@ -548,6 +550,9 @@ public class FogPlaneRenderer {
 
         // Its rim only matters with DH's own fade off, where it keeps the sheet from ending in a line.
         setSurfaceUniforms(shader, mc, cam, outer * 0.9F, outer, 0.0F, 0.0F, 0.0F);
+        // DH's depth is not the world's: the ship rooms' depths say nothing here, so the lookup stands in.
+        ShipRooms.applyCells(shader);
+        shader.safeGetUniform("ShipPeel").set(0.0F);
         shader.safeGetUniform("EntityHoleCount").set(0);
         shader.safeGetUniform("NearDither").set(0.0F, 1.0F, 0.0F, 0.0F);
         shader.safeGetUniform("DitherPixelSize").set((float) Config.DITHER_PIXEL_SIZE.getAsInt());
@@ -825,16 +830,13 @@ public class FogPlaneRenderer {
 
         // The murk's surface at sealed rooms' air lines (see drawRoomSurfaces): bare plane colour here,
         // without the foam the core path rings them with.
-        it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<it.unimi.dsi.fastutil.ints.IntArrayList> faces =
-                RoomSurfaces.faces(mc.level);
         boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
-        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<it.unimi.dsi.fastutil.ints.IntArrayList> e
-                : faces.int2ObjectEntrySet()) {
-            int y = e.getIntKey();
+        for (RoomSurfaces.Surface surface : RoomSurfaces.surfaces(mc.level)) {
+            double y = surface.y();
             boolean under = cam.y < y;
             int roomHoles = softEdges ? gatherEntityHoles(mc.level, cam, y) : 0;
             BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            roomFaces(rb, e.getValue(), cam, y, 1.0F, 1.0F, 1.0F, true);
+            roomFaces(rb, surface.faces(), cam, y, 1.0F, 1.0F, 1.0F, true);
             IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
                     program -> packUniforms(program, cam, ax, az, fadeStart, fadeEnd, nd, pixelSize, under, roomHoles,
                             depthValid, false));

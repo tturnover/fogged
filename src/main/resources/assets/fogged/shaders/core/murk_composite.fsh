@@ -62,6 +62,15 @@ uniform vec3 WorldTexel;    // the camera's place within its block, to keep a di
 uniform vec3 AirBoxMin;     // the box the world's rooms' air lies in, camera-relative (empty: min > max)
 uniform vec3 AirBoxMax;
 uniform float ShipBoxes[24]; // the same for each ship room, in the world: min xyz, max xyz
+uniform float ShipPeel;      // 1: the ship rooms' air is in Sampler8 and Sampler9 (ShipPeel), not ShipCount's lookup
+uniform sampler2D Sampler8;  // per pixel, the depth its line of sight goes into a ship room's air
+uniform sampler2D Sampler9;  // and where it comes out
+uniform float PeelDebug;     // 1: show those two instead (Config.DebugView.SHIP_PEEL)
+// That stretch of this pixel's line of sight, in blocks from the camera (fogged_air.glsl); none: in > out.
+float peelIn = 1.0e9;
+float peelOut = -1.0e9;
+uniform int PocketCount;     // air pockets whose line runs through a layer of the air mask, up to 16
+uniform float Pockets[80];   // each: its line, camera-relative, and that layer's footprint: min xz, max xz
 
 out vec4 fragColor;
 
@@ -92,6 +101,23 @@ vec3 unproject(float depth) {
     vec3 near = unprojectAt(uv, 0.0);
     vec3 far = unprojectAt(uv, 0.9);
     return near + normalize(far - near) * 1.0e5;
+}
+
+// This pixel's stretch of line of sight through a ship room's air into peelIn and peelOut, from the
+// depths ShipPeel drew; false when it runs through none.
+bool loadPeel() {
+    if (ShipPeel < 0.5) {
+        return false;
+    }
+    vec2 uv = gl_FragCoord.xy / vec2(textureSize(Sampler0, 0));
+    float dIn = texture(Sampler8, uv).r;
+    float dOut = texture(Sampler9, uv).r;
+    if (dOut >= 1.0 || dIn >= dOut) {
+        return false;
+    }
+    peelIn = dIn <= 0.0 ? 0.0 : length(unprojectAt(uv, dIn));
+    peelOut = length(unprojectAt(uv, dOut));
+    return true;
 }
 
 // Whether this pixel is the murk surface itself rather than something else that happens to reach its
@@ -235,6 +261,10 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
             eb = max(eb, r.y);
         }
     }
+    if (loadPeel()) {
+        ea = min(ea, peelIn);
+        eb = max(eb, peelOut);
+    }
     for (int i = 0; i < 16; i++) {
         if (i >= SphereCount) {
             break;
@@ -296,6 +326,13 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
 }
 
 void main() {
+    if (PeelDebug > 0.5) {
+        vec2 uv = gl_FragCoord.xy / vec2(textureSize(Sampler0, 0));
+        float dIn = ShipPeel > 0.5 ? texture(Sampler8, uv).r : 1.0;
+        float dOut = ShipPeel > 0.5 ? texture(Sampler9, uv).r : 1.0;
+        fragColor = vec4(dIn < 1.0 ? 1.0 : 0.0, dOut < 1.0 ? 1.0 : 0.0, dIn < dOut && dOut < 1.0 ? 1.0 : 0.0, 0.6);
+        return;
+    }
     float depth = texelFetch(Sampler0, ivec2(gl_FragCoord.xy), 0).r;
     vec3 rel = unproject(depth);
     float dist = length(rel);
@@ -356,7 +393,7 @@ void main() {
             }
             // Down into a ship's room, pumped clear through the surface: taken as clear all the way, the
             // ship's own walls being what bounds it.
-            if (MurkSide > 0.0 && fogged_inShipAir(rel * t)) {
+            if (MurkSide > 0.0 && (fogged_inShipAir(rel * t) || loadPeel() && t * dist > peelIn && t * dist < peelOut)) {
                 t = 1.0;
             }
             float inMurk = (1.0 - t) * dist;

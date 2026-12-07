@@ -23,10 +23,16 @@ public final class AirtightView {
 
     private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
 
-    /** Whether world block {@code pos} is in a sealed room's air the local player knows of. */
+    /**
+     * Whether world block {@code pos} is in a sealed room's air the local player knows of, or a trapped
+     * air pocket's (by its middle: over the pocket's air line).
+     */
     public static boolean inRoom(BlockPos pos) {
         LongOpenHashSet nearby = AirtightSync.nearbyCells;
         if (!nearby.isEmpty() && nearby.contains(pos.asLong())) {
+            return true;
+        }
+        if (RoomAir.pocketAirAt(pos, pos.getY() + 0.5) != null) {
             return true;
         }
         if (holds(AirtightSync.clientRoom, pos)) {
@@ -60,7 +66,8 @@ public final class AirtightView {
         // A room keeps no air over the surface, but the block the surface runs through is over it by
         // its middle while its lower part is still under: there the room's air is the block below.
         boolean straddles = at.getY() > FogBand.bandTopY(level);
-        return !(inRoom(at) || straddles && inRoom(at.below()) || BreatheSpheres.isBreathable(level, cam));
+        return !(inRoom(at) || straddles && inRoom(at.below()) || BreatheSpheres.isBreathable(level, cam)
+                || RoomAir.pocketAirAt(at, cam.y) != null);
     }
 
     // Whether `room` holds the world block `pos` in its air.

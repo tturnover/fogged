@@ -74,7 +74,12 @@ public class Config {
         /** The per-entity dissolve discs (green), as gated by which side the camera is on. */
         DISSOLVE_HOLES,
         /** The raw waterline map: red = distance to a crossing solid/entity, green = to a plant, blue = to something merely near the surface. */
-        WATERLINE_MAP
+        WATERLINE_MAP,
+        /**
+         * The ship rooms' depths (ShipPeel), over the whole screen: red where a line of sight goes into a
+         * room's air, green where it comes out, blue where it runs through some.
+         */
+        SHIP_PEEL
     }
 
     // Config values below are grouped into TOML categories with push/pop. Those calls sit in static
@@ -1158,7 +1163,9 @@ public class Config {
                     "SCENE_DEPTH shows the depth snapshot the soft edge samples -- flat blue means",
                     "nothing is being read. PLANE_OPACITY shows where the plane is solid (green, writes",
                     "depth) versus softened (red). DISSOLVE_HOLES shows the per-entity discs (green).",
-                    "WATERLINE_MAP shows the raw foam distance field.")
+                    "WATERLINE_MAP shows the raw foam distance field. SHIP_PEEL tints the whole screen by",
+                    "where lines of sight go into (red) and come out of (green) Sable ship rooms' air, blue",
+                    "where they run through some.")
             .defineEnum("debugView", DebugView.OFF);
 
     public static final ModConfigSpec.BooleanValue DEBUG_HUD = CLIENT

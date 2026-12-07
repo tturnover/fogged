@@ -208,6 +208,8 @@ public final class MurkComposite {
         Vec3 cam = camera.getPosition();
         RoomColumns.apply(shader, cam.x, cam.z);
         ShipRooms.applyCells(shader);
+        ShipPeel.apply(shader); // this frame's, from the plane's stage
+        shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
         shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
         if (volume) {
             MurkAirMask.update(mc.level, cam);

@@ -127,6 +127,60 @@ public final class AirtightSync {
         }
     }
 
+    /**
+     * The air pockets near the receiving player ({@link AirPockets}): each one's id, air line and every
+     * cell of its space, the murk's below the line as well as the air's above it. World coordinates. Sent
+     * again whenever which pockets, their cells or their lines change.
+     */
+    public record NearbyPockets(int[] ids, double[] lines, long[][] cells) implements CustomPacketPayload {
+        public static final Type<NearbyPockets> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "air_pockets_nearby"));
+        public static final StreamCodec<FriendlyByteBuf, NearbyPockets> CODEC = StreamCodec.of(
+                (buf, r) -> {
+                    buf.writeVarInt(r.ids.length);
+                    for (int i = 0; i < r.ids.length; i++) {
+                        buf.writeVarInt(r.ids[i]);
+                        buf.writeDouble(r.lines[i]);
+                        buf.writeLongArray(r.cells[i]);
+                    }
+                },
+                buf -> {
+                    int n = buf.readVarInt();
+                    int[] ids = new int[n];
+                    double[] lines = new double[n];
+                    long[][] cells = new long[n][];
+                    for (int i = 0; i < n; i++) {
+                        ids[i] = buf.readVarInt();
+                        lines[i] = buf.readDouble();
+                        cells[i] = buf.readLongArray();
+                    }
+                    return new NearbyPockets(ids, lines, cells);
+                });
+
+        static NearbyPockets none() {
+            return new NearbyPockets(new int[0], new double[0], new long[0][]);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** One air pocket as the client knows it: its cells, and the height of its air line. */
+    record ClientPocket(int id, LongOpenHashSet cells, double line) {
+        /** Whether world height {@code y} in one of its cells is in its air. */
+        boolean airAt(double y) {
+            return y > line;
+        }
+    }
+
+    /** The air pockets near the local player, read by the client renderers. */
+    static volatile java.util.List<ClientPocket> nearbyPockets = java.util.List.of();
+
+    // Per player, what they were last told of the pockets about them.
+    private static final Map<UUID, Long> POCKET_SIGNATURE = new ConcurrentHashMap<>();
+
     /** The sealed rooms on ships near the local player, read by the client renderers. */
     static volatile java.util.List<ClientRoom> nearbyShips = java.util.List.of();
 
@@ -228,6 +282,7 @@ public final class AirtightSync {
             syncRoom(player, id, event.getServer().getTickCount());
             if ((event.getServer().getTickCount() + id.hashCode()) % ROOM_RESEND == 0) {
                 syncNearby(player, id);
+                syncPockets(player, id);
             }
         }
     }
@@ -289,6 +344,32 @@ public final class AirtightSync {
             o[a] = Math.min(hlo[a], Math.max(lo[a], hhi[a] - (ShipRooms.TILE - 1)));
         }
         return BlockPos.asLong(o[0], o[1], o[2]);
+    }
+
+    // Tell the player of the air pockets near them, again whenever one comes or goes, its space changes,
+    // or its air line moves.
+    private static void syncPockets(ServerPlayer player, UUID id) {
+        java.util.List<AirPockets.Pocket> near = AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE);
+        long signature = 23L;
+        for (AirPockets.Pocket p : near) {
+            signature = signature * 31 + p.id();
+            signature = signature * 31 + p.cells().size();
+            signature = signature * 31 + Double.hashCode(p.line());
+        }
+        Long last = POCKET_SIGNATURE.put(id, signature);
+        if (last != null && last == signature) {
+            return;
+        }
+        int[] ids = new int[near.size()];
+        double[] lines = new double[near.size()];
+        long[][] cells = new long[near.size()][];
+        for (int k = 0; k < near.size(); k++) {
+            AirPockets.Pocket p = near.get(k);
+            ids[k] = p.id();
+            lines[k] = p.line();
+            cells[k] = p.cells().toLongArray();
+        }
+        send(player, new NearbyPockets(ids, lines, cells));
     }
 
     // What a ship room's clean cells are, not only how many: as a ship rolls, one side's cells sink and
@@ -358,6 +439,7 @@ public final class AirtightSync {
     static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
         NEARBY_SIGNATURE.remove(id);
+        POCKET_SIGNATURE.remove(id);
         LAST.remove(id);
         SIGNAL.remove(id);
         SHELTERED.remove(id);
@@ -374,6 +456,8 @@ public final class AirtightSync {
             NEARBY_SIGNATURE.remove(player.getUUID());
             send(player, new NearbyCells(new long[0]));
             send(player, new NearbyShipRooms(new long[0], new long[0], new long[0][]));
+            POCKET_SIGNATURE.remove(player.getUUID());
+            send(player, NearbyPockets.none());
         }
     }
 
@@ -393,6 +477,15 @@ public final class AirtightSync {
                                 BlockPos.of(ships.origins()[k])));
                     }
                     nearbyShips = java.util.List.copyOf(list);
+                }));
+        event.registrar("1").optional().playToClient(NearbyPockets.TYPE, NearbyPockets.CODEC,
+                (pockets, ctx) -> ctx.enqueueWork(() -> {
+                    java.util.List<ClientPocket> list = new java.util.ArrayList<>(pockets.ids().length);
+                    for (int k = 0; k < pockets.ids().length; k++) {
+                        list.add(new ClientPocket(pockets.ids()[k], new LongOpenHashSet(pockets.cells()[k]),
+                                pockets.lines()[k]));
+                    }
+                    nearbyPockets = java.util.List.copyOf(list);
                 }));
     }
 

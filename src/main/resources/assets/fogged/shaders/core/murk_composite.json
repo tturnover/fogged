@@ -7,7 +7,9 @@
         { "name": "Sampler2" },
         { "name": "Sampler3" },
         { "name": "Sampler6" },
-        { "name": "Sampler7" }
+        { "name": "Sampler7" },
+        { "name": "Sampler8" },
+        { "name": "Sampler9" }
     ],
     "attributes": [
         "Position"
@@ -38,6 +40,10 @@
         { "name": "WorldTexel", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "AirBoxMin", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
         { "name": "AirBoxMax", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
-        { "name": "ShipBoxes", "type": "float", "count": 24, "values": [ 0.0 ] }
+        { "name": "ShipBoxes", "type": "float", "count": 24, "values": [ 0.0 ] },
+        { "name": "PocketCount", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "ShipPeel", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "PeelDebug", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Pockets", "type": "float", "count": 80, "values": [ 0.0 ] }
     ]
 }

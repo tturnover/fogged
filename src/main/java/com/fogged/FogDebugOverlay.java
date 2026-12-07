@@ -67,6 +67,9 @@ public final class FogDebugOverlay {
         if (DistantHorizonsCompatibility.lodsThisFrame()) {
             lines.add(new Line(String.format("LODs: far plane from %.0f", DistantHorizonsCompatibility.farInner()), OK));
         }
+        lines.add(new Line(ShipPeel.lastRooms > 0
+                ? "ship peel: " + ShipPeel.lastRooms + " rooms" + (ShipPeel.lastInside ? ", camera inside" : "")
+                : "ship peel: " + ShipPeel.lastState, ShipPeel.lastRooms > 0 ? OK : PLAIN));
         lines.add(new Line("entity holes " + FogPlaneRenderer.lastHoles + "/32  water boxes "
                 + FogPlaneRenderer.lastWaterBoxes + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
         lines.add(new Line(String.format("cpu plane stage %.2f ms = map %.2f + depth copy %.2f + water boxes %.2f + rest",

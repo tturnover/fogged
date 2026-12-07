@@ -13,6 +13,9 @@ uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipR
 uniform sampler2D Sampler7; // every block of the ship rooms' air (ShipRooms, fogged_shipcells.glsl)
 uniform int ShipCount;      // how many of them, up to 4
 uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
+uniform float ShipPeel;     // 1: the ship rooms' air is in Sampler8 and Sampler9 instead (ShipPeel)
+uniform sampler2D Sampler8; // per pixel, the depth its line of sight goes into a ship room's air
+uniform sampler2D Sampler9; // and where it comes out
 uniform sampler2D Sampler3; // scene depth snapshot (captured just before the plane) for soft edges
 uniform sampler2D Sampler4; // LOD depth snapshot (DhFarPass); see fogged_lod.glsl
 uniform sampler2D Sampler5; // DH's finished colour, with the far plane in it
@@ -147,6 +150,16 @@ vec3 debugColor(vec3 wl, float edge, float lum, float opacity, float entityHole)
     return vec3(0.0);
 }
 
+// Whether this fragment of the surface lies in a ship room's air: between where this pixel's line of
+// sight goes into it and where it comes out (ShipPeel). Exact to the hull, as the ship was drawn.
+bool inShipPeel() {
+    if (ShipPeel < 0.5) {
+        return false;
+    }
+    vec2 uv = gl_FragCoord.xy / ScreenSize;
+    return gl_FragCoord.z > texture(Sampler8, uv).r && gl_FragCoord.z < texture(Sampler9, uv).r;
+}
+
 void main() {
     if (MaskPass > 0.5) {
         fragColor = vec4(0.0);
@@ -172,7 +185,8 @@ void main() {
 
     // No surface where a sealed room's air runs up through it: that column holds no murk. Whole block
     // columns, so the cut keeps to the block grid.
-    if (fogged_columnDepth(worldXZ) > 0.0 || LocalSurface < 0.5 && fogged_shipAirUnderSurface(relPos, relPos.y)) {
+    if (fogged_columnDepth(worldXZ) > 0.0 || LocalSurface < 0.5 && (fogged_shipAirUnderSurface(relPos, relPos.y)
+            || inShipPeel())) {
         discard;
     }
 
@@ -293,7 +307,7 @@ void main() {
     float opacity = occlusion * (1.0 - hole) * fade;
 
     // Debug views replace the plane wholesale, always fully opaque so nothing shows through.
-    if (DebugView != 0) {
+    if (DebugView != 0 && DebugView != 6) { // SHIP_PEEL is shown by the volumetric pass
         fragColor = vec4(debugColor(wl, edge, lum, opacity, entityHole), 1.0);
         return;
     }
