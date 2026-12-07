@@ -73,6 +73,21 @@ public class BreathHandler {
                 && !Shelter.breathes(player); // filter sphere or sealed room
     }
 
+    /**
+     * True when {@code player} would be breathing the murk but has their head under water there instead:
+     * the one place a fog walker's filter is no help, since it cleans air and there is none. Vanilla
+     * drowning runs then; the suit's readout says why ({@link FogWalkerHud}).
+     */
+    public static boolean underMurkWater(Player player) {
+        return Config.synced(Config.PLAYER_SUFFOCATION)
+                && !player.isCreative()
+                && !player.isSpectator()
+                && !player.canBreatheUnderwater()
+                && !MobEffectUtil.hasWaterBreathing(player)
+                && player.isEyeInFluid(FluidTags.WATER)
+                && Config.eyesUnderSurface(player.level(), player.getEyeY());
+    }
+
     // Air is spent in whole units while the depth factor is continuous, so the leftover fraction is
     // rolled as a chance for one extra unit -- otherwise small factors round away to nothing.
     private static int airLoss(Player player) {

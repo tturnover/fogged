@@ -19,8 +19,8 @@ import net.neoforged.neoforge.event.ItemStackedOnOtherEvent;
 
 /**
  * A used intake filter's pollution ({@link ModDataComponents#POLLUTION}) out of the intake: it stacks
- * with filters as dirty, and dropped onto a stack of the same filter at another step the two merge at
- * the average of the two, rounded up; set down as a block it keeps its pollution there, sheds it out of
+ * with filters as dirty, and one right-clicked onto a stack of the same filter at another step joins it
+ * at the average of the two, rounded up (a left-click swaps them, as it does any two stacks); set down as a block it keeps its pollution there, sheds it out of
  * the murk, and breaks back out as dirty as it still is; it shows as a bar that fills in the slot, in the grime colour.
  *
  * <p>Set down, it is shaded toward the grime colour as it is in an intake: the server tells the players
@@ -35,14 +35,16 @@ public final class FilterPollution {
         return stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
     }
 
-    // A whole stack dropped onto the same filter at another pollution step: merged, at the average step
-    // over all of it.
+    // One filter right-clicked onto a stack of the same filter at another pollution step: it joins the
+    // stack, at the average step over all of it. Only right-click, and one at a time: a left-click is
+    // how a player swaps two stacks, and merging there made a swap of two worn filters come out as two
+    // equally worn ones -- and, rounded up each time, wore them further with every "swap".
     // Both sides run it, as the click itself does.
     @SubscribeEvent
     static void onStackedOnOther(ItemStackedOnOtherEvent event) {
         ItemStack carried = event.getCarriedItem();
         ItemStack target = event.getStackedOnItem();
-        if (event.getClickAction() != ClickAction.PRIMARY || carried.isEmpty() || target.isEmpty()
+        if (event.getClickAction() != ClickAction.SECONDARY || carried.isEmpty() || target.isEmpty()
                 || carried.getItem() != target.getItem() || ItemStack.isSameItemSameComponents(carried, target)
                 || (step(carried) == 0 && step(target) == 0)) {
             return;
@@ -56,7 +58,7 @@ public final class FilterPollution {
             return;
         }
         int room = Math.min(slot.getMaxStackSize(target), target.getMaxStackSize()) - target.getCount();
-        int move = Math.min(carried.getCount(), room);
+        int move = Math.min(1, room);
         if (move <= 0) {
             return;
         }

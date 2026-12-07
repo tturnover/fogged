@@ -17,9 +17,14 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
  * The fog walker's filter readout, in the place and style of Create's backtank air: the suit, and the
  * time its filter has left before it clogs at the depth the wearer breathes at, flashing red
  * in its last minute. Shown while it is cleaning the murk for them, and wherever they are once it is clogged.
+ * Under water in the murk it stays up with its time held and greyed, and a struck-through drop over the
+ * suit: the filter cleans air and there is none, so the vanilla air bar is what counts down there.
  * A GUI layer just above the air bar, so chat and screens stack over it as they do over the hotbar.
  */
 public final class FogWalkerHud {
+
+    private static final ResourceLocation NO_WATER =
+            ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "textures/gui/filter_no_water.png");
 
     static void registerLayer(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.AIR_LEVEL,
@@ -38,7 +43,8 @@ public final class FogWalkerHud {
             return;
         }
         boolean clogged = FogWalker.choking(player) && Config.synced(Config.PLAYER_SUFFOCATION);
-        if (!clogged && !BreathHandler.breathingMurk(player)) {
+        boolean inWater = !clogged && BreathHandler.underMurkWater(player);
+        if (!clogged && !inWater && !BreathHandler.breathingMurk(player)) {
             return;
         }
 
@@ -48,6 +54,13 @@ public final class FogWalkerHud {
         // The suit itself, as Create shows the backtank: no bars, the time beside it says it.
         ItemStack icon = FogWalker.suit(player);
         g.renderItem(icon, x, y);
+        if (inWater) {
+            // Over the item, which draws its model well in front of the GUI's flat layer.
+            g.pose().pushPose();
+            g.pose().translate(0.0F, 0.0F, 200.0F);
+            g.blit(NO_WATER, x, y, 0, 0, 16, 16, 16, 16);
+            g.pose().popPose();
+        }
 
         double wear = FogWalker.wearPerSecond(player, filter);
         if (wear <= 0.0) {
@@ -56,7 +69,9 @@ public final class FogWalkerHud {
         int secs = clogged ? 0 : (int) Math.ceil((1.0 - filter.worn()) / wear);
         Component text = Component.literal(secs / 60 + ":" + String.format("%02d", secs % 60));
         int color = 0xFFFFFFFF;
-        if (clogged || secs < 60 && (secs & 1) == 0) {
+        if (inWater) {
+            color = 0xFF8A8A8A; // held: nothing passes through it under water
+        } else if (clogged || secs < 60 && (secs & 1) == 0) {
             color = 0xFFFF5555; // red when running low, like Create; solid once it has clogged
         }
         g.drawString(mc.font, text, x + 16, y + 5, color);

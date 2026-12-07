@@ -1,5 +1,8 @@
 package com.fogged;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import com.fogged.item.FogWalkerItem;
 import com.fogged.registry.ModDataComponents;
 import com.mojang.serialization.Codec;
@@ -14,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
@@ -124,25 +128,96 @@ public final class FogWalker {
         return Config.depthAirFactor(player.level(), player.getEyeY()) / capacity;
     }
 
-    // Once a second, the filter of a wearer breathing the murk through it catches its share of it. Only
-    // while it is doing the work: in clean air, or sheltered, nothing reaches it. Written once a second so
-    // the suit's slot is not resent every tick.
+    /**
+     * Murk a wearer has breathed through a suit's filter and the suit has not been written yet: the suit
+     * it went through, its filter as it was then, and how much. Counted every tick the filter does the
+     * work and written into the suit once a second, so its slot is not resent every tick -- and written
+     * at once whenever the suit on the wearer's chest is no longer that one, so taking it off or
+     * switching suits never loses any. It used to be one whole second's share, landing on whichever suit
+     * was worn on the tick it fell on: a suit off the chest that tick did not wear at all, and switching
+     * suits quickly could dodge it.
+     */
+    private static final class Breathed {
+        ItemStack suit;
+        SuitFilter counted; // the suit's filter when counted: one swapped in since takes none of it
+        double wear;
+    }
+
+    private static final Map<Player, Breathed> BREATHED = new WeakHashMap<>();
+
+    // Every tick, the filter of a wearer breathing the murk through it catches its share of it. Only
+    // while it is doing the work: in clean air, sheltered or under water, nothing reaches it.
     @SubscribeEvent
     static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide || player.tickCount % 20 != 0 || !BreathHandler.breathingMurk(player)) {
+        if (player.level().isClientSide) {
             return;
         }
+        Breathed b = BREATHED.get(player);
         ItemStack suit = suit(player);
-        SuitFilter f = breathingThrough(player);
-        if (f == null || f.clogged()) {
-            return;
+        SuitFilter f = BreathHandler.breathingMurk(player) ? breathingThrough(player) : null;
+        if (b != null && b.suit != null && (b.suit != suit || !b.counted.equals(filter(suit)))) {
+            flush(player, b); // switched, taken off or refitted: what was breathed goes where it went
         }
-        double wear = wearPerSecond(player, f);
-        if (wear > 0.0) {
-            suit.set(ModDataComponents.SUIT_FILTER.get(),
-                    new SuitFilter(f.stack(), (float) Math.min(1.0, f.worn() + wear)));
+        if (f != null && !f.clogged()) {
+            double wear = wearPerSecond(player, f) / 20.0;
+            if (wear > 0.0) {
+                if (b == null) {
+                    b = new Breathed();
+                    BREATHED.put(player, b);
+                }
+                b.suit = suit;
+                b.counted = f;
+                b.wear += wear;
+            }
         }
+        if (b != null && player.tickCount % 20 == 0) {
+            flush(player, b);
+        }
+    }
+
+    // Logging out writes what is still counted, so the suit saves with it.
+    @SubscribeEvent
+    static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        Breathed b = BREATHED.remove(event.getEntity());
+        if (b != null) {
+            flush(event.getEntity(), b);
+        }
+    }
+
+    // Write the counted murk into the suit it went through and start over. Moving a stack -- picking it
+    // up, swapping it on from the hand -- copies it and empties the original, so a suit left empty is
+    // looked for where it can have gone: the player's own slots, the menu they have open, the cursor. A
+    // suit thrown on the ground keeps its filter as it was, short of under a second's wear.
+    private static void flush(Player player, Breathed b) {
+        if (b.suit != null && b.wear > 0.0) {
+            ItemStack target = b.suit.isEmpty() ? find(player, b.counted) : b.suit;
+            if (target != null && b.counted.equals(filter(target)) && !b.counted.clogged()) {
+                target.set(ModDataComponents.SUIT_FILTER.get(), new SuitFilter(b.counted.stack(),
+                        (float) Math.min(1.0, b.counted.worn() + b.wear)));
+            }
+        }
+        b.suit = null;
+        b.counted = null;
+        b.wear = 0.0;
+    }
+
+    private static ItemStack find(Player player, SuitFilter counted) {
+        if (counted.equals(filter(player.containerMenu.getCarried()))) {
+            return player.containerMenu.getCarried();
+        }
+        for (net.minecraft.world.inventory.Slot slot : player.containerMenu.slots) {
+            if (counted.equals(filter(slot.getItem()))) {
+                return slot.getItem();
+            }
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (counted.equals(filter(stack))) {
+                return stack;
+            }
+        }
+        return null;
     }
 
     private FogWalker() {}
