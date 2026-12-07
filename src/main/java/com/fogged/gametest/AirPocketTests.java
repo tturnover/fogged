@@ -108,7 +108,9 @@ public final class AirPocketTests {
                     check(!AirtightRooms.isBreathable(level, below), "air just under the bell's line");
 
                     AirPockets.Pocket q = AirPockets.at(level, boxMid);
-                    check(q != null, "no pocket in the sealed box");
+                    check(q != null, "no pocket in the sealed box (box chunk " + new net.minecraft.world.level.ChunkPos(boxMid)
+                            + ", player chunk " + player.chunkPosition() + ", simulation distance "
+                            + level.getServer().getPlayerList().getSimulationDistance() + ")");
                     check(q.sealed(), "the sealed box's pocket has a lip");
                     check(Math.abs(q.fullness() - 1.0) < 1.0e-6, "sealed box squeezed to " + q.fullness());
 

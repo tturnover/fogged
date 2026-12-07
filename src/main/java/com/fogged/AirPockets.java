@@ -485,7 +485,10 @@ public final class AirPockets {
     private static void sweep(ServerLevel level, Dim dim) {
         int top = FogBand.bandTopY(level);
         int phase = (int) (level.getGameTime() % SWEEP_PERIOD);
-        int radius = level.getServer().getPlayerList().getSimulationDistance();
+        // As far as the player sees, not only as far as the world ticks: a pocket is drawn wherever its
+        // chunk is in view, and a server set to a small simulation distance would leave those beyond it
+        // flooded. Chunks not loaded are passed over (getChunkNow) and caught up on when they are.
+        int radius = Math.max(2, level.getServer().getPlayerList().getViewDistance());
         int side = 2 * radius + 1;
         for (ServerPlayer player : level.players()) {
             ChunkPos at = player.chunkPosition();
