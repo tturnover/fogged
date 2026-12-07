@@ -8,8 +8,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The one question the murk's rules ask: is this spot in breathable air? Either a nozzle filter's
- * sphere ({@link BreatheSpheres}), a sealed room an air compressor holds ({@link AirtightRooms}), or
- * air the rising murk trapped on its own ({@link AirPockets}, asked through {@link AirtightRooms}).
+ * sphere ({@link BreatheSpheres}), or a body of air under the murk ({@link AirPockets}) -- a room an air
+ * compressor pumps, or air the rising murk trapped on its own.
  * Breathing, mob suppression and the world changes all ask here, so the kinds of shelter can never
  * disagree about what they spare.
  */
@@ -17,7 +17,7 @@ public final class Shelter {
 
     /** True when the world-space {@code point} is in breathable air. */
     public static boolean isBreathable(Level level, Vec3 point) {
-        return BreatheSpheres.isBreathable(level, point) || AirtightRooms.isBreathable(level, point);
+        return BreatheSpheres.isBreathable(level, point) || AirPockets.isBreathable(level, point);
     }
 
     /**
@@ -31,12 +31,12 @@ public final class Shelter {
         }
         return entity instanceof Player player
                 ? AirtightSync.sheltered(player)
-                : AirtightRooms.isBreathable(entity.level(), entity.getEyePosition());
+                : AirPockets.isBreathable(entity.level(), entity.getEyePosition());
     }
 
     /** True when the block at {@code pos} stands in breathable air, and so is none of the murk's business. */
     public static boolean shelters(Level level, BlockPos pos) {
-        return BreatheSpheres.shelters(level, pos) || AirtightRooms.shelters(level, pos);
+        return BreatheSpheres.shelters(level, pos) || AirPockets.shelters(level, pos);
     }
 
     private Shelter() {}

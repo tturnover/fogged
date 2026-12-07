@@ -8,11 +8,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 
 /**
- * The clear air under the murk the local player knows of, as sets of world cells: every sealed room near
- * them ({@link AirtightSync.NearbyCells}) and the one they stand in ({@link AirtightSync.RoomCells}) when
- * it is in the world, and the air of the pockets the murk has trapped near them
- * ({@link AirtightSync.NearbyPockets}). Rooms on Sable ships are left out: their cells sit in a plot and
- * move with the ship. Client only.
+ * The clear air under the murk the local player knows of, as sets of world cells: the air of the bodies
+ * near them ({@link AirtightSync.NearbyPockets}) -- rooms the compressors pump, and air the murk has
+ * trapped -- and the room they stand in ({@link AirtightSync.RoomCells}) when it is in the world. Rooms
+ * on Sable ships are left out: their cells sit in a plot and move with the ship. Client only.
  *
  * <p>Two sets. {@link #roomCells} is the rooms' air alone, whose air lines run along block faces: what
  * {@link RoomSurfaces} draws the murk's surface under. {@link #cells} adds every pocket cell its air
@@ -24,7 +23,6 @@ final class RoomAir {
 
     private RoomAir() {}
 
-    private static LongOpenHashSet lastNearby;
     private static AirtightSync.ClientRoom lastRoom;
     private static List<AirtightSync.ClientPocket> lastPockets;
     private static LongOpenHashSet rooms = new LongOpenHashSet();
@@ -66,16 +64,14 @@ final class RoomAir {
     }
 
     private static void refresh() {
-        LongOpenHashSet nearby = AirtightSync.nearbyCells;
         AirtightSync.ClientRoom room = AirtightSync.clientRoom;
         List<AirtightSync.ClientPocket> pockets = AirtightSync.nearbyPockets;
-        if (nearby == lastNearby && room == lastRoom && pockets == lastPockets) {
+        if (room == lastRoom && pockets == lastPockets) {
             return;
         }
-        lastNearby = nearby;
         lastRoom = room;
         lastPockets = pockets;
-        LongOpenHashSet roomAir = new LongOpenHashSet(nearby);
+        LongOpenHashSet roomAir = new LongOpenHashSet();
         if (!room.plot()) {
             roomAir.addAll(room.cells());
         }

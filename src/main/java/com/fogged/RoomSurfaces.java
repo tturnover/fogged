@@ -42,8 +42,11 @@ final class RoomSurfaces {
 
     private static final int REBUILD_TICKS = 20;
 
-    /** One surface: its world height, and its faces there -- x, z and the neighbour bits, in threes. */
-    record Surface(double y, IntArrayList faces) {}
+    /**
+     * One surface: its world height, its faces there -- x, z and the neighbour bits, in threes -- and
+     * over each face the height its air reaches up to, the bottom of the roof over it (for the mist).
+     */
+    record Surface(double y, IntArrayList faces, IntArrayList ceilings) {}
 
     private static List<Surface> surfaces = List.of();
     private static int builtVersion = -1;
@@ -70,13 +73,14 @@ final class RoomSurfaces {
         builtLevel = level;
         builtTime = time;
         List<Surface> out = new ArrayList<>();
-        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<IntArrayList> e : build(level, RoomAir.roomCells(), band).int2ObjectEntrySet()) {
-            out.add(new Surface(e.getIntKey(), e.getValue()));
+        LongOpenHashSet roomAir = RoomAir.roomCells();
+        for (it.unimi.dsi.fastutil.ints.Int2ObjectMap.Entry<IntArrayList> e : build(level, roomAir, band).int2ObjectEntrySet()) {
+            out.add(new Surface(e.getIntKey(), e.getValue(), ceilings(e.getValue(), e.getIntKey(), roomAir)));
         }
         for (AirtightSync.ClientPocket p : RoomAir.pockets()) {
             IntArrayList faces = pocketFaces(level, p);
             if (!faces.isEmpty()) {
-                out.add(new Surface(p.line(), faces));
+                out.add(new Surface(p.line(), faces, ceilings(faces, (int) Math.floor(p.line()), p.cells())));
             }
         }
         surfaces = List.copyOf(out);
@@ -108,6 +112,21 @@ final class RoomSurfaces {
             surface.add(c);
         }
         return withEdges(surface);
+    }
+
+    // Over each face (x, z, bits in threes, at layer y), the top of the unbroken column of air it is
+    // the bottom of -- as far up as 16 blocks, more than any mist rises.
+    static IntArrayList ceilings(IntArrayList faces, int y, it.unimi.dsi.fastutil.longs.LongSet air) {
+        IntArrayList out = new IntArrayList(faces.size() / 3);
+        for (int f = 0; f < faces.size(); f += 3) {
+            int x = faces.getInt(f), z = faces.getInt(f + 1);
+            int top = y + 1;
+            while (top < y + 16 && air.contains(BlockPos.asLong(x, top, z))) {
+                top++;
+            }
+            out.add(top);
+        }
+        return out;
     }
 
     private static Int2ObjectOpenHashMap<IntArrayList> build(ClientLevel level, LongOpenHashSet air, int band) {

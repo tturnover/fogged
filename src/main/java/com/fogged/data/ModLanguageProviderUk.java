@@ -20,17 +20,19 @@ import net.neoforged.neoforge.common.data.LanguageProvider;
  */
 public class ModLanguageProviderUk extends LanguageProvider {
 
-    private static final Map<String, String> NAMES = Map.of(
-            "fog_detector", "Детектор туману",
-            "fog_detector_extension", "Секція детектора туману",
-            "nozzle_filter", "Фільтр туману",
-            "air_compressor", "Повітряний компресор",
-            "air_duct", "Повітропровід",
-            "air_compressor_intake", "Забір повітря",
-            "plodder", "Тупцюн",
-            "snap_dog", "Клацопес",
-            "trudger", "Важкоступ",
-            "fog_walker", "Туманохід");
+    private static final Map<String, String> NAMES = Map.ofEntries(
+            Map.entry("fog_detector", "Детектор туману"),
+            Map.entry("fog_detector_extension", "Секція детектора туману"),
+            Map.entry("nozzle_filter", "Фільтр туману"),
+            Map.entry("air_compressor", "Повітряний компресор"),
+            Map.entry("air_duct", "Повітропровід"),
+            Map.entry("air_compressor_intake", "Забір повітря"),
+            Map.entry("fog_clearing", "Розчищувач туману"),
+            Map.entry("fog_depth", "Глибина розчищувача туману"),
+            Map.entry("plodder", "Тупцюн"),
+            Map.entry("snap_dog", "Клацопес"),
+            Map.entry("trudger", "Важкоступ"),
+            Map.entry("fog_walker", "Туманохід"));
 
     public ModLanguageProviderUk(PackOutput output) {
         super(output, Fogged.MODID, "uk_ua");
@@ -39,19 +41,16 @@ public class ModLanguageProviderUk extends LanguageProvider {
     @Override
     protected void addTranslations() {
         addConfigTranslations();
+        add("block.fogged.fog_clearing.radius", "Радіус: %s блоків");
 
 
         // The kinetic compressor is only registered with Create, so it is outside ModBlocks: named here.
         add("block.fogged.kinetic_air_compressor", "Кінетичний повітряний компресор");
         // Create goggles on an air compressor (AirCompressorCore#goggleLines).
         add("fogged.goggles.compressor", "Повітряний компресор:");
-        add("fogged.goggles.compressors", "Компресори:");
-        add("fogged.goggles.running", " %s, працюють %s");
         add("fogged.goggles.losing_rate", ", втрачає %s/с");
-        add("fogged.goggles.stall_left", ", ще %s");
-        add("fogged.goggles.room_value", " %s/%s блоків");
-        add("fogged.goggles.room_floor", " · до Y %s");
-        add("fogged.goggles.room_none", " 0/%2$s блоків");
+        add("fogged.goggles.room_size", " %s блоків");
+        add("fogged.goggles.filling_rate", ", наповнює %s/с");
         add("fogged.goggles.air", "Повітря:");
         add("fogged.goggles.air_value", " заповнено на %s%%");
         add("fogged.goggles.filters_value", " забруднені на %s%%, забито %s");
@@ -64,8 +63,7 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.goggles.state.unfiltered", "Забір тягне каламуть: потрібен фільтр");
         add("fogged.goggles.state.clogged", "Фільтри заборів забиті: замініть їх");
         add("fogged.goggles.state.stopped", "Зупинено редстоуном");
-        add("fogged.goggles.state.shared", "Спільне приміщення");
-        add("fogged.goggles.state.stalled", "Заглух");
+        add("fogged.goggles.state.vented", "Відкрите повітрю: нічого тримати");
         add("fogged.display_source.air_compressor_status", "Стан компресора");
         add("fogged.display_source.air_room_fill", "Повітря в приміщенні");
         add("fogged.display_source.air_held", "Утримане повітря");
@@ -126,7 +124,7 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.goggles.state.oversize", "Приміщення завелике");
         add("fogged.goggles.state.leak", "Витік");
         add("fogged.goggles.state.pressurizing", "Нагнітання");
-        add("fogged.goggles.state.sealed", "Герметично");
+        add("fogged.goggles.state.sealed", "Повне");
         add("fogged.goggles.status", "Стан:");
         add("fogged.goggles.room", "Приміщення:");
         add("fogged.goggles.energy_usage", "Споживання енергії:");
@@ -229,29 +227,21 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.configuration.boundary.tooltip", "Де проходить межа, як каламуть поводиться на ній і що вона робить зі світом під нею. Спільне для сервера й клієнтів: це ігролад, а не вигляд.");
         add("fogged.configuration.suffocation.tooltip", "Що каламуть робить із тими, хто в ній дихає -- гравцями й мобами -- і наскільки гірше це стає з глибиною.");
         add("fogged.configuration.compressor", "Повітряні компресори");
-        add("fogged.configuration.compressor.tooltip", "Повітряні компресори й герметичні приміщення, які вони тримають: скільки приміщення тримає компресор, як швидко його наповнює і від чого працює.");
-        cfg("compressorVolumePerFace", "Приміщення на компресор",
-                "Скільки блоків приміщення тримає один компресор на повній потужності. Кілька в одному приміщенні складаються. Більші приміщення вважаються дірявими.");
+        add("fogged.configuration.compressor.tooltip", "Повітряні компресори й приміщення, які вони наповнюють: як швидко наповнюють, як швидко повітря виходить крізь дірку і від чого вони працюють.");
         cfg("compressorFillRate", "Швидкість наповнення на компресор",
-                "Скільки блоків за секунду нагнітає один компресор на повній потужності. Кілька в одному приміщенні складаються. Повітрям можна дихати всюди, куди воно дійшло.");
+                "Скільки блоків повітря за секунду накачує один компресор на повній потужності; один забір дає якраз стільки. Кілька в одному приміщенні складаються. Повне приміщення тримає повітря й без живлення.");
         cfg("intakeFilters", "Фільтри заборів",
                 "Що забір повітря бере за фільтр і скільки блоків каламуті той очищає, поки не заб'ється: id предмета чи #тег, '=', місткість. Лише повні блоки.");
         cfg("intakeFilterCleanRate", "Очищення фільтра в чистому повітрі",
                 "Скільки блоків каламуті за секунду скидає фільтр поза каламуттю, у заборі чи поставлений блоком. Забитий фільтр знову звільняється. 0 = ніколи.");
-        cfg("compressorDrainRate", "Втрата повітря",
-                "Скільки блоків повітря втрачає приміщення за секунду без чистого повітря чи завелике для своїх компресорів. Редстоун скидає вдесятеро швидше. 0 = не втрачається.");
-        cfg("compressorBreachStall", "Зупинка від прориву",
-                "Щонайменше скільки секунд прорив глушить компресори приміщення. Подвоюється з утраченим повітрям, до десяти хвилин. Заглухлі, вони нічого не нагнітають. Повільне скидання нічого не коштує. 0 — ніскільки.");
-        cfg("compressorBreachStallDoubling", "Подвоєння зупинки від прориву",
-                "Скільки блоків повітря, утрачених у прориві, подвоюють зупинку. Типово: 100 блоків — 20 с, 300 блоків — 80 с, 600 і більше — десять хвилин.");
+        cfg("airLeakRate", "Втрата повітря крізь дірку",
+                "Скільки блоків повітря за секунду виходить із приміщення чи кишені крізь дірку нижче лінії повітря, поки лінія не підніметься до дірки -- або, з діркою в стелі, поки не вийде все.");
         cfg("intakeDuctLossPercent", "Втрата на повітропровід",
                 "Відсоток потоку забору, втрачений на кожному повітропроводі між ним і компресором. Накопичується.");
-        cfg("compressorHoldFePerBlock", "FE на утримання, на блок",
-                "Скільки FE за тік витрачає FE-компресор на кожен блок приміщення, яке тримає. Коли бракує — тримає відповідну частку.");
         cfg("compressorFilterFePerBlock", "FE на фільтрацію, на блок",
-                "Скільки FE один раз витрачає FE-компресор на кожен блок приміщення, з якого викачує каламуть.");
-        cfg("kineticStressPerBlock", "Навантаження на блок",
-                "Навантаження (SU), яке кінетичний повітряний компресор дає мережі на кожен блок приміщення, за будь-якої швидкості. Наповнення коштує вчетверо більше.");
+                "Скільки FE витрачає FE-компресор на кожен блок повітря, який накачує. Повне приміщення нічого не коштує.");
+        cfg("kineticStress", "Навантаження під час накачування",
+                "Навантаження (SU), яке кінетичний повітряний компресор дає мережі, поки накачує, за будь-якої швидкості. Коли приміщення повне -- жодного.");
         cfg("airtightGraceSeconds", "Повітря, винесене з приміщення",
                 "Скільки секунд гравець ще дихає повітрям герметичного приміщення, вийшовши з нього. Воно згасає поступово, тож дверні отвори й двері не смикають шкалу повітря. 0 — ніскільки.");
         cfg("enableAirPockets", "Захоплені повітряні кишені",

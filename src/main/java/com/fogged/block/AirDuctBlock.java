@@ -43,9 +43,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * {@link Side#RIM} (an open end, or fed into a compressor or intake: a rim), which picks its model the
  * way Create's pipe picks its attachments. Its outline is the tube, but it collides as a full block, so
  * a duct run through a wall is as tight as the wall.
- *
- * <p>A duct is full of the air it carries: every duct cell of a compressor's networks counts as a
- * block of its room, held and paid for like any other (see {@link AirCompressorCore}).
  */
 public class AirDuctBlock extends Block {
 

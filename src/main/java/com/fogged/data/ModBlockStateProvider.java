@@ -39,7 +39,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
             ModBlocks.NOZZLE_FILTER,
             ModBlocks.AIR_COMPRESSOR,
             ModBlocks.AIR_COMPRESSOR_INTAKE,
-            ModBlocks.AIR_DUCT);
+            ModBlocks.AIR_DUCT,
+            ModBlocks.FOG_CLEARING,
+            ModBlocks.FOG_DEPTH);
 
     @Override
     protected void registerStatesAndModels() {
@@ -63,6 +65,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
         // per joined side, a vent on a dead end -- which a generated blockstate cannot express. Item only.
         itemModels().withExistingParent("air_duct", modLoc("block/air_duct_item"));
 
+        // The fog clearer and depth marker: drawn as nothing, like vanilla's light block, so their block
+        // model is only the particle their marker shows; the items are flat icons.
+        marker(ModBlocks.FOG_CLEARING, "fog_clearing");
+        marker(ModBlocks.FOG_DEPTH, "fog_depth");
+
         // Everything else: auto cube_all, blockstate + block model + item model.
         ModBlocks.BLOCKS.getEntries().forEach(holder -> {
             Block block = holder.get();
@@ -71,6 +78,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
             }
             simpleBlockWithItem(block, cubeAll(block));
         });
+    }
+
+    private void marker(DeferredBlock<?> block, String name) {
+        simpleBlock(block.get(), models().getBuilder(name).texture("particle", modLoc("item/" + name)));
+        itemModels().withExistingParent(name, mcLoc("item/generated")).texture("layer0", modLoc("item/" + name));
     }
 
     // One model per dye colour, each a child of our fogged:block/nozzle_filter (which itself parents

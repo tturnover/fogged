@@ -3,6 +3,7 @@ package com.fogged.registry;
 import com.fogged.Fogged;
 import com.fogged.block.AirCompressorBlockEntity;
 import com.fogged.block.AirCompressorIntakeBlockEntity;
+import com.fogged.block.FogClearingBlockEntity;
 import com.fogged.block.FogDetectorBlockEntity;
 import com.fogged.block.NozzleFilterBlockEntity;
 
@@ -42,6 +43,11 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AirCompressorIntakeBlockEntity>> AIR_COMPRESSOR_INTAKE =
             BLOCK_ENTITIES.register("air_compressor_intake", () -> BlockEntityType.Builder
                     .of(AirCompressorIntakeBlockEntity::create, ModBlocks.AIR_COMPRESSOR_INTAKE.get())
+                    .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FogClearingBlockEntity>> FOG_CLEARING =
+            BLOCK_ENTITIES.register("fog_clearing", () -> BlockEntityType.Builder
+                    .of(FogClearingBlockEntity::new, ModBlocks.FOG_CLEARING.get())
                     .build(null));
 
     public static void register(IEventBus modEventBus) {

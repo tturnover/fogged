@@ -111,7 +111,10 @@ public class FoamParticle extends TextureSheetParticle {
     // settles back through the murk surface it was thrown off -- and, as there, once it falls inside
     // a block or a liquid, so a puff thrown against a cliff does not hang inside the stone.
     private boolean absorbed() {
-        if (this.y < Config.breathHeight(this.level) + Config.PLANE_SURFACE_OFFSET - SINK_DEPTH) {
+        // The surface it was thrown off, whichever one that is (MurkSurfaces): a well's floor, a room's
+        // or a pocket's surface as much as the open one.
+        double open = Config.breathHeight(this.level) + Config.PLANE_SURFACE_OFFSET;
+        if (this.y < MurkSurfaces.at(this.x, this.z, this.y, open) - SINK_DEPTH) {
             return true;
         }
         return buried(this.level, this.x, this.y, this.z);

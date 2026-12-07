@@ -45,7 +45,7 @@ public class FogShaders {
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "fog_vapor"),
-                        DefaultVertexFormat.POSITION_COLOR),
+                        DefaultVertexFormat.POSITION_TEX_COLOR), // UV: a room sheet's place in its block
                 shader -> FOG_VAPOR = shader);
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),

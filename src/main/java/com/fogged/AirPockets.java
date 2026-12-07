@@ -31,99 +31,136 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
- * Air the rising murk traps on its own: the diving bell's air, with no compressor behind it.
+ * Every body of air under the murk: the air the rising murk traps on its own, and the rooms the air
+ * compressors pump. One set of rules for both.
  *
- * <p>The murk lies under its surface like a heavy liquid ({@link AirFill}). When the surface rises over a
- * space that holds air -- a house, a bell hung over the murk, a cave the band climbs past -- and closes
- * off its last way out to the open air, the air in it has nowhere to go and stays. What a space keeps is
- * what {@link AirFill} says it holds: everything over the top of its lowest way out into the murk (a door
- * keeps the air above the door's top; a door reaching the ceiling keeps none), or all of it for a space
- * with no way out at all. A space open to the air above the surface -- a chimney, a window still clear of
- * it -- floods as the surface climbs, as a U-tube does.
+ * <h2>An air body</h2>
+ * A body is a space -- the cells its air can reach, found by {@link AirFill} -- and an amount of air in
+ * it, in blocks of room at the surface's pressure. The air sits at the top; the murk fills in from
+ * below, up to the body's air line ({@link Pocket#line}). Its <em>lip</em> is the top of its lowest way
+ * out into the murk: the air can reach no lower, it would bubble out. A space with no way out is
+ * <em>sealed</em>: nothing gets in or out.
  *
- * <h2>Weight</h2>
- * The murk over a pocket presses its air into less room the deeper it lies, as water does a diving
- * bell's (Boyle's law): at the pocket's air line, {@code P = 1 + depth / pocketDepthPerAtmosphere}, and
- * the air takes {@code 1/P} of the room it took at the surface -- never less than
- * {@link Config#POCKET_MIN_VOLUME} of it. The murk comes up inside to fill the rest, so a pocket's air
- * line ({@link Pocket#line}) sits above its lip, and higher the deeper it is. A space with no way out
- * cannot be squeezed: the murk cannot get in.
+ * <ul>
+ * <li><b>Air comes in</b> two ways. The rising murk traps it: when the surface climbs over a space that
+ * holds air and closes off its last way out to the open air, the space is found and starts full. And a
+ * compressor pumps it in ({@link #pump}), never more than fills the space down to its lip.</li>
+ * <li><b>Air goes out</b> only through a hole. A block changing next to a body -- a door opened, a wall
+ * broken -- measures it again. Its air stays what it was; only where it can go changes. A new way out
+ * below the line lets the air out a little at a time ({@link Config#AIR_LEAK_RATE}) until the line is
+ * up at the hole; a hole in the roof, or one to the open air, lets it all go the same way.</li>
+ * <li><b>The murk weighs on it.</b> The deeper its line, the smaller its air is pressed (Boyle's law):
+ * {@code P = 1 + depth / pocketDepthPerAtmosphere}, never under {@link Config#POCKET_MIN_VOLUME} of its
+ * room. A sealed one cannot be pressed: the murk cannot get in. The press only goes one way: a falling
+ * surface does not let the air back out, a compressor has to push the murk out again.</li>
+ * </ul>
+ * Nothing else takes air away: no power, no stall, no capacity. A sealed room holds its air for good.
  *
- * <h2>Finding them</h2>
+ * <h2>Finding trapped air</h2>
  * Air is only ever trapped where the surface has just risen, so only there is it looked for: each time
  * the murk's top layer climbs a block, the chunks about each player are searched in the layers it climbed
  * through, for open cells under a roof; each is the seed of one {@link AirFill}, whose walk marks the
  * whole space at once. A chunk away from every player when the surface rose is searched when one comes
  * back ({@link ModAttachments#POCKET_TOP}). The work is spread over ticks ({@link Config#POCKET_SCAN_BUDGET}).
+ * A body whose way out the falling surface leaves in the open air lets go: its space is ordinary air.
  *
- * <p>Pockets live on in their own right after that: a block changing next to one re-checks it (the air
- * it holds stays what it was, only where it can go changes); the surface moving re-squeezes all of them;
- * and one whose way out the falling surface leaves in the open air lets go, its space ordinary air again.
+ * <h2>Ships</h2>
+ * With Sable, a compressor on a ship pumps a body in the ship's plot: its cells are the plot's, and it is
+ * looked at again every second, since a ship's blocks change, and other frames move against it, without
+ * any block change. The murk does not press a ship's air, and its line runs level in the ship's frame.
  *
- * <p>Server side, world frame only (not on Sable ships, yet). Asked by {@link AirtightRooms#isBreathable}
- * and {@link AirtightRooms#shelters} alongside the compressors' rooms, so everything that asks
- * {@link Shelter} -- breathing, mobs, the scour -- knows a pocket's air from the murk under its line.
+ * <p>Server side. {@link Shelter} asks here, so breathing, mobs and the scour all know a body's air from
+ * the murk under its line.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirPockets {
 
     private AirPockets() {}
 
-    /** One trapped space and the air in it. Server thread only. */
+    private static final boolean SABLE = ModList.get().isLoaded("sable");
+
+    /** One body of air. Server thread only. */
     public static final class Pocket {
         final int id;
-        /** Every cell of the space over its lip: the air's and, under its line, the murk's that came in. */
+        /** Every cell of its space: the air's above its line, and the murk's that came in under it. */
         final LongOpenHashSet cells;
         /** Its lowest and highest block of height. */
         final int bottom;
         final int top;
         /** Cells per block of height, from {@link #bottom} up. */
         final int[] area;
-        /** World height of the top of its lowest way out into the murk; NaN for a space with none. */
-        final double lip;
         /**
-         * The air in it: in blocks of room at the surface's pressure, for one the murk can get into; for a
-         * sealed one, the room it takes up, which nothing can squeeze.
+         * Height of the top of its lowest way out into the murk: NaN for a sealed space, and positive
+         * infinity for one whose air is all going -- a hole in its roof, or open to the air.
          */
+        final double lip;
+        /** Whether its cells are in a Sable ship's plot rather than the world. */
+        final boolean plot;
+        /** Whether another frame helps wall it in, so it changes without a block change of its own. */
+        final boolean foreign;
+        /** From inside to the way out, the cells the air takes leaving; empty for none. */
+        final long[] leakPath;
+        /** One of its cells: where a ship's body is looked up from. */
+        final BlockPos anchor;
+        /** The air in it: in blocks of room at the surface's pressure; for a sealed one, the room it takes. */
         double air;
-        /** World height of its air line: air above, murk below. */
+        /** Height of its air line: air above, murk below. */
         double line;
 
-        Pocket(int id, LongOpenHashSet cells, double lip, double air) {
+        Pocket(int id, LongOpenHashSet cells, double lip, double air, boolean plot, boolean foreign, long[] leakPath) {
             this.id = id;
             this.cells = cells;
             this.lip = lip;
             this.air = air;
+            this.plot = plot;
+            this.foreign = foreign;
+            this.leakPath = leakPath;
             int lo = Integer.MAX_VALUE;
             int hi = Integer.MIN_VALUE;
+            long any = 0L;
             for (long c : cells) {
                 int y = BlockPos.getY(c);
-                lo = Math.min(lo, y);
+                if (y < lo) {
+                    lo = y;
+                    any = c;
+                }
                 hi = Math.max(hi, y);
             }
             bottom = lo;
             top = hi;
+            anchor = BlockPos.of(any);
             area = new int[hi - lo + 1];
             for (long c : cells) {
                 area[BlockPos.getY(c) - lo]++;
             }
-            line = sealed() ? bottom : lip;
+            line = top + 1.0;
         }
 
         /** The room its air takes up now. */
-        double airVolume() {
+        public double airVolume() {
             return volumeAbove(line);
         }
 
         /** Whether the space has no way out at all: its air cannot be squeezed. */
         public boolean sealed() {
             return Double.isNaN(lip);
+        }
+
+        /** Whether all its air is going: it is open in its roof, or to the air. */
+        public boolean drains() {
+            return lip == Double.POSITIVE_INFINITY;
+        }
+
+        /** Whether air is leaving it now: its air reaches below its way out. */
+        public boolean leaking() {
+            return drains() || (!sealed() && line < lip - 1.0E-6);
         }
 
         public int id() {
@@ -142,11 +179,35 @@ public final class AirPockets {
             return air;
         }
 
+        public boolean plot() {
+            return plot;
+        }
+
+        public BlockPos anchor() {
+            return anchor;
+        }
+
+        public long[] leakPath() {
+            return leakPath;
+        }
+
         public LongOpenHashSet cells() {
             return cells;
         }
 
-        /** Blocks of room over world height {@code y}, a part layer counting its part. */
+        /** The cells its air reaches into, the layer its line runs through included. */
+        public long[] airCells() {
+            int lowest = Mth.floor(line);
+            LongArrayList out = new LongArrayList();
+            for (long c : cells) {
+                if (BlockPos.getY(c) >= lowest) {
+                    out.add(c);
+                }
+            }
+            return out.toLongArray();
+        }
+
+        /** Blocks of room over height {@code y}, a part layer counting its part. */
         double volumeAbove(double y) {
             double v = 0.0;
             for (int i = 0; i < area.length; i++) {
@@ -156,32 +217,46 @@ public final class AirPockets {
             return v;
         }
 
-        /** The room its air takes up now, as a share of the room over its lip: 1 full, less squeezed. */
+        /** The room its air takes up now, as a share of all of it: 1 full, less squeezed or not yet pumped. */
         public double fullness() {
-            double room = volumeAbove(sealed() ? bottom : lip);
-            return room <= 0.0 ? 0.0 : volumeAbove(line) / room;
+            double room = volumeAbove(bottom);
+            return room <= 0.0 ? 0.0 : Math.min(1.0, volumeAbove(line) / room);
         }
 
-        /** Whether the world-space height {@code y} in one of its cells is in its air. */
+        /** Whether the height {@code y} in one of its cells is in its air. */
         boolean airAt(double y) {
             return y > line;
         }
     }
 
-    /** One dimension's pockets. */
+    /** One dimension's bodies. */
     private static final class Dim {
         final Int2ObjectOpenHashMap<Pocket> byId = new Int2ObjectOpenHashMap<>();
-        /** Cell -> the pocket it belongs to: every question about a spot is one lookup. */
+        /** Cell -> the body it belongs to: every question about a spot is one lookup. */
         final Long2ObjectOpenHashMap<Pocket> index = new Long2ObjectOpenHashMap<>();
-        final ArrayDeque<Search> searches = new ArrayDeque<>();
-        /** Pockets a block about changed, to look at again, oldest first. */
+        /** Chunks to search, in no order: the one nearest a player is taken next (see {@link #search}). */
+        final List<Search> searches = new ArrayList<>();
+        /** The search being worked through, taken out of {@link #searches}. */
+        Search current;
+        /** Bodies a block about changed, to measure again, oldest first. */
         final it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet dirty = new it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet();
         /** Cells a search has walked since the queue last ran dry: one fill per space, not one per cell. */
         final LongOpenHashSet walked = new LongOpenHashSet();
+        /**
+         * Of those, the cells of spaces found too big to trap air in -- a cave system, a hollow
+         * mountain. A fill reaching one is in the same space, and stops there: one walk per space, not
+         * one per cell of it the last walk did not reach.
+         */
+        final LongOpenHashSet tooBig = new LongOpenHashSet();
+        /**
+         * Cell -> a body whose way out into the murk runs through it ({@link Pocket#leakPath}): a door
+         * shut there, under the body's air, shuts the body in, and it is measured again at once.
+         */
+        final Long2ObjectOpenHashMap<Pocket> ways = new Long2ObjectOpenHashMap<>();
         double lastSurface = Double.NaN;
         int nextId = 1;
         Saved saved;
-        /** Goes up whenever a pocket appears, goes, or moves its line: what the clients are told follows it. */
+        /** Goes up whenever a body appears, goes, or moves its line: what the clients are told follows it. */
         int version;
     }
 
@@ -205,21 +280,34 @@ public final class AirPockets {
 
     // The chunks about each player are looked at once per this many ticks, a slice a tick, as the scour does.
     private static final int SWEEP_PERIOD = 40;
-    // Dirty pockets re-checked per tick, at most.
+    // Dirty bodies measured again per tick, at most.
     private static final int REFILLS_PER_TICK = 8;
-    // Seeds a re-check starts from: the pocket's highest open cells.
+    // Seeds a measure starts from: the body's highest open cells.
     private static final int REFILL_SEEDS = 8;
+    // A ship's body, or one another frame walls in, is measured again this often.
+    private static final int MOVING_RECHECK = 20;
+    private static final double EPS = 1.0E-6;
 
+    // Whether the murk has a surface here that weighs on air and traps it.
+    private static boolean fogged(Level level) {
+        return Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+    }
+
+    // Whether the rising murk traps air on its own here.
     private static boolean on(Level level) {
-        return Config.ENABLE_AIR_POCKETS.get() && Config.dimensionEnabled(level)
-                && !Config.synced(Config.FLIP_FOG);
+        return Config.ENABLE_AIR_POCKETS.get() && fogged(level);
+    }
+
+    // The surface pressing on `p`, or NaN where nothing does: no murk here, or a ship's frame.
+    private static double surfaceFor(Level level, Pocket p) {
+        return p.plot || !fogged(level) ? Double.NaN : FogBand.surfaceY(level);
     }
 
     // ================================================================================================
     // Questions
     // ================================================================================================
 
-    /** The pocket the world cell {@code pos} belongs to, or null. Server only. */
+    /** The body the cell {@code pos} (in its own frame) belongs to, or null. Server only. */
     public static Pocket at(Level level, BlockPos pos) {
         if (level.isClientSide) {
             return null;
@@ -228,32 +316,93 @@ public final class AirPockets {
         return dim == null ? null : dim.index.get(pos.asLong());
     }
 
-    /** True when the world-space {@code point} is in a pocket's air. Server only. */
-    public static boolean isBreathable(Level level, Vec3 point) {
-        if (level.isClientSide || !on(level)) {
-            return false;
-        }
+    /** The body with id {@code id}, while it lasts; null once it has gone. Server only. */
+    public static Pocket byId(Level level, int id) {
         Dim dim = DIMS.get(level.dimension());
-        if (dim == null || dim.index.isEmpty()) {
-            return false;
+        return dim == null ? null : dim.byId.get(id);
+    }
+
+    /** True when the world-space {@code point} is in a body's air. */
+    public static boolean isBreathable(Level level, Vec3 point) {
+        if (level.isClientSide) {
+            return AirtightSync.clientBreathable(point); // the server's word on the local player
+        }
+        return bodyAt(level, point) != null;
+    }
+
+    /** The body whose air holds the world-space {@code point}, or null. A ship's is asked through its pose. */
+    public static Pocket bodyAt(Level level, Vec3 point) {
+        Dim dim = DIMS.get(level.dimension());
+        if (dim == null || dim.index.isEmpty() || level.isClientSide) {
+            return null;
         }
         Pocket p = dim.index.get(BlockPos.asLong(Mth.floor(point.x), Mth.floor(point.y), Mth.floor(point.z)));
-        return p != null && p.airAt(point.y);
+        if (p != null && !p.plot) {
+            return p.airAt(point.y) ? p : null;
+        }
+        if (!SABLE) {
+            return null;
+        }
+        for (Pocket s : dim.byId.values()) {
+            if (!s.plot) {
+                continue;
+            }
+            Vec3 at = SableCompatibility.toPlot(level, s.anchor, point);
+            if (at == null) {
+                continue;
+            }
+            Pocket q = dim.index.get(BlockPos.asLong(Mth.floor(at.x), Mth.floor(at.y), Mth.floor(at.z)));
+            if (q != null && q.plot && q.airAt(at.y)) {
+                return q;
+            }
+        }
+        return null;
     }
 
     /**
-     * True when the block at {@code pos} is in a pocket's air or forms part of its shell, as
-     * {@link AirtightRooms#shelters} has it for a room: the air reaches it or one of its faces. A block's
-     * cell counts as air when its middle is above the line.
+     * True when the block at {@code pos} (in its own frame: plot space on a ship) is in a body's air or
+     * forms part of its shell: the air reaches it, or touches one of its faces. So a torch on the wall, a
+     * furnace set into it, and the floor the room stands on are all spared the murk. A block's cell
+     * counts as air when its middle is above the line.
      */
     public static boolean shelters(Level level, BlockPos pos) {
-        if (level.isClientSide || !on(level)) {
+        if (level.isClientSide) {
             return false;
         }
         Dim dim = DIMS.get(level.dimension());
         if (dim == null || dim.index.isEmpty()) {
             return false;
         }
+        if (touches(dim, pos)) {
+            return true;
+        }
+        if (!SABLE) {
+            return false;
+        }
+        // Walled in by another frame: a ship's hull over a world room, the world's floor under a ship's
+        // room run out past its plot. The block is asked about where it really is, in the body's frame.
+        Vec3 world = null;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (Pocket s : dim.byId.values()) {
+            if (!s.foreign) {
+                continue;
+            }
+            if (world == null) {
+                world = PlaneSensor.worldCenter(level, pos);
+            }
+            Vec3 p = s.plot ? SableCompatibility.toPlot(level, s.anchor, world) : world;
+            if (p == null) {
+                continue;
+            }
+            at.set(Mth.floor(p.x), Mth.floor(p.y), Mth.floor(p.z));
+            if (!at.equals(pos) && touches(dim, at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean touches(Dim dim, BlockPos pos) {
         if (inAir(dim, pos.asLong())) {
             return true;
         }
@@ -270,7 +419,13 @@ public final class AirPockets {
         return p != null && p.airAt(BlockPos.getY(cell) + 0.5);
     }
 
-    /** The pockets with a cell within {@code range} blocks of {@code pos}, roughly. Server only. */
+    /** Where a body really is: a ship's is far off in its plot, so ask the ship. */
+    public static Vec3 worldAnchor(Level level, Pocket p) {
+        Vec3 at = p.plot && SABLE ? SableCompatibility.worldCenter(level, p.anchor) : null;
+        return at != null ? at : Vec3.atCenterOf(p.anchor);
+    }
+
+    /** The bodies with a cell within {@code range} blocks of {@code pos}, roughly. Server only. */
     public static List<Pocket> near(Level level, BlockPos pos, double range) {
         Dim dim = DIMS.get(level.dimension());
         if (dim == null || dim.byId.isEmpty()) {
@@ -278,11 +433,17 @@ public final class AirPockets {
         }
         List<Pocket> out = new ArrayList<>();
         double r2 = range * range;
+        Vec3 from = Vec3.atCenterOf(pos);
         for (Pocket p : dim.byId.values()) {
-            long any = p.cells.iterator().nextLong();
-            double dx = BlockPos.getX(any) - pos.getX();
-            double dy = BlockPos.getY(any) - pos.getY();
-            double dz = BlockPos.getZ(any) - pos.getZ();
+            if (p.plot) {
+                if (worldAnchor(level, p).distanceToSqr(from) <= r2) {
+                    out.add(p);
+                }
+                continue;
+            }
+            double dx = BlockPos.getX(p.anchor.asLong()) - pos.getX();
+            double dy = BlockPos.getY(p.anchor.asLong()) - pos.getY();
+            double dz = BlockPos.getZ(p.anchor.asLong()) - pos.getZ();
             if (dx * dx + dy * dy + dz * dz <= r2) {
                 out.add(p);
             }
@@ -290,10 +451,112 @@ public final class AirPockets {
         return out;
     }
 
-    /** Goes up whenever the pockets of {@code level} change. */
+    /** Goes up whenever the bodies of {@code level} change. */
     public static int version(Level level) {
         Dim dim = DIMS.get(level.dimension());
         return dim == null ? 0 : dim.version;
+    }
+
+    // ================================================================================================
+    // Compressors
+    // ================================================================================================
+
+    /**
+     * What a compressor's outlets open into: the result of the fill from them, and the body they reach,
+     * if any -- made when asked to ({@code create}) and the space can hold air. {@code leakPath} leads to
+     * the way out of a space that cannot.
+     */
+    public record Measure(AirFill.Result result, boolean vented, boolean capped, Pocket body, long[] leakPath) {}
+
+    /**
+     * Measure the space a compressor's {@code seeds} open into. A body already there is the one found --
+     * one a little out of date is measured again soon. With {@code create}, a space that holds air and
+     * has no body yet gets one, holding the air already clean in it (over the surface), or full when
+     * {@code full}: a room saved sealed before bodies were. Server only.
+     */
+    public static Measure measure(ServerLevel level, List<AirFill.Seed> seeds, boolean create, boolean full) {
+        Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
+        AirFill fill = AirFill.run(level, seeds, Config.POCKET_MAX_VOLUME.get());
+        AirFill.Result r = fill.result();
+        if (r == AirFill.Result.UNLOADED || r == AirFill.Result.BLOCKED) {
+            return new Measure(r, false, false, null, new long[0]);
+        }
+        boolean holds = holds(fill);
+        // A body the air reaches: the held part first, then anywhere the fill went.
+        Pocket found = null;
+        boolean inside = true;
+        LongArrayList held = new LongArrayList(fill.air());
+        held.addAll(fill.clean());
+        for (int i = 0; i < held.size() && found == null; i++) {
+            found = dim.index.get(held.getLong(i));
+        }
+        if (found != null) {
+            for (int i = 0; i < held.size() && inside; i++) {
+                inside = dim.index.get(held.getLong(i)) == found;
+            }
+        } else {
+            LongArrayList order = fill.order();
+            for (int i = 0; i < order.size() && found == null; i++) {
+                found = dim.index.get(order.getLong(i));
+            }
+        }
+        if (found != null) {
+            if (!inside || (holds && held.size() != found.cells.size() && !found.leaking())) {
+                dim.dirty.add(found.id); // grown, or shrunk: see to it soon
+            }
+            return new Measure(r, fill.vented(), fill.capped(), found, fill.leakPath());
+        }
+        if (!holds || !create || held.isEmpty()) {
+            return new Measure(r, fill.vented(), fill.capped(), null, fill.leakPath());
+        }
+        boolean sealed = r == AirFill.Result.SEALED;
+        boolean plot = SABLE && SableCompatibility.inPlot(level, seeds.get(0).pos());
+        if (fill.air().isEmpty() && !plot) {
+            // Over the surface, all of it: clean already, nothing to hold.
+            return new Measure(r, fill.vented(), fill.capped(), null, new long[0]);
+        }
+        Pocket p = new Pocket(dim.nextId++, new LongOpenHashSet(held), sealed ? Double.NaN : lowest(fill.air(), held),
+                full ? Double.MAX_VALUE : fill.clean().size(), plot, fill.foreign(), new long[0]);
+        install(level, dim, p);
+        return new Measure(r, fill.vented(), fill.capped(), p, new long[0]);
+    }
+
+    /** How much more air {@code p} takes before it bubbles out, in blocks at the surface's pressure. */
+    public static double headroom(Level level, Pocket p) {
+        return Math.max(0.0, limit(p, surfaceFor(level, p)) - p.air);
+    }
+
+    /**
+     * Pump up to {@code blocks} of air into {@code p}, at the surface's pressure; returns how much it
+     * took. It takes none past what fills it down to its lip -- the rest would bubble straight out.
+     */
+    public static double pump(Level level, Pocket p, double blocks) {
+        Dim dim = DIMS.get(level.dimension());
+        if (dim == null || dim.byId.get(p.id) != p || blocks <= 0.0) {
+            return 0.0;
+        }
+        double s = surfaceFor(level, p);
+        double take = Math.min(blocks, Math.max(0.0, limit(p, s) - p.air));
+        if (take <= 0.0) {
+            return 0.0;
+        }
+        double was = p.line;
+        p.air += take;
+        settle(p, s);
+        if (was != p.line) {
+            dim.version++;
+        }
+        dirty(dim);
+        return take;
+    }
+
+    // The most air `p` holds: full down to its lip -- or, sealed, all of it. One whose air is all going
+    // holds no more than it has.
+    private static double limit(Pocket p, double s) {
+        if (p.drains()) {
+            return p.air;
+        }
+        return airFor(p, p.sealed() ? p.bottom : Math.max(p.lip, p.bottom), s);
     }
 
     // ================================================================================================
@@ -302,31 +565,43 @@ public final class AirPockets {
 
     @SubscribeEvent
     static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !on(level)) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
-        double surface = FogBand.surfaceY(level);
-        if (surface != dim.lastSurface) {
-            dim.lastSurface = surface;
-            resqueeze(dim, surface);
+        Dim dim = DIMS.get(level.dimension());
+        if (dim == null) {
+            return;
         }
+        if (fogged(level)) {
+            double surface = FogBand.surfaceY(level);
+            if (surface != dim.lastSurface) {
+                dim.lastSurface = surface;
+                resqueeze(level, dim, surface);
+            }
+        }
+        leak(level, dim);
+        recheckMoving(level, dim);
         refill(level, dim);
-        sweep(level, dim);
-        search(level, dim, surface);
+        if (on(level)) {
+            sweep(level, dim);
+            search(level, dim, FogBand.surfaceY(level));
+        }
     }
 
-    // The surface moved: every pocket's air line follows its depth, and one whose way out is now in the
+    // The surface moved: every body's air line follows its depth, and one whose way out is now in the
     // open air -- or, with none, that lies wholly over the surface -- lets go.
     //
     // The squeeze only goes one way. A deeper surface presses the air smaller; a shallower one does not
     // let it spread back out -- the murk it let in stays, and the line holds where it was, until a
-    // compressor pushes it back out (or the lip comes clear and the pocket is gone). The air is cut to
+    // compressor pushes it back out (or the lip comes clear and the body is gone). The air is cut to
     // what fills the room over the held line at the new depth, so the next rise squeezes from there.
-    private static void resqueeze(Dim dim, double surface) {
+    private static void resqueeze(ServerLevel level, Dim dim, double surface) {
         List<Pocket> gone = new ArrayList<>();
         for (Pocket p : dim.byId.values()) {
-            if (p.sealed() ? p.bottom >= surface : p.lip > surface) {
+            if (p.plot) {
+                continue;
+            }
+            if (p.sealed() || p.drains() ? p.bottom >= surface : p.lip > surface) {
                 gone.add(p);
                 continue;
             }
@@ -334,13 +609,14 @@ public final class AirPockets {
             double had = p.air;
             settle(p, surface);
             if (!p.sealed() && p.line < was) {
-                hold(p, was, surface);
+                p.air = airFor(p, was, surface);
+                p.line = was;
             }
             if (was != p.line) {
                 dim.version++;
             }
             if (had != p.air) {
-                dirty(dim); // some of it bubbled out: what is saved changes
+                dirty(dim);
             }
         }
         for (Pocket p : gone) {
@@ -348,76 +624,133 @@ public final class AirPockets {
         }
     }
 
+    // Air going out of every body whose air reaches below its way out, a little each tick, until its
+    // line is up at the hole -- or, open in its roof, until it has all gone. What it reached under the
+    // hole is no longer its space once the line is over it.
+    private static void leak(ServerLevel level, Dim dim) {
+        double rate = Config.AIR_LEAK_RATE.get() / 20.0;
+        List<Pocket> gone = null;
+        List<Pocket> trim = null;
+        for (Pocket p : dim.byId.values()) {
+            if (!p.leaking()) {
+                continue;
+            }
+            double s = surfaceFor(level, p);
+            double least = least(p, s);
+            double floor = p.drains() ? least : Math.max(least, airFor(p, p.lip, s));
+            double was = p.line;
+            p.air = Math.max(floor, p.air - rate);
+            settle(p, s);
+            if (was != p.line) {
+                dim.version++;
+            }
+            dirty(dim);
+            if (p.air <= least + EPS) {
+                (gone == null ? gone = new ArrayList<>() : gone).add(p);
+            } else if (!p.leaking() && p.bottom < Mth.floor(p.lip)) {
+                (trim == null ? trim = new ArrayList<>() : trim).add(p);
+            }
+        }
+        if (gone != null) {
+            for (Pocket p : gone) {
+                remove(dim, p);
+            }
+        }
+        if (trim != null) {
+            for (Pocket p : trim) {
+                LongOpenHashSet cells = new LongOpenHashSet();
+                int keep = Mth.floor(p.lip);
+                for (long c : p.cells) {
+                    if (BlockPos.getY(c) >= keep) {
+                        cells.add(c);
+                    }
+                }
+                remove(dim, p);
+                if (!cells.isEmpty()) {
+                    install(level, dim, new Pocket(p.id, cells, p.lip, p.air, p.plot, p.foreign, new long[0]));
+                }
+            }
+        }
+    }
+
+    // The least air `p` has while it is still a body: what fills its room over the surface, which is the
+    // open air's anyway. A ship's goes on until it has none.
+    private static double least(Pocket p, double s) {
+        return Double.isNaN(s) ? 0.0 : p.volumeAbove(s);
+    }
+
+    // A ship's blocks change, and other frames move against a body, without a block change telling it:
+    // those are measured again every so often.
+    private static void recheckMoving(ServerLevel level, Dim dim) {
+        long t = level.getGameTime();
+        for (Pocket p : dim.byId.values()) {
+            if ((p.plot || p.foreign) && Math.floorMod(t + p.id, MOVING_RECHECK) == 0) {
+                dim.dirty.add(p.id);
+            }
+        }
+    }
+
     /**
-     * Where the air line of {@code p} sits with the surface at {@code surface}: as high as it has to for
-     * the room over it to be what its air, squeezed by the murk over the line, takes up. Found by halving:
+     * Where the air line of {@code p} sits with the surface at {@code s}: as high as it has to for the
+     * room over it to be what its air, squeezed by the murk over the line, takes up. Found by halving:
      * the room over the line shrinks as the line rises, while the air needs more of it the shallower the
-     * line, so they cross once. Air past what the space holds over its lip -- pumped in, or left over
-     * from a space made smaller -- has bubbled out of the lip, and is let go.
+     * line, so they cross once. Air past what fills the whole space has bubbled out, and is let go; air
+     * the open air over the surface holds anyway is never less than that.
      */
-    static void settle(Pocket p, double surface) {
-        double floor = p.sealed() ? p.bottom : p.lip;
-        double room = p.volumeAbove(floor);
-        if (p.sealed()) {
-            // Nothing gets in to squeeze it: its air takes the room it took, from the top down.
-            p.air = Math.min(p.air, room);
-            p.line = lineFor(p, floor, surface);
-            return;
+    static void settle(Pocket p, double s) {
+        p.air = Math.min(p.air, airFor(p, p.bottom, s));
+        if (!Double.isNaN(s)) {
+            p.air = Math.max(p.air, p.volumeAbove(s));
         }
-        if (need(p, p.lip, surface) >= room) {
-            // Full to the lip: what does not fit has gone out of it.
-            double pressure = pressure(p.lip, surface);
-            p.air = Math.min(p.air, Math.min(room * pressure, room / Config.POCKET_MIN_VOLUME.get()));
-            p.line = p.lip;
+        double floor = p.bottom;
+        if (p.volumeAbove(floor) <= need(p, floor, s) + EPS) {
+            p.line = floor;
             return;
-        }
-        p.line = lineFor(p, p.lip, surface);
-    }
-
-    // Keep the air line of `p` at `line` with the surface at `surface`: as much air as, at that depth,
-    // takes up the room over it.
-    private static void hold(Pocket p, double line, double surface) {
-        double room = p.volumeAbove(line);
-        p.air = room / Math.max(1.0 / pressure(line, surface), Config.POCKET_MIN_VOLUME.get());
-        p.line = line;
-    }
-
-    // The height over `floor` where the room above meets what the air needs there.
-    private static double lineFor(Pocket p, double floor, double surface) {
-        if (p.volumeAbove(floor) <= need(p, floor, surface)) {
-            return floor;
         }
         double lo = floor;
         double hi = p.top + 1.0;
         for (int i = 0; i < 32; i++) {
             double mid = (lo + hi) * 0.5;
-            if (p.volumeAbove(mid) > need(p, mid, surface)) {
+            if (p.volumeAbove(mid) > need(p, mid, s)) {
                 lo = mid;
             } else {
                 hi = mid;
             }
         }
-        return (lo + hi) * 0.5;
+        p.line = (lo + hi) * 0.5;
     }
 
-    // The room the air of `p` takes up with its line at `line`: a sealed pocket's is fixed.
-    private static double need(Pocket p, double line, double surface) {
+    // The air that, with the surface at `s`, puts the line of `p` at `line`: the room over it, at the
+    // pressure there.
+    private static double airFor(Pocket p, double line, double s) {
+        double room = p.volumeAbove(line);
+        if (p.sealed()) {
+            return room;
+        }
+        return room / Math.max(1.0 / pressure(line, s), Config.POCKET_MIN_VOLUME.get());
+    }
+
+    // The room the air of `p` takes up with its line at `line`: a sealed body's is fixed.
+    private static double need(Pocket p, double line, double s) {
         if (p.sealed()) {
             return p.air;
         }
-        return Math.max(p.air / pressure(line, surface), p.air * Config.POCKET_MIN_VOLUME.get());
+        return Math.max(p.air / pressure(line, s), p.air * Config.POCKET_MIN_VOLUME.get());
     }
 
-    private static double pressure(double line, double surface) {
-        return 1.0 + Math.max(0.0, surface - line) / Config.POCKET_DEPTH_PER_ATMOSPHERE.get();
+    private static double pressure(double line, double s) {
+        if (Double.isNaN(s)) {
+            return 1.0;
+        }
+        return 1.0 + Math.max(0.0, s - line) / Config.POCKET_DEPTH_PER_ATMOSPHERE.get();
     }
 
     // ================================================================================================
     // Block changes
     // ================================================================================================
 
-    // A block changed next to a pocket's cells, or in one: look at it again on the next tick. Doors and
-    // trapdoors come through here too, so opening one under the line lets the air out at once.
+    // A block changed next to a body's cells, or in one: measure it again on the next tick. Doors and
+    // trapdoors come through here too, so opening one under the line starts the air going at once.
     @SubscribeEvent
     static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
         if (!(event.getLevel() instanceof Level level) || level.isClientSide) {
@@ -439,11 +772,14 @@ public final class AirPockets {
         if (p != null) {
             dim.dirty.add(p.id);
         }
+        Pocket out = dim.ways.get(cell);
+        if (out != null && out != p) {
+            dim.dirty.add(out.id);
+        }
     }
 
-    // Walk each changed pocket's space again from its highest open cells. It keeps the air it had --
-    // only where that can go has changed -- so a wall knocked out under the line lowers the lip and the
-    // air that no longer fits bubbles away, while a hole in the roof lets all of it go.
+    // Walk each changed body's space again from its highest open cells. It keeps the air it had -- only
+    // where that can go has changed.
     private static void refill(ServerLevel level, Dim dim) {
         int[] ids = dim.dirty.toIntArray();
         for (int k = 0; k < ids.length && k < REFILLS_PER_TICK; k++) {
@@ -462,7 +798,7 @@ public final class AirPockets {
                 dim.dirty.add(p.id); // asked again later, behind the rest
                 continue;
             }
-            Pocket next = pocketOf(dim, fill, p);
+            Pocket next = reshape(level, dim, fill, p);
             remove(dim, p);
             if (next != null) {
                 install(level, dim, next);
@@ -470,7 +806,94 @@ public final class AirPockets {
         }
     }
 
-    // The pocket's highest cells something can still stand in, to walk its space again from.
+    /**
+     * What {@code was} is after {@code fill} walked it again, keeping its id and its air. Still holding
+     * air, it is what the fill holds -- with whatever of its old space lies under a new way out, for the
+     * air there to go out of slowly rather than at once. Holding none any more (a hole in its roof, open
+     * to the air, or grown past what is held), it keeps its old space and all its air goes, slowly.
+     * Shut where it was open (a door closed under the line), the murk already in stays in.
+     */
+    private static Pocket reshape(ServerLevel level, Dim dim, AirFill fill, Pocket was) {
+        AirFill.Result r = fill.result();
+        if (r == AirFill.Result.BLOCKED) {
+            return null;
+        }
+        LongOpenHashSet held = new LongOpenHashSet(fill.air());
+        held.addAll(fill.clean());
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        if (holds(fill) && !held.isEmpty()) {
+            boolean sealed = r == AirFill.Result.SEALED;
+            double lip = sealed ? Double.NaN : lowest(fill.air(), new LongArrayList(held));
+            if (!sealed) {
+                for (long c : was.cells) {
+                    if (BlockPos.getY(c) < lip && !held.contains(c) && open(level, at.set(c))
+                            && (dim.index.get(c) == was || dim.index.get(c) == null)) {
+                        held.add(c);
+                    }
+                }
+            }
+            double air = sealed != was.sealed() ? was.airVolume() : was.air;
+            return new Pocket(was.id, held, lip, air, was.plot, fill.foreign(), fill.leakPath());
+        }
+        LongOpenHashSet kept = new LongOpenHashSet();
+        for (long c : was.cells) {
+            if (open(level, at.set(c))) {
+                kept.add(c);
+            }
+        }
+        if (kept.isEmpty()) {
+            return null;
+        }
+        return new Pocket(was.id, kept, Double.POSITIVE_INFINITY, was.air, was.plot, fill.foreign() || was.foreign,
+                fill.leakPath());
+    }
+
+    // Whether `fill` holds air: shut in, or open into the murk below the air -- not to the open air
+    // above the surface, and not past the biggest space that holds any.
+    /**
+     * What the search would make of the space at {@code pos} now, step by step: for /fogged pockets
+     * probe, to tell why a space the murk has closed over holds no air.
+     */
+    public static String probe(ServerLevel level, BlockPos pos) {
+        Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
+        double surface = FogBand.surfaceY(level);
+        LevelChunk chunk = level.getChunkAt(pos);
+        StringBuilder out = new StringBuilder();
+        out.append(String.format(java.util.Locale.ROOT, "at %s: surface %.2f, band top %d, chunk last seen at %d, %d searches queued, %d cells walked; ",
+                pos.toShortString(), surface, FogBand.bandTopY(level), chunk.getData(ModAttachments.POCKET_TOP),
+                dim.searches.size() + (dim.current == null ? 0 : 1), dim.walked.size()));
+        out.append("on ").append(on(level)).append(", open ").append(open(level, pos))
+                .append(", under the heightmap ").append(pos.getY() < chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() & 15, pos.getZ() & 15))
+                .append(", walked ").append(dim.walked.contains(pos.asLong()))
+                .append(", in a body ").append(dim.index.containsKey(pos.asLong()))
+                .append(", candidate ").append(candidate(level, dim, chunk, pos, surface));
+        AirFill fill = AirFill.run(level, List.of(new AirFill.Seed(pos.immutable(), Direction.DOWN)), Config.POCKET_MAX_VOLUME.get());
+        out.append("; fill ").append(fill.result()).append(" spilled ").append(fill.spilled())
+                .append(" vented ").append(fill.vented()).append(" capped ").append(fill.capped())
+                .append(" foreign ").append(fill.foreign()).append(", air ").append(fill.air().size())
+                .append(", clean ").append(fill.clean().size()).append(", walked ").append(fill.order().size())
+                .append(", floor ").append(fill.airFloorY()).append("; holds ").append(holds(fill));
+        return out.toString();
+    }
+
+    private static boolean holds(AirFill fill) {
+        AirFill.Result r = fill.result();
+        return (r == AirFill.Result.SEALED || (r == AirFill.Result.PARTIAL && fill.spilled()))
+                && !fill.vented() && !fill.capped();
+    }
+
+    // The lowest block of height of `air`, or of `all` when the air is empty (a ship's space all over
+    // the surface): the lip of a space open below.
+    private static double lowest(LongArrayList air, LongArrayList all) {
+        LongArrayList from = air.isEmpty() ? all : air;
+        int lo = Integer.MAX_VALUE;
+        for (int i = 0; i < from.size(); i++) {
+            lo = Math.min(lo, BlockPos.getY(from.getLong(i)));
+        }
+        return lo;
+    }
+
+    // The body's highest cells something can still stand in, to walk its space again from.
     private static List<AirFill.Seed> seeds(ServerLevel level, Pocket p) {
         List<AirFill.Seed> out = new ArrayList<>();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -530,19 +953,29 @@ public final class AirPockets {
         }
     }
 
-    // Work through the queued searches, as many cells of fill as the budget allows this tick.
+    // Work through the queued searches, as many cells of fill as the budget allows this tick, the chunk
+    // nearest a player first: the air about them is what they see, and a night's rise queues every
+    // chunk in view at once.
     private static void search(ServerLevel level, Dim dim, double surface) {
-        if (dim.searches.isEmpty()) {
+        if (dim.current == null && dim.searches.isEmpty()) {
             dim.walked.clear();
+            dim.tooBig.clear();
             return;
         }
         int budget = Config.POCKET_SCAN_BUDGET.get();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        while (budget > 0 && !dim.searches.isEmpty()) {
-            Search s = dim.searches.peek();
+        java.util.function.LongPredicate tooBig = dim.tooBig::contains;
+        while (budget > 0) {
+            if (dim.current == null) {
+                dim.current = nearest(level, dim.searches);
+                if (dim.current == null) {
+                    break;
+                }
+            }
+            Search s = dim.current;
             LevelChunk chunk = level.getChunkSource().getChunkNow(s.cx, s.cz);
             if (chunk == null) {
-                dim.searches.poll(); // gone again: its POCKET_TOP is already caught up, so let it be
+                dim.current = null; // gone again: its POCKET_TOP is already caught up, so let it be
                 continue;
             }
             while (budget > 0 && s.y <= s.toY) {
@@ -552,13 +985,16 @@ public final class AirPockets {
                 budget -= 1;
                 if (candidate(level, dim, chunk, at, surface)) {
                     AirFill fill = AirFill.run(level, List.of(new AirFill.Seed(at.immutable(), Direction.DOWN)),
-                            Config.POCKET_MAX_VOLUME.get());
+                            Config.POCKET_MAX_VOLUME.get(), tooBig);
                     budget -= fill.order().size();
                     dim.walked.addAll(fill.order());
-                    Pocket p = pocketOf(dim, fill, null);
-                    // A walk from under a pocket (a bell straddling two chunks, searched one after the
+                    if (fill.capped() || fill.result() == AirFill.Result.OVERSIZE) {
+                        dim.tooBig.addAll(fill.order());
+                    }
+                    Pocket p = trapped(dim, fill);
+                    // A walk from under a body (a bell straddling two chunks, searched one after the
                     // other) finds the same space again: it already holds its air, so nothing new is
-                    // trapped. Only a re-check joins one pocket's air to another's.
+                    // trapped. Only a measure joins one body's air to another's.
                     if (p != null && !overlaps(dim, p)) {
                         install(level, dim, p);
                     }
@@ -569,9 +1005,36 @@ public final class AirPockets {
                 }
             }
             if (s.y > s.toY) {
-                dim.searches.poll();
+                dim.current = null;
             }
         }
+    }
+
+    // Take the search whose chunk is nearest any player out of `searches`.
+    private static Search nearest(ServerLevel level, List<Search> searches) {
+        if (searches.isEmpty()) {
+            return null;
+        }
+        List<ServerPlayer> players = level.players();
+        int best = 0;
+        long bestD = Long.MAX_VALUE;
+        for (int i = 0; i < searches.size(); i++) {
+            Search s = searches.get(i);
+            long d = Long.MAX_VALUE;
+            for (ServerPlayer p : players) {
+                ChunkPos c = p.chunkPosition();
+                long dx = s.cx - c.x, dz = s.cz - c.z;
+                d = Math.min(d, dx * dx + dz * dz);
+            }
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        Search out = searches.get(best);
+        searches.set(best, searches.get(searches.size() - 1));
+        searches.remove(searches.size() - 1);
+        return out;
     }
 
     // A cell air can be trapped in: open, under something (not out under the sky), under the surface,
@@ -587,7 +1050,7 @@ public final class AirPockets {
         if (pos.getY() >= chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() & 15, pos.getZ() & 15)) {
             return false; // nothing over it: the murk came straight down on it
         }
-        return open(level, pos) && !AirtightRooms.holds(level, pos);
+        return open(level, pos);
     }
 
     // Empty enough for air to stand in: nothing with a collision shape, and no liquid.
@@ -597,28 +1060,21 @@ public final class AirPockets {
     }
 
     /**
-     * The pocket {@code fill} makes, or null when it makes none: a space with no way out at all, or one
-     * whose air holds over its lowest way out into the murk, that is open nowhere to the air above the
-     * surface, all in the world's own frame and no bigger than {@link Config#POCKET_MAX_VOLUME}.
-     *
-     * <p>New, it holds all its room over the lip: air trapped at the surface's own pressure. Walked again
-     * from {@code was}, it keeps the air {@code was} had -- as it stands now, should the space have been
-     * shut or opened: shut (a door closed under the line), the murk already in stays in, so the air keeps
-     * the room it takes up now; opened, that room's worth of air at the surface's pressure is what the
-     * murk can now squeeze.
+     * The body the rising murk traps in what {@code fill} walked, or null when it traps none: a space
+     * with no way out at all, or one whose air holds over its lowest way out into the murk, that is open
+     * nowhere to the air above the surface, all in the world's own frame and no bigger than
+     * {@link Config#POCKET_MAX_VOLUME}. It holds all its room over the lip: air trapped at the surface's
+     * own pressure.
      */
-    private static Pocket pocketOf(Dim dim, AirFill fill, Pocket was) {
-        AirFill.Result r = fill.result();
-        boolean held = r == AirFill.Result.SEALED || (r == AirFill.Result.PARTIAL && fill.spilled());
-        if (!held || fill.vented() || fill.capped() || fill.foreign() || fill.air().isEmpty()) {
+    private static Pocket trapped(Dim dim, AirFill fill) {
+        if (!holds(fill) || fill.foreign() || fill.air().isEmpty()) {
             return null;
         }
         LongOpenHashSet cells = new LongOpenHashSet(fill.air());
         cells.addAll(fill.clean()); // the room over the surface is the same air
-        boolean sealed = r == AirFill.Result.SEALED;
+        boolean sealed = fill.result() == AirFill.Result.SEALED;
         double lip = sealed ? Double.NaN : fill.airFloorY();
-        double air = was == null ? cells.size() : sealed != was.sealed() ? was.airVolume() : was.air;
-        return new Pocket(dim.nextId++, cells, lip, air);
+        return new Pocket(dim.nextId++, cells, lip, cells.size(), false, false, fill.leakPath());
     }
 
     private static boolean overlaps(Dim dim, Pocket p) {
@@ -630,7 +1086,7 @@ public final class AirPockets {
         return false;
     }
 
-    // Put `p` in, taking in the air of any pocket it has grown into (a wall knocked through between two).
+    // Put `p` in, taking in the air of any body it has grown into (a wall knocked through between two).
     private static void install(ServerLevel level, Dim dim, Pocket p) {
         List<Pocket> joined = new ArrayList<>();
         for (long c : p.cells) {
@@ -647,18 +1103,27 @@ public final class AirPockets {
         for (long c : p.cells) {
             dim.index.put(c, p);
         }
-        settle(p, FogBand.surfaceY(level));
+        for (long c : p.leakPath) {
+            dim.ways.put(c, p);
+        }
+        settle(p, surfaceFor(level, p));
         dim.version++;
         dirty(dim);
     }
 
     private static void remove(Dim dim, Pocket p) {
-        if (dim.byId.remove(p.id) == null) {
+        if (dim.byId.get(p.id) != p) {
             return;
         }
+        dim.byId.remove(p.id);
         for (long c : p.cells) {
             if (dim.index.get(c) == p) {
                 dim.index.remove(c);
+            }
+        }
+        for (long c : p.leakPath) {
+            if (dim.ways.get(c) == p) {
+                dim.ways.remove(c);
             }
         }
         dim.dirty.remove(p.id);
@@ -677,7 +1142,8 @@ public final class AirPockets {
     // ================================================================================================
 
     /**
-     * The pockets of one dimension, saved with it: the space, its lip and the air in it. The line is
+     * The bodies of one dimension, saved with it: the space, its lip and the air in it. Back the moment
+     * the level loads -- before the scour sweeps a room's chunk and knocks its torches down. The line is
      * worked out again on load, from wherever the surface is by then.
      */
     static final class Saved extends SavedData {
@@ -696,9 +1162,15 @@ public final class AirPockets {
                 if (cells.length == 0) {
                     continue;
                 }
-                double lip = t.contains("Lip") ? t.getDouble("Lip") : Double.NaN;
+                double lip = t.getBoolean("Drains") ? Double.POSITIVE_INFINITY
+                        : t.contains("Lip") ? t.getDouble("Lip") : Double.NaN;
                 Pocket p = new Pocket(dim.nextId++, new LongOpenHashSet(LongArrayList.wrap(cells)), lip,
-                        t.getDouble("Air"));
+                        t.getDouble("Air"), t.getBoolean("Plot"), t.getBoolean("Foreign"), new long[0]);
+                if (t.contains("Line")) {
+                    p.line = t.getDouble("Line");
+                } else {
+                    settle(p, Double.NaN); // saved before lines were: unsqueezed, the first tick presses it
+                }
                 dim.byId.put(p.id, p);
                 for (long c : p.cells) {
                     dim.index.put(c, p);
@@ -714,10 +1186,19 @@ public final class AirPockets {
             for (Pocket p : dim.byId.values()) {
                 CompoundTag t = new CompoundTag();
                 t.putLongArray("Cells", p.cells.toLongArray());
-                if (!p.sealed()) {
+                if (p.drains()) {
+                    t.putBoolean("Drains", true);
+                } else if (!p.sealed()) {
                     t.putDouble("Lip", p.lip);
                 }
                 t.putDouble("Air", p.air);
+                t.putDouble("Line", p.line);
+                if (p.plot) {
+                    t.putBoolean("Plot", true);
+                }
+                if (p.foreign) {
+                    t.putBoolean("Foreign", true);
+                }
                 list.add(t);
             }
             tag.put("Pockets", list);

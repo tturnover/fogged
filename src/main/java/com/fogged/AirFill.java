@@ -282,6 +282,15 @@ public final class AirFill {
 
     /** Flood the air in from {@code seeds}, holding up to {@code capacity} cells of it. */
     public static AirFill run(Level level, Collection<Seed> seeds, int capacity) {
+        return run(level, seeds, capacity, null);
+    }
+
+    /**
+     * {@link #run(Level, Collection, int)}, stopping as {@link Result#OVERSIZE} the moment the air
+     * reaches a cell {@code tooBig} holds: part of a space already found too big, so this one is too.
+     */
+    public static AirFill run(Level level, Collection<Seed> seeds, int capacity,
+            java.util.function.LongPredicate tooBig) {
         Others others = SABLE && !seeds.isEmpty() ? SableCompatibility.frames(level, seeds, capacity) : null;
         Walk w = new Walk(level, others);
         HeightQueue queue = w.queue;
@@ -385,6 +394,9 @@ public final class AirFill {
                 long key = next.asLong();
                 if (w.parent.containsKey(key)) {
                     continue;
+                }
+                if (tooBig != null && tooBig.test(key)) {
+                    return new AirFill(Result.OVERSIZE, w, new LongArrayList(), cur, key);
                 }
                 if (next.getY() < level.getMinBuildHeight()) {
                     return new AirFill(Result.LEAK, w, new LongArrayList(), cur, key);
@@ -613,7 +625,7 @@ public final class AirFill {
     /**
      * Whether another frame had a hand in this room: one of its blocks walled the air in, or stood over
      * a cell open to its own frame's sky. Such a room changes without any block change of its own -- a
-     * ship moves -- so it is looked at often (see {@link AirtightRooms.Space#foreign()}).
+     * ship moves -- so it is looked at often (see {@link AirPockets}).
      */
     public boolean foreign() {
         return foreign;

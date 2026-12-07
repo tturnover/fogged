@@ -6,12 +6,9 @@ import java.util.List;
 import java.util.Set;
 
 import com.fogged.AirFill;
-import com.fogged.AirtightRooms;
+import com.fogged.AirPockets;
 import com.fogged.Config;
 import com.fogged.registry.ModParticles;
-
-import it.unimi.dsi.fastutil.longs.LongArrayList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,62 +19,59 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Everything an air compressor does, whatever drives it: the room it holds -- alone, or with the other
- * compressors opening into it (see elect) -- and the specks it breathes out. It lives in a
- * {@link CompressorHost} block entity -- the FE {@link AirCompressorBlockEntity}, or with Create the
- * kinetic one -- and is paid for by that host's {@link Drive}. Each compressor is a block of its own:
- * more of them in a room add up.
- *
- * <h2>Power</h2>
- * A room costs to hold, block by block, and costs again to fill: FE for the FE compressor
- * ({@link Config#COMPRESSOR_HOLD_FE}, {@link Config#COMPRESSOR_FILTER_FE}), stress for the kinetic one.
- * The {@link Drive} says what share of the holding it could pay this tick, and how many blocks of
- * filtering; a unit that cannot pay its holding in full holds that share of its room, so a starved one
- * finds its room too big and lets it go.
- *
- * <h2>Air in</h2>
- * A unit draws through {@link AirCompressorIntakeBlock}s: one set right behind a member, or any feeding
- * a duct network run from a member's back ({@link AirDuctBlock#intakes}). With none it does nothing
- * ({@link State#NO_INTAKE}); one drawing from the murk needs a filter in it ({@link State#UNFILTERED}).
+ * Everything an air compressor does, whatever drives it: it pumps air into the room its outlet opens
+ * into, and breathes out the specks that show it. It lives in a {@link CompressorHost} block entity --
+ * the FE {@link AirCompressorBlockEntity}, or with Create the kinetic one -- and is paid for by that
+ * host's {@link Drive}.
  *
  * <h2>The room</h2>
- * The air goes out of the outlet -- or the open ends of an air duct set on it -- and floods the room
- * ({@link AirFill}). A sealed room then <em>pressurizes</em>: the air spreads outward in the order
- * the fill reached each cell, and each cell is breathable from the moment it is reached, white specks
- * drifting along the way the air flows. A leak floods the whole room at once, and the specks then
- * stream from the outlet to the hole and out of it -- Starship EVO's oxygen, which shows a leak by the
- * molecules escaping it. Any block change near the room re-checks it ({@link AirtightRooms}).
+ * The room is an air body ({@link AirPockets}): a space, and the air in it. All a compressor does is add
+ * air -- {@link Config#COMPRESSOR_FILL_RATE} blocks a second at full power, as far as its intakes
+ * supply. It never takes any away: cut its power, stop it with redstone, clog its filters, and the room
+ * keeps what it has. Only a hole lets air out, a little at a time, down to the hole. Several compressors
+ * opening into one room just pump into the same body.
  *
- * <h2>A breach</h2>
- * A room that held air and is breached all at once -- a door opened onto the murk, a wall broken, a
- * ship lifted off the room it roofed -- blows out, and the blowout stalls its compressors
- * ({@link State#STALLED}) for a while that grows with the air lost
- * ({@link Config#COMPRESSOR_BREACH_STALL}): they pump nothing until they are spooled back up. Letting
- * the air go slowly costs nothing: a room starved of air drains, and one stopped by redstone vents, the
- * way an airlock is cycled.
+ * <h2>Power</h2>
+ * Pumping costs, block by block: FE for the FE compressor ({@link Config#COMPRESSOR_FILTER_FE}), stress
+ * for the kinetic one while it pumps. A full room costs nothing.
+ *
+ * <h2>Air in</h2>
+ * A unit draws through {@link AirCompressorIntakeBlock}s: one set right behind it, or any feeding a duct
+ * network run from its back ({@link AirDuctBlock#intakes}). With none it pumps nothing
+ * ({@link State#NO_INTAKE}); one drawing from the murk needs a filter in it ({@link State#UNFILTERED}).
+ * The air goes out of the outlet -- or the open ends of an air duct set on it.
  */
 public final class AirCompressorCore {
 
     /** What the unit's air is doing. */
     public enum State {
-        OFF, NO_INTAKE, BLOCKED, OVERSIZE, LEAK, PRESSURIZING, SEALED,
+        /** No power. */
+        OFF,
+        NO_INTAKE,
+        /** Its outlet is walled off. */
+        BLOCKED,
+        /** Its room is bigger than any that holds air ({@link Config#POCKET_MAX_VOLUME}). */
+        OVERSIZE,
+        /** Air is going out of its room through a hole below the air line. */
+        LEAK,
+        /** Pumping its room up. */
+        PRESSURIZING,
+        /** Its room is full. */
+        SEALED,
         /** Every intake feeding it is in the murk without a filter. */
         UNFILTERED,
         /** Every intake that could feed it has a clogged filter: change them. */
         CLOGGED,
         /** A redstone signal has it stopped. */
         STOPPED,
-        /** Its outlets open into a room another unit holds: it works that room with it. */
-        SHARED,
-        /** Its room blew out: it is spooling back up, and pumps nothing until it has. */
-        STALLED;
+        /** Its room is open to the air over the murk: there is nothing to hold. */
+        VENTED;
 
         static State of(int ordinal) {
             return ordinal >= 0 && ordinal < values().length ? values()[ordinal] : OFF;
@@ -86,13 +80,10 @@ public final class AirCompressorCore {
 
     /** What pays for the air. */
     public interface Drive {
-        /**
-         * Pay to hold {@code heldBlocks} blocks of room for one tick, for a unit of {@code members}
-         * blocks. Returns the share of full power the unit runs at, 0..1.
-         */
-        float hold(List<BlockPos> members, int heldBlocks);
+        /** The share of full power the unit could run at this tick, 0..1, for a unit of {@code members}. */
+        float power(List<BlockPos> members);
 
-        /** Pay to filter up to {@code want} blocks of room this tick; returns how many it paid for. */
+        /** Pay to pump up to {@code want} blocks of air this tick; returns how many it paid for. */
         int filter(int want);
 
         /** Whether this is a shaft, turned by Create rather than paid in FE. */
@@ -109,21 +100,17 @@ public final class AirCompressorCore {
         }
     }
 
-    /** Re-check the room this often even without a block change, for changes that notify nobody. */
-    private static final int RECHECK_INTERVAL = 100;
-    /** ...and this often while it is not holding, or rides a ship (see tickController). */
+    /** Intakes, outlets and an outlet with no room are looked at again this often. */
     private static final int FAST_RECHECK = 20;
-    /** Specks a pressurizing unit releases per tick, at most. */
-    private static final int FILL_SPECKS = 6;
+    /** And whether the outlets still open into the same room, this often. */
+    private static final int RECHECK_INTERVAL = 100;
     private static final float[] AIR_TINT = {0.92F, 0.96F, 1.0F};
     /** Power falls by this share of the gap per tick: rises at once, falls over a few seconds. */
     private static final float POWER_EASE = 0.05F;
     /** Below this the unit counts as off. */
     private static final float RUNNING = 0.02F;
-    /** The longest a blowout stalls a unit, however big the room was: ten minutes. */
-    private static final int MAX_STALL_TICKS = 10 * 60 * 20;
-    /** How fast a stalled unit's fan still turns, as a share of full speed. */
-    private static final float STALLED_SPIN = 0.15F;
+    /** Ticks between keeping the client's readout current. */
+    private static final int READOUT_INTERVAL = 10;
 
     private final BlockEntity be;
     private final CompressorHost host;
@@ -133,21 +120,17 @@ public final class AirCompressorCore {
     private float power;
     private boolean syncedRunning;
 
-    // --- Room (controller, server only; rebuilt from the world after a load) ---
+    // --- Air (server only) ---
     private State state = State.OFF;
-    private State savedState = State.OFF; // what the room was when last saved, to skip the refill on load
-    private AirtightRooms.Space space;
-    private AirFill fill;
-    private LongArrayList pending = new LongArrayList();
-    private int cursor;
-    private int roomVolume;
-    private int capacity;
-    private int checkedCapacity; // the capacity the last fill ran with
-    private int retryIn;         // ticks until a fill that met an unloaded chunk tries again
-    private long[] leakPath = new long[0];
-    private List<AirFill.Seed> lastSeeds = List.of(); // where the air last came in: outlets, duct ends
-    // The intakes feeding the unit, and the ducts between them and its back; looked up again on a
-    // re-check and every FAST_RECHECK ticks.
+    private int bodyId;          // the room it pumps, as AirPockets knows it; 0 for none yet
+    private int measureIn;       // ticks until it looks for a room again, having none
+    private boolean migrate;     // saved holding a sealed room before rooms were air bodies: it starts full
+    private AirPockets.Measure last; // what it last found in front of its outlets
+    private double carry;        // the part of a block of air owed from earlier ticks
+    private double pumped;       // blocks/s it has been pumping, about a second's average
+    private List<AirFill.Seed> seeds = List.of(); // where its air comes out: the outlet, or duct ends
+    // The intakes feeding the unit, and the ducts between them and its back; looked up again every
+    // FAST_RECHECK ticks.
     private java.util.Map<BlockPos, Integer> intakes; // each with the ducts between it and the unit
     private Set<BlockPos> intakeDucts = Set.of();
     private final List<BlockPos> liveMouths = new ArrayList<>(); // mouths of the intakes giving clean air
@@ -155,71 +138,24 @@ public final class AirCompressorCore {
     private record Live(BlockPos pos, double flow, boolean filtered) {}
     private final List<Live> live = new ArrayList<>();
     private double supplyFlow; // blocks/s, all the live intakes together
-    // No clean air coming in, but the room still sealed: it holds what it has and loses it slowly
-    // (Config#COMPRESSOR_DRAIN_RATE), farthest from the outlet first.
-    private boolean draining;
-    private LongArrayList roomOrder = new LongArrayList(); // the room as last found sealed, ducts first
-    private int drainCursor;     // roomOrder is drained from the end down to here
-    private double drainCarry;   // the part of a block owed from earlier ticks
     private boolean stopped;     // a redstone signal into the unit
-    // The room grew past what the group can hold (capacity fell -- a compressor failed, power dropped):
-    // it keeps the air nearest the outlets, up to what it can hold, and loses the rest slowly.
-    private boolean shrinking;
-    private int shrinkTo = Integer.MAX_VALUE; // a shrinking room loses air down to this, or its capacity
     private int filterSignal;    // the comparator reading, see updateSignal
-    // The murk's top layer at the last fill (FogBand.bandTopY): the surface moving re-checks the room,
-    // and the cells it rose over were clean air already.
-    private int lastBandTop = Integer.MIN_VALUE;
-    // The room's clean cells over the surface at the last look (AirFill#clean), to tell what sank under it.
-    private LongOpenHashSet lastClean = new LongOpenHashSet();
-    // The last fill held only the top of the room: it was too big (capped) or spills below (spilled),
-    // the air reaching down to airFloor.
-    private boolean roomCapped;
-    private boolean roomSpilled;
-    private int airFloor = Integer.MAX_VALUE;
-    private int stallTicks;     // ticks until a unit stalled by a blowout pumps again
-
-    // --- Sharing a room: units whose outlets open into the same room work it as one (see elect). The
-    // one lowest in the world leads: it holds the room, with the group's capacity together, fills it out
-    // of every member's outlets as fast as they push and their intakes supply, and wears their filters.
-    // The rest follow: each keeps its own power, intakes and outlets current for it, and pays its share.
-    private BlockPos leaderPos;                       // the unit holding the room this one shares; null alone
-    private List<BlockPos> group = List.of();         // the leader's: the other units sharing its room
-    private double share = 1.0;                       // this unit's part of the room's holding cost
-    private int roomCapacity;                         // the leader's: the group's capacity together
-    private double groupPush;                         // the leader's: blocks/s the group pushes
-    private double groupFlow;                         // the leader's: blocks/s the group's intakes supply
-    private List<AirFill.Seed> ownSeeds = List.of();  // where this unit's own air comes out
-    private Set<BlockPos> outletDucts = Set.of();     // the ducts it goes out through
-    // Per level, each cell units' air comes out into -> those units: a fill reaching one has found them.
-    // Several can own one cell -- units on the same duct network let their air out of the same ends.
-    private static final java.util.Map<Level, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Set<BlockPos>>> SEED_OWNERS =
-            new java.util.WeakHashMap<>();
-
-    // --- Lifecycle ---
-    private boolean unloading;     // going with its chunk, not removed: the room stays registered
 
     // --- Client ---
     private float fanAngle;
     private float lastFanAngle;
-    // What the goggles read, mirrored from the server's controller (see writeClient).
+    // What the goggles read, mirrored from the server (see writeClient).
     private int shownState;
-    private int shownHeld;
-    private int shownVolume;
-    private int shownCapacity;
-    private double shownFlow;
-    private int shownNeed;
-    private int shownCount = 1; // the compressors working the room together
+    private int shownVolume;     // the room's size, blocks
+    private int shownHeld;       // blocks of it the air fills
+    private double shownFlow;    // blocks/s the intakes supply
+    private int shownNeed;       // blocks/s it could pump at full power
+    private double shownPumped;  // blocks/s it is pumping
     private double shownLoss;    // blocks/s the room is losing
-    private int shownRunning;    // of the room's compressors, how many run
-    private int shownIntakes;    // the room's intakes
+    private int shownIntakes;
     private int shownFilters;    // of them, how many have a filter
     private int shownPolluted;   // their filters' average pollution, percent
     private int shownClogged;    // and how many are clogged
-    private int shownStall;     // seconds until a stalled room's compressors pump again
-    private int shownFloor = Integer.MIN_VALUE; // how far down a partly held room's air reaches; MIN_VALUE: all of it
-    /** Ticks between keeping the client's readout current. */
-    private static final int READOUT_INTERVAL = 10;
 
     public AirCompressorCore(BlockEntity be, CompressorHost host, Drive drive) {
         this.be = be;
@@ -253,11 +189,7 @@ public final class AirCompressorCore {
         };
     }
 
-    private static AirCompressorCore coreAt(Level level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof CompressorHost h ? h.core() : null;
-    }
-
-    /** Every compressor holds its own room or shares one: each is its own controller. */
+    /** Every compressor is a unit of its own. */
     public boolean isController() {
         return true;
     }
@@ -272,6 +204,11 @@ public final class AirCompressorCore {
         return this;
     }
 
+    /** This compressor: its room is its body's, and it reads it for itself. */
+    public AirCompressorCore holder() {
+        return this;
+    }
+
     /** This compressor's own position: the block that blows. */
     public List<BlockPos> members() {
         return List.of(pos());
@@ -283,189 +220,134 @@ public final class AirCompressorCore {
 
     /** Run from the host's server tick. */
     public void serverTick() {
-        if (!isController()) {
-            dropRoom();
-            return;
-        }
-        tickController((ServerLevel) level());
-    }
-
-    private void tickController(ServerLevel level) {
-        if (space == null) {
-            space = AirtightRooms.open(level, pos());
-        }
+        ServerLevel level = (ServerLevel) level();
         Direction facing = facing();
         List<BlockPos> members = members();
-        int area = 1;
+        long t = level.getGameTime();
+        boolean slow = t % FAST_RECHECK == Math.floorMod(pos().asLong(), FAST_RECHECK);
 
-        // A redstone signal into any block of the unit stops it: it spends nothing and draws no air.
+        // A redstone signal stops it: it spends nothing and draws no air. Its room keeps its air.
         boolean wasStopped = stopped;
-        stopped = false;
-        for (BlockPos m : members) {
-            if (level.hasNeighborSignal(m)) {
-                stopped = true;
-                break;
-            }
-        }
+        stopped = level.hasNeighborSignal(pos());
         if (stopped != wasStopped) {
             host.syncToClient(); // the fan, and a kinetic one's load
         }
         updatePower(members);
-        capacity = (int) (Config.COMPRESSOR_VOLUME.getAsInt() * area * power);
-        boolean dirty = space.takeDirty();
-        if (intakes == null || dirty
-                || level.getGameTime() % FAST_RECHECK == Math.floorMod(pos().asLong(), FAST_RECHECK)) {
+        if (intakes == null || slow) {
             findIntakes(level, members, facing);
         }
         State supply = supply(level);
-        updateSignal(level, members);
-        if (ownSeeds.isEmpty() || level.getGameTime() % FAST_RECHECK == Math.floorMod(pos().asLong(), FAST_RECHECK)) {
-            Set<BlockPos> ducts = new HashSet<>();
-            registerSeeds(level, computeSeeds(level, members, facing, ducts));
-            outletDucts = ducts;
-        }
-
-        // Sharing a room another unit holds: keep this unit's part current for it, and no more.
-        if (leaderPos != null) {
-            AirCompressorCore lead = coreAt(level, leaderPos);
-            if (lead != null && lead != this && lead.isController() && lead.group.contains(pos())) {
-                followerTick(level, members, facing);
-                return;
-            }
-            leaderPos = null; // on its own again: look at the room straight away
-            share = 1.0;
-            setState(State.OFF);
-        }
-        List<AirCompressorCore> mates = mates(level);
-        gather(mates, area);
-
-        // Capacity drifts with power; it only matters once it crosses the room: a held room that no
-        // longer fits, or a room too big that might fit now.
-        boolean capacityCrossed = ((state == State.SEALED || state == State.PRESSURIZING) && roomCapacity < roomVolume)
-                || ((state == State.OVERSIZE || roomCapped) && roomCapacity > checkedCapacity);
-        // The murk's surface moved: what lies under it, and so what the room holds, has changed.
-        int bandTop = com.fogged.FogBand.bandTopY(level);
-        boolean surfaceMoved = lastBandTop != Integer.MIN_VALUE && bandTop != lastBandTop;
-        // A room that is not holding is looked at every second, so shutting the hole (a door swung to)
-        // seals it quickly even where no block-change event says so -- as on a Sable ship, whose blocks
-        // can change without one; a ship's room is checked that often throughout, for the same reason.
-        // So is one that another frame walls in: a ship lifting off the room it roofs changes no block.
-        int every = state == State.SEALED && !space.onShip() && !space.foreign() ? RECHECK_INTERVAL : FAST_RECHECK;
-        boolean recheck = dirty || capacityCrossed || surfaceMoved
-                || level.getGameTime() % every == Math.floorMod(pos().asLong(), every);
-        if (retryIn > 0) {
-            recheck = --retryIn == 0;
-        }
-
-        // The group runs while any of it does, and has air while any of its intakes give clean air.
-        boolean runs = contributes();
-        for (AirCompressorCore m : mates) {
-            runs |= m.contributes();
-            if (m.contributes() && m.supplyFlow > 0.0) {
-                supply = State.PRESSURIZING;
+        updateSignal(level);
+        if (seeds.isEmpty() || slow) {
+            List<AirFill.Seed> now = computeSeeds(level, members, facing, new HashSet<>());
+            if (!now.equals(seeds)) {
+                seeds = now;
+                bodyId = 0; // the air comes out somewhere else: look again
+                measureIn = 0;
             }
         }
-        if (stallTicks > 0) {
-            // Blown out: spooling back up, and nothing pumped till then. Its room is looked at the
-            // moment it is ready again.
-            if (--stallTicks == 0) {
-                space.markDirty();
+
+        AirPockets.Pocket body = bodyId == 0 ? null : AirPockets.byId(level, bodyId);
+        if (body != null && t % RECHECK_INTERVAL == Math.floorMod(pos().asLong(), RECHECK_INTERVAL)) {
+            body = null; // a door shut between it and its room: make sure it still opens into it
+            measureIn = 0;
+        }
+        boolean canPump = contributes() && supply == State.PRESSURIZING;
+        if (body == null && !seeds.isEmpty() && --measureIn <= 0) {
+            last = AirPockets.measure(level, seeds, canPump || migrate, migrate);
+            measureIn = last.result() == AirFill.Result.UNLOADED ? 10 : FAST_RECHECK;
+            if (last.result() != AirFill.Result.UNLOADED) {
+                migrate = false;
             }
-            setState(State.STALLED);
-        } else if (!runs) {
-            if (stopped) {
-                starve(level, members, facing, area, State.STOPPED, recheck);
-            } else {
-                settle(State.OFF);
-            }
-        } else if (supply == null) {
-            // An intake's mouth is in a chunk not loaded yet: wait for it rather than call it shut.
-        } else if (supply != State.PRESSURIZING) {
-            starve(level, members, facing, area, supply, recheck);
-        } else if (recheck || draining || state == State.OFF || state == State.NO_INTAKE
-                || state == State.UNFILTERED || state == State.CLOGGED || state == State.STOPPED
-                || state == State.STALLED) {
-            check(level, members, facing); // keeps what a draining room still holds, fills the rest
-            draining = false;
+            body = last.body();
+        }
+        bodyId = body == null ? 0 : body.id();
+        if (body != null && canPump && intakesInside(body)) {
+            canPump = false; // breathing its own room's air back in: nothing clean comes in
+            supply = State.NO_INTAKE;
         }
 
-        if (state == State.PRESSURIZING) {
-            pressurize(level, mates);
+        double took = canPump && body != null ? pump(level, body) : 0.0;
+        if (!canPump) {
+            carry = 0.0;
         }
-        if (shrinking && state == State.OVERSIZE) {
-            drainTo(Config.COMPRESSOR_DRAIN_RATE.get(), Math.max(0, Math.min(roomCapacity, shrinkTo)));
-        }
-        emit(level);
-        // A draining or shrinking room is still a sealed room: saved with the world, to go on after a load.
-        space.report(state.ordinal(), state == State.SEALED || draining || shrinking, roomVolume, roomCapacity,
-                leakPath);
+        pumped += (took * 20.0 - pumped) * 0.1;
+
+        setState(stateOf(body, supply));
+        emit(level, body, took);
         // Keep the goggles' readout current: the room and the drive change all the time.
-        if (level.getGameTime() % READOUT_INTERVAL == Math.floorMod(pos().asLong(), READOUT_INTERVAL)) {
+        if (t % READOUT_INTERVAL == Math.floorMod(pos().asLong(), READOUT_INTERVAL)) {
             host.syncToClient();
         }
     }
 
-    // Whether this unit adds to its room: running, and not stopped by redstone.
+    // Pump this tick's air into `body`: as fast as the unit pushes or its intakes supply, whichever is
+    // less, as far as the drive pays for, and no more than the room takes. The air drawn comes in through
+    // the intakes by their share of the flow; through a filter, it wears it.
+    private double pump(ServerLevel level, AirPockets.Pocket body) {
+        double room = AirPockets.headroom(level, body);
+        if (room <= 0.0) {
+            carry = 0.0;
+            return 0.0;
+        }
+        double perTick = Math.min(Config.COMPRESSOR_FILL_RATE.getAsInt() * power, supplyFlow) / 20.0;
+        carry = Math.min(carry + perTick, perTick + 1.0);
+        int want = (int) Math.min(carry, Math.ceil(room));
+        if (want <= 0) {
+            return 0.0;
+        }
+        int paid = unitDrive(members()).filter(want);
+        if (paid <= 0) {
+            return 0.0;
+        }
+        carry -= paid;
+        double took = AirPockets.pump(level, body, paid);
+        if (supplyFlow > 0.0) {
+            for (Live in : live) {
+                if (in.filtered()) {
+                    AirCompressorIntakeBlock.wear(level, in.pos(), took * in.flow() / supplyFlow);
+                }
+            }
+        }
+        return took;
+    }
+
+    // What to say about the unit: a hole first, then why it cannot pump, then the room.
+    private State stateOf(AirPockets.Pocket body, State supply) {
+        if (body != null && body.leaking()) {
+            return State.LEAK;
+        }
+        if (stopped) {
+            return State.STOPPED;
+        }
+        if (!contributes()) {
+            return State.OFF;
+        }
+        if (supply == null) {
+            return state; // an intake's mouth is in a chunk not loaded yet: wait for it
+        }
+        if (supply != State.PRESSURIZING) {
+            return supply;
+        }
+        if (body != null) {
+            return AirPockets.headroom(level(), body) > 0.5 ? State.PRESSURIZING : State.SEALED;
+        }
+        if (last == null) {
+            return state;
+        }
+        return switch (last.result()) {
+            case BLOCKED -> State.BLOCKED;
+            case OVERSIZE -> State.OVERSIZE;
+            case LEAK -> last.vented() ? State.VENTED : State.LEAK;
+            case PARTIAL -> last.capped() ? State.OVERSIZE : last.vented() ? State.VENTED : State.SEALED;
+            case SEALED -> last.vented() ? State.VENTED : State.SEALED; // all over the surface: clean already
+            case UNLOADED -> state;
+        };
+    }
+
+    // Whether this unit pumps: running, and not stopped by redstone.
     private boolean contributes() {
         return !stopped && power >= RUNNING;
-    }
-
-    // A unit sharing a room another holds: its outlets current for the leader's fill, its own air given
-    // over, and nothing else -- the leader reads its power, capacity and intakes.
-    private void followerTick(ServerLevel level, List<BlockPos> members, Direction facing) {
-        space.cells().clear();
-        draining = false;
-        pending = new LongArrayList();
-        cursor = 0;
-        roomVolume = 0;
-        roomCapacity = capacity;
-        leakPath = new long[0];
-        setState(State.SHARED);
-        space.report(state.ordinal(), false, 0, capacity, leakPath);
-        if (level.getGameTime() % READOUT_INTERVAL == Math.floorMod(pos().asLong(), READOUT_INTERVAL)) {
-            host.syncToClient();
-        }
-    }
-
-    // The leader's live group: the units still following it. Any gone or gone their own way drop out.
-    private List<AirCompressorCore> mates(Level level) {
-        if (group.isEmpty()) {
-            return List.of();
-        }
-        List<AirCompressorCore> out = new ArrayList<>(group.size());
-        List<BlockPos> still = new ArrayList<>(group.size());
-        for (BlockPos p : group) {
-            AirCompressorCore m = coreAt(level, p);
-            if (m != null && m != this && m.isController() && pos().equals(m.leaderPos)) {
-                out.add(m);
-                still.add(p);
-            }
-        }
-        if (still.size() != group.size()) {
-            group = still;
-            if (space != null) {
-                space.markDirty(); // smaller now: look again
-            }
-        }
-        return out;
-    }
-
-    // The group's capacity, push and supply together, and each member's share of the holding.
-    private void gather(List<AirCompressorCore> mates, int area) {
-        roomCapacity = capacity;
-        groupPush = contributes() ? Config.COMPRESSOR_FILL_RATE.getAsInt() * area * power : 0.0;
-        groupFlow = contributes() ? supplyFlow : 0.0;
-        for (AirCompressorCore m : mates) {
-            roomCapacity += m.capacity;
-            if (m.contributes()) {
-                groupPush += Config.COMPRESSOR_FILL_RATE.getAsInt() * m.power;
-                groupFlow += m.supplyFlow;
-            }
-        }
-        share = roomCapacity > 0 ? capacity / (double) roomCapacity : 1.0;
-        for (AirCompressorCore m : mates) {
-            m.share = roomCapacity > 0 ? m.capacity / (double) roomCapacity : 0.0;
-        }
     }
 
     // Where this unit's air comes out: out of each outlet face -- or, where an air duct is set on it, out
@@ -484,274 +366,39 @@ public final class AirCompressorCore {
         return seeds;
     }
 
-    // Record where this unit's air comes out, so a fill reaching there knows it is in the same room.
-    private void registerSeeds(Level level, List<AirFill.Seed> seeds) {
-        it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Set<BlockPos>> owners =
-                SEED_OWNERS.computeIfAbsent(level, l -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>());
-        forget(owners);
-        ownSeeds = seeds;
-        for (AirFill.Seed seed : seeds) {
-            owners.computeIfAbsent(seed.pos().asLong(), k -> new HashSet<>()).add(pos().immutable());
+    // Whether every clean intake draws from inside the room it pumps: the unit would breathe its own air
+    // back in. One intake drawing from outside is enough.
+    private boolean intakesInside(AirPockets.Pocket body) {
+        if (liveMouths.isEmpty()) {
+            return false; // nothing drawing at all: that is the supply's to say, not this
         }
-    }
-
-    // Take this unit off the cells its air last came out into.
-    private void forget(it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Set<BlockPos>> owners) {
-        for (AirFill.Seed seed : ownSeeds) {
-            long key = seed.pos().asLong();
-            Set<BlockPos> set = owners.get(key);
-            if (set != null) {
-                set.remove(pos());
-                if (set.isEmpty()) {
-                    owners.remove(key);
-                }
+        for (BlockPos mouth : liveMouths) {
+            if (!body.cells().contains(mouth.asLong())) {
+                return false;
             }
         }
-    }
-
-    private void unregisterSeeds(Level level) {
-        it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Set<BlockPos>> owners = SEED_OWNERS.get(level);
-        if (owners != null) {
-            forget(owners);
-        }
-        ownSeeds = List.of();
-    }
-
-    /**
-     * After a fill: the other units whose air comes out into what it reached share this room. The one
-     * lowest in the world leads it. True when that is another, which this unit now follows -- its air
-     * handed to the leader, so the room does not lose a breath on the way.
-     */
-    private boolean elect(ServerLevel level, AirFill result) {
-        it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Set<BlockPos>> owners = SEED_OWNERS.get(level);
-        Set<BlockPos> found = new java.util.LinkedHashSet<>();
-        if (owners != null) {
-            LongArrayList order = result.order();
-            for (int i = 0; i < order.size(); i++) {
-                Set<BlockPos> here = owners.get(order.getLong(i));
-                if (here == null) {
-                    continue;
-                }
-                for (BlockPos owner : here) {
-                    if (!owner.equals(pos())) {
-                        AirCompressorCore other = coreAt(level, owner);
-                        if (other != null && other.isController()) {
-                            found.add(owner);
-                        }
-                    }
-                }
-            }
-        }
-        BlockPos lead = pos();
-        for (BlockPos o : found) {
-            if (o.compareTo(lead) < 0) {
-                lead = o;
-            }
-        }
-        if (!lead.equals(pos())) {
-            AirCompressorCore leader = coreAt(level, lead);
-            if (leader.space != null && space != null) {
-                leader.space.cells().addAll(space.cells());
-            }
-            List<BlockPos> grown = new ArrayList<>(leader.group);
-            if (!grown.contains(pos())) {
-                grown.add(pos().immutable());
-            }
-            // This one's own followers go across with it.
-            for (AirCompressorCore m : mates(level)) {
-                m.leaderPos = lead.immutable();
-                if (!grown.contains(m.pos())) {
-                    grown.add(m.pos().immutable());
-                }
-            }
-            leader.group = grown;
-            if (leader.space != null) {
-                leader.space.markDirty();
-            }
-            follow(lead);
-            return true;
-        }
-        // Members no longer reached -- a door shut between them -- take the air on their side with them,
-        // and hold it themselves from here.
-        LongOpenHashSet reached = new LongOpenHashSet(result.order());
-        for (BlockPos p : group) {
-            if (found.contains(p)) {
-                continue;
-            }
-            AirCompressorCore gone = coreAt(level, p);
-            if (gone == null || gone.space == null || !pos().equals(gone.leaderPos) || space == null) {
-                continue;
-            }
-            LongOpenHashSet cut = new LongOpenHashSet();
-            for (long c : space.cells()) {
-                if (!reached.contains(c)) {
-                    cut.add(c);
-                }
-            }
-            gone.leaderPos = null;
-            gone.share = 1.0;
-            gone.space.cells().addAll(cut);
-            gone.setState(cut.isEmpty() ? State.OFF : State.SEALED);
-            gone.space.markDirty(); // look at its own room straight away, keeping the air it took
-            space.markDirty();      // and this one at what is left of its own
-        }
-        boolean grew = false;
-        Set<BlockPos> joined = new java.util.LinkedHashSet<>(found);
-        for (BlockPos o : found) {
-            AirCompressorCore other = coreAt(level, o);
-            if (!pos().equals(other.leaderPos)) {
-                if (other.space != null && space != null) {
-                    space.cells().addAll(other.space.cells());
-                }
-                // A leader of its own: its followers come across with it.
-                for (AirCompressorCore m : other.mates(level)) {
-                    m.leaderPos = pos().immutable();
-                    joined.add(m.pos().immutable());
-                }
-                other.follow(pos());
-                grew = true;
-            }
-        }
-        found = joined;
-        group = new ArrayList<>(found);
-        if (grew) {
-            space.markDirty(); // with their capacity and outlets, look again
-        }
-        return false;
-    }
-
-    // The capacity of every other compressor in the level whose air comes out somewhere, outside this
-    // group: the most a room this one cannot hold alone could gain by finding them.
-    private int othersCapacity(Level level, List<AirCompressorCore> mates) {
-        it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Set<BlockPos>> owners = SEED_OWNERS.get(level);
-        if (owners == null) {
-            return 0;
-        }
-        Set<BlockPos> counted = new HashSet<>();
-        counted.add(pos());
-        for (AirCompressorCore m : mates) {
-            counted.add(m.pos());
-        }
-        int sum = 0;
-        for (Set<BlockPos> set : owners.values()) {
-            for (BlockPos o : set) {
-                if (counted.add(o)) {
-                    AirCompressorCore other = coreAt(level, o);
-                    if (other != null) {
-                        sum += Math.max(other.capacity, Config.COMPRESSOR_VOLUME.getAsInt());
-                    }
-                }
-            }
-        }
-        return sum;
-    }
-
-    // Follow the unit at `lead`: its room is held there now.
-    private void follow(BlockPos lead) {
-        leaderPos = lead.immutable();
-        group = List.of();
-        if (space != null) {
-            space.cells().clear();
-        }
-        draining = false;
-        roomOrder = new LongArrayList();
-        pending = new LongArrayList();
-        cursor = 0;
-        roomVolume = 0;
-        setState(State.SHARED);
-    }
-
-    /** The unit holding this unit's room: its leader when it shares one, itself otherwise. */
-    public AirCompressorCore holder() {
-        AirCompressorCore c = controller();
-        Level level = level();
-        if (c.leaderPos != null && level != null) {
-            AirCompressorCore lead = coreAt(level, c.leaderPos);
-            if (lead != null) {
-                return lead;
-            }
-        }
-        return c;
-    }
-
-    // Blocks a second the room this compressor holds is losing now.
-    private double lossRate() {
-        if (draining) {
-            return state == State.STOPPED ? Config.COMPRESSOR_DRAIN_RATE.get() * Config.VENT_FACTOR : Config.COMPRESSOR_DRAIN_RATE.get();
-        }
-        if (shrinking && heldBlocks() > roomCapacity) {
-            return Config.COMPRESSOR_DRAIN_RATE.get();
-        }
-        return 0.0;
-    }
-
-    /** Blocks of room this unit pays to hold: its share of the room it holds or shares. */
-    public int loadHeld() {
-        return (int) Math.round(holder().heldBlocks() * controller().share);
-    }
-
-    /** Blocks of room this unit pays to fill: its share of the room's size. */
-    public int loadVolume() {
-        return (int) Math.round(holder().roomVolume() * controller().share);
-    }
-
-    // No clean air coming in (`why`: no intake, murk unfiltered, clogged filters, stopped by redstone):
-    // a sealed room keeps what it has and loses it slowly. Still looked at, so opening it floods it at
-    // once as ever; with no room held, the unit just says why.
-    private void starve(ServerLevel level, List<BlockPos> members, Direction facing, int area, State why,
-            boolean recheck) {
-        if (draining || shrinking || state == State.SEALED || state == State.PRESSURIZING) {
-            draining = true;
-            shrinking = false;
-            if (recheck) {
-                check(level, members, facing);
-            }
-            if (draining) {
-                setState(why);
-                // Stopped by redstone it vents, fast enough to cycle an airlock; starved of air, it
-                // only loses it slowly.
-                drainTo(why == State.STOPPED ? Config.COMPRESSOR_DRAIN_RATE.get() * Config.VENT_FACTOR : Config.COMPRESSOR_DRAIN_RATE.get(), 0);
-            }
-        } else {
-            settle(why);
-        }
+        return true;
     }
 
     // The comparator reading: the average pollution of the unit's intake filters, 0 (clean or none) to 15
-    // (every one clogged). Every block of the unit gives it; comparators are told when it changes.
-    private void updateSignal(Level level, List<BlockPos> members) {
+    // (every one clogged). Comparators are told when it changes.
+    private void updateSignal(Level level) {
         int signal = (int) Math.ceil(averagePollution(level) * 15);
         if (signal == 15 && !allClogged(level)) {
             signal = 14; // 15 means every filter is clogged
         }
         if (signal != filterSignal) {
             filterSignal = signal;
-            for (BlockPos m : members) {
-                level.updateNeighbourForOutputSignal(m, level.getBlockState(m).getBlock());
-            }
+            level.updateNeighbourForOutputSignal(pos(), level.getBlockState(pos()).getBlock());
         }
     }
 
-    // The intakes of every compressor working this compressor's room, its own among them.
+    // The unit's intakes.
     private List<BlockPos> roomIntakes() {
-        AirCompressorCore h = holder();
-        Level level = level();
-        List<BlockPos> out = new ArrayList<>();
-        if (h.intakes != null) {
-            out.addAll(h.intakes.keySet());
-        }
-        if (level != null) {
-            for (BlockPos p : h.group) {
-                AirCompressorCore m = coreAt(level, p);
-                if (m != null && m.intakes != null) {
-                    out.addAll(m.intakes.keySet());
-                }
-            }
-        }
-        return out;
+        return intakes == null ? List.of() : new ArrayList<>(intakes.keySet());
     }
 
-    // The average pollution, 0..1, of the filters fitted to the room's intakes; 0 with none fitted.
+    // The average pollution, 0..1, of the filters fitted to the intakes; 0 with none fitted.
     private double averagePollution(Level level) {
         double sum = 0.0;
         int n = 0;
@@ -766,7 +413,7 @@ public final class AirCompressorCore {
         return n == 0 ? 0.0 : sum / n;
     }
 
-    // Whether the room's intakes have filters fitted and every one is clogged.
+    // Whether the intakes have filters fitted and every one is clogged.
     private boolean allClogged(Level level) {
         int n = 0;
         for (BlockPos in : roomIntakes()) {
@@ -783,24 +430,22 @@ public final class AirCompressorCore {
 
     // --- Readings, server side, for Create's Display Link (com.fogged.create.AirCompressorDisplaySources) ---
 
-    // Every compressor working a room reads the room's: its state, and all their intakes together.
-
-    /** The room's state. */
+    /** What the unit's air is doing. */
     public State state() {
-        return holder().state;
+        return state;
     }
 
-    /** Blocks of air per second the room's intakes supply now, every compressor's together. */
+    /** Blocks of air per second its intakes supply now. */
     public double supplyFlow() {
-        return holder().groupFlow;
+        return supplyFlow;
     }
 
-    /** The average pollution of the filters fitted to the room's intakes, 0..1; 0 with none fitted. */
+    /** The average pollution of the filters fitted to its intakes, 0..1; 0 with none fitted. */
     public double filterPollution() {
         return level() == null ? 0.0 : averagePollution(level());
     }
 
-    /** How many of the room's intake filters are clogged. */
+    /** How many of its intake filters are clogged. */
     public int cloggedFilters() {
         Level level = level();
         int n = 0;
@@ -816,41 +461,112 @@ public final class AirCompressorCore {
         return n;
     }
 
-    /** What a comparator reads from this block: its unit's intake filters' average pollution, 0..15. */
+    /** What a comparator reads from this block: its intake filters' average pollution, 0..15. */
     public int comparatorSignal() {
-        return controller().filterSignal;
+        return filterSignal;
     }
 
     /** Whether a redstone signal has the unit stopped. */
     public boolean stopped() {
         Level level = level();
-        return level != null && level.isClientSide ? State.of(controller().shownState) == State.STOPPED
-                : controller().stopped;
+        return level != null && level.isClientSide ? State.of(shownState) == State.STOPPED : stopped;
     }
 
-    // The drive that pays for the unit: a shaft set into any of its blocks, or else the controller's own.
-    private Drive unitDrive(List<BlockPos> members) {
+    // The room it pumps, server side; null for none.
+    private AirPockets.Pocket body() {
         Level level = level();
-        for (BlockPos m : members) {
-            AirCompressorCore core = level == null ? null : coreAt(level, m);
-            if (core != null && core.drive.shaft()) {
-                return core.drive;
-            }
-        }
+        return level == null || level.isClientSide || bodyId == 0 ? null : AirPockets.byId(level, bodyId);
+    }
+
+    /** Blocks of its room the air fills now. */
+    public int heldBlocks() {
+        AirPockets.Pocket b = body();
+        return b == null ? 0 : (int) Math.round(b.airVolume());
+    }
+
+    /** How big its room is, in blocks. */
+    public int roomVolume() {
+        AirPockets.Pocket b = body();
+        return b == null ? 0 : b.cells().size();
+    }
+
+    /** Whether it is pumping right now. */
+    public boolean pressurizing() {
+        return state == State.PRESSURIZING;
+    }
+
+    // The drive that pays for the unit: a shaft set into any of its blocks, or else its own.
+    private Drive unitDrive(List<BlockPos> members) {
         return drive;
     }
 
     private void updatePower(List<BlockPos> members) {
-        int held = loadHeld();
-        // Up at once, down slowly: a unit coming on holds its room straight away, and one starved for a
-        // moment (a supply a little short of the draw, a shaft network still loading) rides it out.
-        // Stopped by redstone, it asks nothing of its drive: no FE spent, no stress.
-        float raw = stopped ? 0.0F : Mth.clamp(unitDrive(members).hold(members, held), 0.0F, 1.0F);
+        // Up at once, down slowly: one starved for a moment (a supply a little short of the draw, a shaft
+        // network still loading) rides it out. Stopped by redstone, it asks nothing of its drive.
+        float raw = stopped ? 0.0F : Mth.clamp(unitDrive(members).power(members), 0.0F, 1.0F);
         power = raw >= power ? raw : power + (raw - power) * POWER_EASE;
         boolean running = power >= RUNNING;
         if (running != syncedRunning) {
             syncedRunning = running;
             host.syncToClient(); // the client only needs on or off, for the fan
+        }
+    }
+
+    private void setState(State next) {
+        if (state != next) {
+            state = next;
+            be.setChanged();
+        }
+    }
+
+    // ================================================================================================
+    // Specks
+    // ================================================================================================
+
+    private static ParticleOptions speck() {
+        return ColorParticleOption.create(ModParticles.AIR.get(), AIR_TINT[0], AIR_TINT[1], AIR_TINT[2]);
+    }
+
+    private void emit(ServerLevel level, AirPockets.Pocket body, double took) {
+        RandomSource rand = level.random;
+        if (seeds.isEmpty()) {
+            return;
+        }
+        switch (state) {
+            case PRESSURIZING -> {
+                // Air pouring out of the outlets, as much as is going in.
+                for (int k = Math.min(4, (int) Math.ceil(took)); k > 0; k--) {
+                    seedSpeck(level, seeds.get(rand.nextInt(seeds.size())), 0.12, rand);
+                }
+            }
+            case SEALED -> {
+                // A breath out of an outlet now and then: it is running, and the room is full.
+                if (rand.nextInt(10) == 0) {
+                    seedSpeck(level, seeds.get(rand.nextInt(seeds.size())), 0.05, rand);
+                }
+            }
+            case LEAK -> {
+                long[] path = body != null ? body.leakPath() : last != null ? last.leakPath() : new long[0];
+                if (path.length < 2 || level.getGameTime() % 2 != 0) {
+                    return;
+                }
+                // Specks streaming down the path the air takes to the hole...
+                for (int k = 0; k < 3; k++) {
+                    int i = rand.nextInt(path.length - 1);
+                    flowSpeck(level, path[i], path[i + 1], 0.12);
+                }
+                // ...and spraying out of it.
+                int end = path.length - 1;
+                flowSpeck(level, path[end - 1], path[end], 0.25);
+            }
+            case OVERSIZE, VENTED -> {
+                // Sputtering: the air goes out and never comes back up to pressure.
+                if (rand.nextInt(6) == 0) {
+                    seedSpeck(level, seeds.get(rand.nextInt(seeds.size())), 0.15, rand);
+                }
+            }
+            default -> {
+            }
         }
     }
 
@@ -926,447 +642,6 @@ public final class AirCompressorCore {
         return clogged ? State.CLOGGED : murk ? State.UNFILTERED : State.NO_INTAKE;
     }
 
-    // Whether every clean intake draws from inside the room the outlet fills: the unit would breathe
-    // its own air back in. One intake drawing from outside is enough.
-    private boolean intakesInside(LongArrayList room, List<AirCompressorCore> mates) {
-        List<BlockPos> mouths = new ArrayList<>(liveMouths);
-        for (AirCompressorCore m : mates) {
-            mouths.addAll(m.liveMouths);
-        }
-        if (mouths.isEmpty()) {
-            return false; // nothing drawing at all: that is the supply's to say, not this
-        }
-        LongOpenHashSet cells = new LongOpenHashSet(room);
-        for (BlockPos mouth : mouths) {
-            if (!cells.contains(mouth.asLong())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void check(ServerLevel level, List<BlockPos> members, Direction facing) {
-        // Out of this unit's outlets and every member's of its group.
-        Set<BlockPos> ducts = new HashSet<>();
-        registerSeeds(level, computeSeeds(level, members, facing, ducts));
-        outletDucts = ducts;
-        List<AirCompressorCore> mates = mates(level);
-        List<AirFill.Seed> seeds = new ArrayList<>(ownSeeds);
-        // The ducts are full of air too, outlet side and intake side alike, the group's as well: they
-        // count as room, first to fill, and leave the less for the room itself.
-        Set<BlockPos> allDucts = new java.util.LinkedHashSet<>(ducts);
-        allDucts.addAll(intakeDucts);
-        for (AirCompressorCore m : mates) {
-            seeds.addAll(m.ownSeeds);
-            allDucts.addAll(m.outletDucts);
-            allDucts.addAll(m.intakeDucts);
-        }
-        lastSeeds = seeds;
-        // A draining room is only looked at for a leak: whatever the power has wound down to, it is not
-        // too big for what it already holds.
-        int limit = draining ? Math.max(roomCapacity, roomVolume) : roomCapacity;
-        AirFill result = AirFill.run(level, seeds, Math.max(1, limit - allDucts.size()));
-        if (result.result() == AirFill.Result.UNLOADED) {
-            // The room runs into a chunk still loading -- usually just after a world loads. Leave the
-            // air as it is and look again shortly, rather than flood a room that is likely fine.
-            retryIn = 10;
-            return;
-        }
-        // Who shares this room is told by a fill from this compressor's own outlets alone: the group's
-        // fill starts at every member's, so it reaches each of them even after a door shut between them.
-        // It looks on as far as every other compressor about could add -- a room too big for this group
-        // alone may hold another compressor past where its capacity stopped the fill.
-        AirFill reach = result;
-        if (!mates.isEmpty() || result.result() == AirFill.Result.OVERSIZE || result.capped()) {
-            AirFill own = AirFill.run(level, ownSeeds,
-                    Math.max(1, limit + othersCapacity(level, mates) - allDucts.size()));
-            if (own.result() != AirFill.Result.UNLOADED) {
-                reach = own;
-            }
-        }
-        if (elect(level, reach)) {
-            return; // another unit holds this room: this one follows it now
-        }
-        mates = mates(level);
-        fill = result;
-        checkedCapacity = roomCapacity;
-        // Watch the intakes and what is in front of them as well, wherever the ducts run to.
-        List<BlockPos> watched = new ArrayList<>(allDucts);
-        watched.addAll(intakes.keySet());
-        watched.addAll(liveMouths);
-        space.watch(result, watched);
-        space.foreign(result.foreign());
-        switch (result.result()) {
-            case SEALED, PARTIAL -> {
-                LongArrayList air = result.air();
-                if (intakesInside(air, mates)) {
-                    flood(State.NO_INTAKE); // drawing the room's own air back in: nothing clean comes in
-                    return;
-                }
-                LongArrayList order = new LongArrayList(allDucts.size() + air.size());
-                for (BlockPos d : allDucts) {
-                    order.add(d.asLong());
-                }
-                order.addAll(air);
-                LongOpenHashSet room = new LongOpenHashSet(order);
-                LongOpenHashSet cells = space.cells();
-                // A room that held air and still does, in part at least. A stalled one held on to what was
-                // left of its air through the stall.
-                boolean held = state == State.SEALED || state == State.PRESSURIZING || draining || shrinking
-                        || (state == State.STALLED && !cells.isEmpty());
-                int bandBefore = lastBandTop;
-                lastBandTop = com.fogged.FogBand.bandTopY(level);
-                LongOpenHashSet lastClean = this.lastClean;
-                this.lastClean = new LongOpenHashSet(result.clean());
-                space.clean(result.clean().toLongArray());
-                roomCapped = result.capped();
-                roomSpilled = result.spilled();
-                airFloor = result.airFloorY();
-                boolean savedWasSealed = savedState == State.SEALED;
-                savedState = State.OFF;
-                if (held && result.capped()) {
-                    // What was over the surface last time and has sunk into the room's air is clean all the
-                    // same, as below -- taken here too, before this path returns, since lastClean has
-                    // already moved on and would otherwise forget it.
-                    for (int i = 0; i < order.size(); i++) {
-                        long c = order.getLong(i);
-                        if (lastClean.contains(c)) {
-                            cells.add(c);
-                        }
-                    }
-                    // Too big for what the group holds now: keep what is in, and lose what lies past the
-                    // capacity slowly, from the bottom up (see tickController).
-                    LongArrayList stale = new LongArrayList();
-                    for (long c : cells) {
-                        if (!room.contains(c)) {
-                            stale.add(c);
-                        }
-                    }
-                    if (!stale.isEmpty()) {
-                        stale.sort((a, b) -> Integer.compare(BlockPos.getY(b), BlockPos.getY(a)));
-                        LongArrayList keep = new LongArrayList(order);
-                        keep.addAll(stale);
-                        roomOrder = keep;
-                        roomVolume = order.size();
-                        drainCursor = 0;
-                        shrinking = true;
-                        draining = false;
-                        pending = new LongArrayList();
-                        cursor = 0;
-                        leakPath = new long[0];
-                        shrinkTo = order.size();
-                        setState(State.OVERSIZE);
-                        return;
-                    }
-                }
-                roomVolume = order.size();
-                roomOrder = order;
-                drainCursor = 0;
-                if (savedWasSealed) {
-                    // Saved sealed and found sealed again on load: the air never left, so it is not
-                    // pumped in again -- a base under the murk is breathable the moment it loads.
-                    cells.addAll(order);
-                } else if (held) {
-                    // Still sealed: keep the air already in, drop what was walled off -- or, where the room
-                    // now spills into the murk lower down (a door opened at the floor), what lies under
-                    // the way out, which goes all at once, as a blowout does.
-                    int before = cells.size();
-                    cells.removeIf((java.util.function.LongPredicate) c -> !room.contains(c));
-                    int lost = before - cells.size();
-                    if (result.spilled() && lost > 0) {
-                        leakPath = result.leakPath();
-                        stall(level, lost);
-                    }
-                    // The surface rose over part of the room: the air there was clean already, and the
-                    // murk cannot get into a room shut against it.
-                    if (!space.onShip() && bandBefore != Integer.MIN_VALUE && lastBandTop > bandBefore) {
-                        for (int i = 0; i < order.size(); i++) {
-                            long c = order.getLong(i);
-                            if (BlockPos.getY(c) > bandBefore) {
-                                cells.add(c);
-                            }
-                        }
-                    }
-                    // Or the room sank under it, as a ship riding the murk does with every swell: what
-                    // was over the surface last time, and is the room's air now, is just as clean.
-                    for (int i = 0; i < order.size(); i++) {
-                        long c = order.getLong(i);
-                        if (lastClean.contains(c)) {
-                            cells.add(c);
-                        }
-                    }
-                } else {
-                    cells.clear();
-                }
-                pending = new LongArrayList(order.size());
-                for (int i = 0; i < order.size(); i++) {
-                    long c = order.getLong(i);
-                    if (!cells.contains(c)) {
-                        pending.add(c);
-                    }
-                }
-                cursor = 0;
-                if (!(result.spilled() && stallTicks > 0)) {
-                    leakPath = new long[0];
-                }
-                shrinking = false;
-                if (stallTicks > 0) {
-                    return; // stalled by the air it just lost: STALLED until it spools back up
-                }
-                setState(pending.isEmpty() ? State.SEALED : State.PRESSURIZING);
-            }
-            case LEAK -> {
-                leakPath = result.leakPath();
-                int lost = space.cells().size(); // the air it held, all of it going at once
-                flood(State.LEAK);
-                stall(level, lost);
-            }
-            case OVERSIZE -> {
-                // Too big for what the group holds now. A room that was held keeps the air nearest the
-                // outlets and loses the rest slowly, to what fits (see tickController); one never held
-                // has nothing to keep.
-                boolean held = space.cells().size() > 0 && (state == State.SEALED || state == State.PRESSURIZING
-                        || state == State.OVERSIZE || draining || shrinking);
-                if (held) {
-                    shrinking = true;
-                    shrinkTo = Integer.MAX_VALUE;
-                    draining = false;
-                    pending = new LongArrayList();
-                    cursor = 0;
-                    leakPath = new long[0];
-                    setState(State.OVERSIZE);
-                } else {
-                    flood(State.OVERSIZE);
-                }
-            }
-            case BLOCKED -> flood(State.BLOCKED);
-            default -> {
-            }
-        }
-        savedState = State.OFF; // a real answer: what was saved has served its purpose
-    }
-
-    // Spread the air on through the next stretch of the room, as far as the fill rate and the drive's
-    // filtering allow, a speck here and there along the flow.
-    private void pressurize(ServerLevel level, List<AirCompressorCore> mates) {
-        // As fast as the group pushes, or its intakes supply, whichever is less.
-        double perTick = Math.min(groupPush, groupFlow) / 20.0;
-        int want = (int) perTick + (level.random.nextDouble() < perTick - (int) perTick ? 1 : 0);
-        if (want <= 0) {
-            return;
-        }
-        int budget = unitDrive(members()).filter(Math.min(want, pending.size() - cursor));
-        if (budget <= 0) {
-            return;
-        }
-        // The air drawn comes in through the intakes by their share of the flow; through a filter, it
-        // wears it.
-        List<AirCompressorCore> drawing = new ArrayList<>(mates.size() + 1);
-        if (contributes()) {
-            drawing.add(this);
-        }
-        for (AirCompressorCore m : mates) {
-            if (m.contributes()) {
-                drawing.add(m);
-            }
-        }
-        for (AirCompressorCore d : drawing) {
-            for (Live in : d.live) {
-                if (in.filtered() && groupFlow > 0.0) {
-                    AirCompressorIntakeBlock.wear(level, in.pos(), budget * in.flow() / groupFlow);
-                }
-            }
-        }
-        LongOpenHashSet cells = space.cells();
-        int end = Math.min(pending.size(), cursor + budget);
-        int every = Math.max(1, (end - cursor) / FILL_SPECKS);
-        for (int i = cursor; i < end; i++) {
-            long cell = pending.getLong(i);
-            cells.add(cell);
-            if ((i - cursor) % every == 0) {
-                flowSpeck(level, fill.parentOf(cell), cell, 0.06);
-            }
-        }
-        cursor = end;
-        if (cursor >= pending.size()) {
-            pending = new LongArrayList();
-            cursor = 0;
-            setState(State.SEALED);
-        }
-    }
-
-    // Lose a little of the room's air, `rate` blocks a second, farthest from the outlet first -- the cells
-    // last reached by the fill -- down to `keep` blocks. Gone entirely, the room floods.
-    private void drainTo(double rate, int keep) {
-        LongOpenHashSet cells = space.cells();
-        if (cells.size() <= keep) {
-            drainCarry = 0.0;
-            return;
-        }
-        drainCarry += rate / 20.0;
-        int lose = Math.min((int) drainCarry, cells.size() - keep);
-        drainCarry -= (int) drainCarry;
-        for (int i = roomOrder.size() - 1 - drainCursor; lose > 0 && i >= 0; i--) {
-            drainCursor++;
-            if (cells.remove(roomOrder.getLong(i))) {
-                lose--;
-            }
-        }
-        // The room as it was found when loaded with the world, before any fill told its order.
-        java.util.Iterator<Long> it = cells.iterator();
-        while (lose > 0 && it.hasNext()) {
-            it.next();
-            it.remove();
-            lose--;
-        }
-        if (cells.isEmpty()) {
-            flood(state);
-        }
-    }
-
-    // A blowout of `lost` blocks of air: the specks burst out of the hole, and the unit stalls -- at
-    // least Config#COMPRESSOR_BREACH_STALL, doubling for every COMPRESSOR_BREACH_STALL_DOUBLING blocks
-    // lost, so a big room blown out costs far more than a small one.
-    private void stall(ServerLevel level, int lost) {
-        double seconds = Config.COMPRESSOR_BREACH_STALL.get()
-                * Math.pow(2.0, lost / (double) Config.COMPRESSOR_BREACH_STALL_DOUBLING.getAsInt());
-        int ticks = (int) Math.min(MAX_STALL_TICKS, Math.round(seconds * 20.0));
-        if (lost <= 0 || ticks <= 0) {
-            return;
-        }
-        stallTicks = Math.max(stallTicks, ticks);
-        if (leakPath.length >= 2) {
-            int last = leakPath.length - 1;
-            for (int k = Math.min(40, 8 + lost / 25); k > 0; k--) {
-                if (k % 3 == 0) {
-                    int i = level.random.nextInt(last);
-                    flowSpeck(level, leakPath[i], leakPath[i + 1], 0.3);
-                } else {
-                    flowSpeck(level, leakPath[last - 1], leakPath[last], 0.4 + level.random.nextDouble() * 0.3);
-                }
-            }
-        }
-        setState(State.STALLED);
-    }
-
-    private void flood(State why) {
-        lastClean = new LongOpenHashSet();
-        if (space != null) {
-            space.clean(new long[0]);
-        }
-        draining = false;
-        shrinking = false;
-        shrinkTo = Integer.MAX_VALUE;
-        roomCapped = false;
-        roomSpilled = false;
-        airFloor = Integer.MAX_VALUE;
-        roomOrder = new LongArrayList();
-        drainCursor = 0;
-        if (space != null) {
-            space.cells().clear();
-        }
-        pending = new LongArrayList();
-        cursor = 0;
-        roomVolume = 0;
-        setState(why);
-    }
-
-    // Lose the room without re-checking: power gone, intake shut. A no-op while it is already so and
-    // holds no air -- but a room restored with the world (AirtightRooms.Saved) holds air before its
-    // compressor has said anything, and an unpowered one must not keep it.
-    private void settle(State why) {
-        if (state != why || (space != null && !space.cells().isEmpty())) {
-            flood(why);
-            if (space != null) {
-                space.markDirty(); // re-check at once when it comes back
-            }
-        }
-    }
-
-    private void setState(State next) {
-        if (state != next) {
-            state = next;
-            be.setChanged();
-        }
-    }
-
-    private void dropRoom() {
-        if (space != null && level() != null) {
-            AirtightRooms.close(level(), pos());
-        }
-        if (level() != null) {
-            unregisterSeeds(level());
-        }
-        leaderPos = null;
-        group = List.of();
-        share = 1.0;
-        space = null;
-        fill = null;
-        state = State.OFF;
-    }
-
-    /** Blocks of room breathable now (0 for a member: the controller holds the room). */
-    public int heldBlocks() {
-        return space == null ? 0 : space.cells().size();
-    }
-
-    /** Whether the room is being filled right now. */
-    public boolean pressurizing() {
-        return state == State.PRESSURIZING;
-    }
-
-    /** How big the room being held or filled is, in blocks. */
-    public int roomVolume() {
-        return roomVolume;
-    }
-
-    // ================================================================================================
-    // Specks
-    // ================================================================================================
-
-    private static ParticleOptions speck() {
-        return ColorParticleOption.create(ModParticles.AIR.get(), AIR_TINT[0], AIR_TINT[1], AIR_TINT[2]);
-    }
-
-    private void emit(ServerLevel level) {
-        RandomSource rand = level.random;
-        switch (state) {
-            case SEALED -> {
-                // A breath out of an outlet or duct end now and then: it is running and holding.
-                if (!lastSeeds.isEmpty() && rand.nextInt(10) == 0) {
-                    seedSpeck(level, lastSeeds.get(rand.nextInt(lastSeeds.size())), 0.05, rand);
-                }
-            }
-            case LEAK -> {
-                if (leakPath.length < 2 || level.getGameTime() % 2 != 0) {
-                    return;
-                }
-                // Specks streaming down the path the air takes to the hole...
-                for (int k = 0; k < 3; k++) {
-                    int i = rand.nextInt(leakPath.length - 1);
-                    flowSpeck(level, leakPath[i], leakPath[i + 1], 0.12);
-                }
-                // ...and spraying out of it.
-                int last = leakPath.length - 1;
-                flowSpeck(level, leakPath[last - 1], leakPath[last], 0.25);
-            }
-            case OVERSIZE -> {
-                // Sputtering: the air goes in and never comes back up to pressure.
-                if (!lastSeeds.isEmpty() && rand.nextInt(6) == 0) {
-                    seedSpeck(level, lastSeeds.get(rand.nextInt(lastSeeds.size())), 0.15, rand);
-                }
-            }
-            case STALLED -> {
-                // Stalled after a blowout: a weak cough out of the outlet now and then.
-                if (!lastSeeds.isEmpty() && rand.nextInt(16) == 0) {
-                    seedSpeck(level, lastSeeds.get(rand.nextInt(lastSeeds.size())), 0.03, rand);
-                }
-            }
-            default -> {
-            }
-        }
-    }
-
     // A speck in from -> to, starting somewhere in the `from` cell and drifting toward `to`.
     private static void flowSpeck(ServerLevel level, long from, long to, double speed) {
         if (from == Long.MIN_VALUE) {
@@ -1405,8 +680,7 @@ public final class AirCompressorCore {
     /** Run from the host's client tick. */
     public void clientTick() {
         lastFanAngle = fanAngle;
-        float spin = State.of(shownState) == State.STALLED ? STALLED_SPIN : 1.0F;
-        fanAngle = (fanAngle + 24.0F * power * spin) % 360.0F;
+        fanAngle = (fanAngle + 24.0F * power) % 360.0F;
         if (fanAngle < lastFanAngle) {
             lastFanAngle -= 360.0F;
         }
@@ -1426,30 +700,19 @@ public final class AirCompressorCore {
     // Save / sync / lifecycle -- the host forwards these
     // ================================================================================================
 
-    /** Write what the client needs: the unit, whether it runs, and what the goggles read. */
+    /** Write what the client needs: whether it runs, and what the goggles read. */
     public void writeClient(CompoundTag tag) {
         tag.putFloat("Power", power);
-        // Every compressor working a room shows the room's: its state, air, and the group's totals.
-        AirCompressorCore h = holder();
-        tag.putInt("State", h.state.ordinal());
-        tag.putInt("Held", h.heldBlocks());
-        tag.putInt("Volume", h.roomVolume);
-        tag.putInt("Capacity", h.roomCapacity);
-        tag.putDouble("Flow", h.groupFlow);
-        tag.putInt("Need", Config.COMPRESSOR_FILL_RATE.getAsInt() * (h.group.size() + 1));
-        tag.putInt("Count", h.group.size() + 1);
-        // The room's air going out (draining, venting, shrinking), its compressors running, and every
-        // intake's filter together.
-        tag.putDouble("Loss", h.lossRate());
-        int running = h.contributes() ? 1 : 0;
+        tag.putInt("State", state.ordinal());
+        AirPockets.Pocket b = body();
+        tag.putInt("Volume", b == null ? 0 : b.cells().size());
+        tag.putInt("Held", b == null ? 0 : (int) Math.round(b.airVolume()));
+        tag.putDouble("Flow", supplyFlow);
+        tag.putInt("Need", Config.COMPRESSOR_FILL_RATE.getAsInt());
+        tag.putDouble("Pumped", pumped);
+        tag.putDouble("Loss", b != null && b.leaking() ? Config.AIR_LEAK_RATE.get() : 0.0);
         Level level = level();
         if (level != null) {
-            for (BlockPos p : h.group) {
-                AirCompressorCore m = coreAt(level, p);
-                if (m != null && m.contributes()) {
-                    running++;
-                }
-            }
             List<BlockPos> roomIntakes = roomIntakes();
             int fitted = 0;
             for (BlockPos in : roomIntakes) {
@@ -1463,39 +726,29 @@ public final class AirCompressorCore {
             tag.putInt("Polluted", (int) Math.round(averagePollution(level) * 100));
             tag.putInt("Clogged", cloggedFilters());
         }
-        tag.putInt("Running", running);
-        tag.putInt("Stall", (h.stallTicks + 19) / 20);
-        // How far down the air reaches, for a room that holds only the top of itself.
-        tag.putInt("Floor", (h.roomCapped || h.roomSpilled) && h.airFloor != Integer.MAX_VALUE
-                ? h.airFloor : Integer.MIN_VALUE);
     }
 
     /** Read what {@link #writeClient} wrote. */
     public void readClient(CompoundTag tag) {
         power = tag.getFloat("Power");
         shownState = tag.getInt("State");
-        shownHeld = tag.getInt("Held");
         shownVolume = tag.getInt("Volume");
-        shownCapacity = tag.getInt("Capacity");
+        shownHeld = tag.getInt("Held");
         shownFlow = tag.getDouble("Flow");
         shownNeed = tag.getInt("Need");
-        shownCount = Math.max(1, tag.getInt("Count"));
+        shownPumped = tag.getDouble("Pumped");
         shownLoss = tag.getDouble("Loss");
-        shownRunning = tag.getInt("Running");
         shownIntakes = tag.getInt("Intakes");
         shownFilters = tag.getInt("Filters");
         shownPolluted = tag.getInt("Polluted");
         shownClogged = tag.getInt("Clogged");
-        shownStall = tag.getInt("Stall");
-        shownFloor = tag.contains("Floor") ? tag.getInt("Floor") : Integer.MIN_VALUE;
     }
 
     /**
-     * The goggles' lines for this unit, read from its controller's mirror: the unit, what its air is
-     * doing, and the room against what it can hold. Client side.
+     * The goggles' lines for this unit, read from its mirror: what its air is doing, its room and how
+     * full it is, what comes in, the filters. Client side.
      */
     public void goggleLines(List<net.minecraft.network.chat.Component> tooltip) {
-        AirCompressorCore c = controller();
         net.minecraft.ChatFormatting gray = net.minecraft.ChatFormatting.GRAY;
         net.minecraft.ChatFormatting aqua = net.minecraft.ChatFormatting.AQUA;
         net.minecraft.ChatFormatting gold = net.minecraft.ChatFormatting.GOLD;
@@ -1504,76 +757,53 @@ public final class AirCompressorCore {
         tooltip.add(net.minecraft.network.chat.Component.literal(tooltip.isEmpty() ? "    " : "")
                 .append(net.minecraft.network.chat.Component.translatable("fogged.goggles.compressor"))
                 .withStyle(net.minecraft.ChatFormatting.WHITE));
-        // A few lines, each a grey label over its value as Create lays them out, all of it the room's:
-        // what its air is doing, how much there is, what comes in, the filters, the compressors.
-        State shown = State.of(c.shownState);
+        State shown = State.of(shownState);
         net.minecraft.network.chat.MutableComponent status = net.minecraft.network.chat.Component.literal(" ")
                 .append(net.minecraft.network.chat.Component.translatable(
                         "fogged.goggles.state." + shown.name().toLowerCase(java.util.Locale.ROOT)))
                 .withStyle(shown == State.SEALED ? net.minecraft.ChatFormatting.GREEN
                         : shown == State.PRESSURIZING ? net.minecraft.ChatFormatting.YELLOW : red);
-        if (shown == State.STALLED && c.shownStall > 0) {
-            status.append(net.minecraft.network.chat.Component.translatable("fogged.goggles.stall_left",
-                    c.shownStall / 60 + ":" + String.format("%02d", c.shownStall % 60)).withStyle(gold));
-        }
-        if (c.shownLoss > 0.0 && c.shownHeld > 0) {
+        if (shownLoss > 0.0 && shownHeld > 0) {
             status.append(net.minecraft.network.chat.Component.translatable("fogged.goggles.losing_rate",
-                    amount(c.shownLoss)).withStyle(gold));
+                    amount(shownLoss)).withStyle(gold));
         }
         pair(tooltip, "fogged.goggles.status", status);
-        // The room's size against what the compressors can hold now; gold once it outgrows them.
-        pair(tooltip, "fogged.goggles.room", net.minecraft.network.chat.Component.translatable(
-                c.shownVolume > 0 ? "fogged.goggles.room_value" : "fogged.goggles.room_none",
-                amount(c.shownVolume), amount(c.shownCapacity))
-                .withStyle(c.shownVolume > c.shownCapacity ? gold : aqua)
-                .append(c.shownFloor == Integer.MIN_VALUE || c.shownVolume <= 0
-                        ? net.minecraft.network.chat.Component.empty()
-                        : net.minecraft.network.chat.Component.translatable("fogged.goggles.room_floor", c.shownFloor)
-                                .withStyle(gray)));
-        // How full it is, only while that is news: filling up, or losing air.
-        if (c.shownVolume > 0 && c.shownHeld < c.shownVolume) {
-            pair(tooltip, "fogged.goggles.air", net.minecraft.network.chat.Component.translatable(
-                    "fogged.goggles.air_value", Math.min(99, c.shownHeld * 100 / c.shownVolume))
-                    .withStyle(shown == State.PRESSURIZING ? aqua : gold));
+        if (shownVolume > 0) {
+            // The room, and how much of it the air fills: squeezed by the murk, leaking, or filling up.
+            pair(tooltip, "fogged.goggles.room", net.minecraft.network.chat.Component.translatable(
+                    "fogged.goggles.room_size", amount(shownVolume)).withStyle(aqua));
+            int percent = shownHeld >= shownVolume ? 100 : Math.min(99, shownHeld * 100 / shownVolume);
+            net.minecraft.network.chat.MutableComponent air = net.minecraft.network.chat.Component.translatable(
+                    "fogged.goggles.air_value", percent).withStyle(percent >= 100 ? aqua : gold);
+            if (shownPumped >= 0.05) {
+                air.append(net.minecraft.network.chat.Component.translatable("fogged.goggles.filling_rate",
+                        amount(shownPumped)).withStyle(aqua));
+            }
+            pair(tooltip, "fogged.goggles.air", air);
         }
         // Air coming in: just the rate, with what is missing only when the intakes fall short.
-        boolean noIntake = c.shownIntakes == 0;
-        boolean short_ = !noIntake && c.shownFlow + 0.5 < c.shownNeed;
+        boolean noIntake = shownIntakes == 0;
+        boolean short_ = !noIntake && shownFlow + 0.5 < shownNeed;
         pair(tooltip, "fogged.goggles.air_in", (noIntake
                 ? net.minecraft.network.chat.Component.translatable("fogged.goggles.air_in_none")
                 : short_
                         ? net.minecraft.network.chat.Component.translatable("fogged.goggles.air_in_short",
-                                amount(c.shownFlow), amount(c.shownNeed))
+                                amount(shownFlow), amount(shownNeed))
                         : net.minecraft.network.chat.Component.translatable("fogged.goggles.air_in_ok",
-                                amount(c.shownFlow)))
+                                amount(shownFlow)))
                 .withStyle(noIntake ? red : short_ ? gold : aqua));
-        if (c.shownFilters > 0) {
+        if (shownFilters > 0) {
             pair(tooltip, "fogged.goggles.filters", net.minecraft.network.chat.Component.translatable(
-                    "fogged.goggles.filters_value", c.shownPolluted, c.shownClogged)
-                    .withStyle(c.shownClogged > 0 ? red : c.shownPolluted >= 75 ? gold : aqua));
+                    "fogged.goggles.filters_value", shownPolluted, shownClogged)
+                    .withStyle(shownClogged > 0 ? red : shownPolluted >= 75 ? gold : aqua));
         }
-        if (c.shownCount > 1) {
-            pair(tooltip, "fogged.goggles.compressors", net.minecraft.network.chat.Component.translatable(
-                    "fogged.goggles.running", c.shownCount, c.shownRunning)
-                    .withStyle(c.shownRunning < c.shownCount ? gold : aqua));
-        }
-        // What the unit is spending, from whatever drives it -- the same from every block of it.
-        for (net.minecraft.network.chat.Component spend : c.unitDrive(c.members()).readout()) {
+        // What the unit is spending, from whatever drives it.
+        for (net.minecraft.network.chat.Component spend : unitDrive(members()).readout()) {
             tooltip.add(line(spend));
         }
     }
 
-    /** Blocks of room held, client side: the mirror the goggles read. */
-    public int shownHeld() {
-        return shownHeld;
-    }
-
-    /** The room's size, client side. */
-    public int shownVolume() {
-        return shownVolume;
-    }
-
-    /** Whether the room is filling, client side. */
+    /** Whether it is pumping, client side. */
     public boolean shownPressurizing() {
         return State.of(shownState) == State.PRESSURIZING;
     }
@@ -1609,79 +839,28 @@ public final class AirCompressorCore {
     public void save(CompoundTag tag) {
         tag.putInt("Air", state.ordinal());
         tag.putFloat("Power", power);
-        tag.putBoolean("Draining", draining);
-        tag.putInt("Stall", stallTicks);
+        tag.putBoolean("Bodies", true); // its room is an air body, saved with the world's
     }
 
     /** Read what {@link #save} wrote, as the block entity loads. */
     public void load(CompoundTag tag) {
-        savedState = State.of(tag.getInt("Air"));
-        draining = tag.getBoolean("Draining"); // the room comes back with the world, still draining
-        stallTicks = Mth.clamp(tag.getInt("Stall"), 0, MAX_STALL_TICKS); // and a stall goes on
-        // The smoothed power picks up where it left off, so a loaded unit does not start from nothing
-        // and call its room too big while it spins up.
+        state = State.of(tag.getInt("Air"));
+        // Saved holding a sealed room before rooms were air bodies (fogged_airtight): that room comes
+        // back full, the air never having left it.
+        migrate = !tag.getBoolean("Bodies") && tag.getInt("Air") == State.SEALED.ordinal();
         power = Mth.clamp(tag.getFloat("Power"), 0.0F, 1.0F);
         syncedRunning = power >= RUNNING;
     }
 
-    /** The block entity is in the level: nothing to join, every compressor stands alone. */
+    /** The block entity is in the level. */
     public void onLoad() {
     }
 
-    /**
-     * The block entity is gone. Going with its chunk is not being removed: the room stays registered
-     * (and saved) while the chunk is away, so the murk does not take what is in it before the
-     * compressor is back to say.
-     */
+    /** The block entity is gone. Its room keeps its air: that is the room's, not the compressor's. */
     public void onRemoved() {
-        Level level = level();
-        if (level != null && !level.isClientSide && !unloading) {
-            handOff(level);
-            dropRoom();
-        }
-    }
-
-    // Going while leading a room others share: the next lowest takes the room over, air and all, and
-    // the rest follow it -- the room does not lose a breath.
-    private void handOff(Level level) {
-        List<AirCompressorCore> mates = mates(level);
-        if (mates.isEmpty() || space == null) {
-            return;
-        }
-        AirCompressorCore next = mates.get(0);
-        for (AirCompressorCore m : mates) {
-            if (m.pos().compareTo(next.pos()) < 0) {
-                next = m;
-            }
-        }
-        List<BlockPos> rest = new ArrayList<>();
-        for (AirCompressorCore m : mates) {
-            if (m != next) {
-                m.leaderPos = next.pos().immutable();
-                rest.add(m.pos().immutable());
-            }
-        }
-        next.leaderPos = null;
-        next.share = 1.0;
-        next.group = rest;
-        next.roomOrder = roomOrder;
-        next.drainCursor = drainCursor;
-        next.roomVolume = roomVolume;
-        next.draining = draining;
-        next.shrinking = shrinking;
-        next.stallTicks = Math.max(next.stallTicks, stallTicks); // a stall goes across with the room
-        if (next.space != null) {
-            next.space.cells().addAll(space.cells());
-            next.space.markDirty();
-        }
-        next.setState(space.cells().isEmpty() ? State.OFF : state == State.SHARED ? State.SEALED : state);
-        space.cells().clear();
-        group = List.of();
     }
 
     /** The block entity's chunk is unloading. */
     public void onChunkUnloaded() {
-        unloading = true;
-        space = null; // let go of it without closing it
     }
 }

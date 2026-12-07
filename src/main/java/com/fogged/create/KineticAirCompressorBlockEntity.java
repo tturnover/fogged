@@ -19,15 +19,12 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>One shaft drives the whole unit this block is in (FE blocks of it included): fully at Create's
  * medium speed or faster, not at all slower -- {@link KineticAirCompressorBlock} asks for that speed, so
- * Create's goggles show it. An overstressed network turns it not at all. The unit's whole load sits on
- * this block, in SU and the same at any speed: {@link Config#KINETIC_STRESS_PER_BLOCK} for every block
- * of room it holds, and four times that over the whole room while it is filling it. It changes as the
- * room does, so the network carries a sealed base at a steady load and a breach at a moment's peak.
+ * Create's goggles show it. An overstressed network turns it not at all. Its load sits on this block, in
+ * SU and the same at any speed: {@link Config#KINETIC_STRESS} while it pumps, and nothing once its room
+ * is full -- holding air costs nothing.
  */
 public class KineticAirCompressorBlockEntity extends KineticBlockEntity implements CompressorHost {
 
-    /** Filling a block costs this many times holding one, as it does in FE (2 against 0.5). */
-    private static final float FILTER_FACTOR = 4.0F;
     /** Ticks between telling the network about a changed load: often enough, not every tick. */
     private static final int STRESS_INTERVAL = 10;
 
@@ -52,7 +49,7 @@ public class KineticAirCompressorBlockEntity extends KineticBlockEntity implemen
     // faster, not at all below it (or overstressed, when Create stops it).
     private final class ShaftDrive implements AirCompressorCore.Drive {
         @Override
-        public float hold(List<BlockPos> members, int heldBlocks) {
+        public float power(List<BlockPos> members) {
             return getSpeed() != 0.0F && isSpeedRequirementFulfilled() ? 1.0F : 0.0F;
         }
 
@@ -90,13 +87,9 @@ public class KineticAirCompressorBlockEntity extends KineticBlockEntity implemen
         if (controller.stopped()) {
             return 0.0F; // stopped by redstone: no load on the network
         }
-        float perBlock = (float) (double) Config.KINETIC_STRESS_PER_BLOCK.get();
         boolean client = level != null && level.isClientSide;
-        // Server side, its share of the room it holds or shares with other units (AirCompressorCore#loadHeld).
-        boolean filling = client ? controller.shownPressurizing() : controller.holder().pressurizing();
-        int volume = client ? controller.shownVolume() : controller.loadVolume();
-        int held = client ? controller.shownHeld() : controller.loadHeld();
-        return filling ? perBlock * FILTER_FACTOR * volume : perBlock * held;
+        boolean pumping = client ? controller.shownPressurizing() : controller.pressurizing();
+        return pumping ? (float) (double) Config.KINETIC_STRESS.get() : 0.0F;
     }
 
     // Create counts a block's load per RPM and multiplies it by the speed; handing it the SU over the

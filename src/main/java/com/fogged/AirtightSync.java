@@ -76,23 +76,6 @@ public final class AirtightSync {
     }
 
     /**
-     * The air cells of every other sealed room in the world near the receiving player, all together, so
-     * the client spawns no murk particles in them (see {@code AirtightView}). World coordinates; rooms on
-     * Sable ships are left to {@link RoomCells}.
-     */
-    public record NearbyCells(long[] cells) implements CustomPacketPayload {
-        public static final Type<NearbyCells> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "airtight_nearby"));
-        public static final StreamCodec<FriendlyByteBuf, NearbyCells> CODEC = StreamCodec.of(
-                (buf, r) -> buf.writeLongArray(r.cells), buf -> new NearbyCells(buf.readLongArray()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /**
      * The sealed rooms on Sable ships near the receiving player: each ship room's compressor (where its
      * plot is found) and its air cells in that plot. The client maps them through the ship's pose every
      * frame, so they need sending again only when the air changes, not when the ship moves.
@@ -189,16 +172,13 @@ public final class AirtightSync {
     // Per player, what they were last told of the rooms about them: which rooms, and how many cells.
     private static final Map<UUID, Long> NEARBY_SIGNATURE = new ConcurrentHashMap<>();
 
-    /** The sealed rooms' air near the local player, read by the client's particle spawners. */
-    static volatile LongOpenHashSet nearbyCells = new LongOpenHashSet();
-
     /** How long a pressurizing room may grow before its new cells are sent again, in ticks. */
     private static final int ROOM_RESEND = 10;
     /** How far from a room's compressor a player can wander before the room is dropped from their view. */
     private static final double ROOM_KEEP = 64.0;
 
-    // The room each player was last sent, and how many cells it had then.
-    private static final Map<UUID, AirtightRooms.Space> ROOM = new ConcurrentHashMap<>();
+    // The ship's room each player was last sent (its body's id), and how many air cells it had then.
+    private static final Map<UUID, Integer> ROOM = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> ROOM_SIZE = new ConcurrentHashMap<>();
 
     /**
@@ -269,7 +249,7 @@ public final class AirtightSync {
         float decay = decay();
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             UUID id = player.getUUID();
-            float signal = AirtightRooms.isBreathable(player.level(), player.getEyePosition())
+            float signal = AirPockets.isBreathable(player.level(), player.getEyePosition())
                     ? 1.0F
                     : SIGNAL.getOrDefault(id, 0.0F) * decay;
             SIGNAL.put(id, signal);
@@ -287,52 +267,50 @@ public final class AirtightSync {
         }
     }
 
-    // Send the room the player stands in, again as it grows, and nothing once they are well clear of
-    // it or it has gone. Stepping out of a door does not clear it: the client decides from the cells
-    // whether the camera is inside, so the murk closes in the moment it leaves, with no round trip.
+    // Send the ship's room the player stands in, again as its air changes, and nothing once they are well
+    // clear of it or it has gone. Stepping out of a door does not clear it: the client decides from the
+    // cells whether the camera is inside, so the murk closes in the moment it leaves, with no round trip.
+    // A body in the world reaches the client with the rest of them (syncPockets).
     private static void syncRoom(ServerPlayer player, UUID id, int tick) {
-        AirtightRooms.Space last = ROOM.get(id);
-        AirtightRooms.Space here = AirtightRooms.spaceAt(player.level(), player.getEyePosition());
-        AirtightRooms.Space keep = here != null ? here : last;
-        if (keep != null && (!AirtightRooms.isOpen(player.level(), keep) || keep.cells().isEmpty()
-                || AirtightRooms.worldAnchor(player.level(), keep).distanceToSqr(player.position())
-                        > ROOM_KEEP * ROOM_KEEP)) {
+        Integer lastId = ROOM.get(id);
+        AirPockets.Pocket last = lastId == null ? null : AirPockets.byId(player.level(), lastId);
+        AirPockets.Pocket here = AirPockets.bodyAt(player.level(), player.getEyePosition());
+        if (here != null && !here.plot()) {
+            here = null;
+        }
+        AirPockets.Pocket keep = here != null ? here : last;
+        if (keep != null && AirPockets.worldAnchor(player.level(), keep).distanceToSqr(player.position())
+                > ROOM_KEEP * ROOM_KEEP) {
             keep = null;
         }
-        int size = keep == null ? 0 : keep.cells().size();
+        long[] cells = keep == null ? new long[0] : keep.airCells();
         Integer lastSize = ROOM_SIZE.get(id);
-        boolean changed = keep != last
-                || (lastSize != null && size != lastSize && tick % ROOM_RESEND == 0);
+        boolean changed = keep != last || (lastId != null && keep == null)
+                || (lastSize != null && cells.length != lastSize && tick % ROOM_RESEND == 0);
         if (!changed) {
             return;
         }
         if (keep == null) {
             ROOM.remove(id);
         } else {
-            ROOM.put(id, keep);
+            ROOM.put(id, keep.id());
         }
-        ROOM_SIZE.put(id, size);
-        send(player, keep == null ? RoomCells.none()
-                : new RoomCells(keep.anchor.asLong(), keep.plot, keep.cells().toLongArray()));
+        ROOM_SIZE.put(id, cells.length);
+        send(player, keep == null ? RoomCells.none() : new RoomCells(keep.anchor().asLong(), true, cells));
     }
 
     // Where a ship room's textures start, axis by axis: as far toward its lowest cell as they can while
-    // still reaching its highest block of held air, and never past its lowest. The client keeps only
-    // ShipRooms.TILE blocks from it, and clean space reaching out past the held air -- an upper deck, a
-    // vented hold -- would otherwise push the start out and drop the far end of the held air.
-    private static long origin(LongOpenHashSet held, long[] all) {
+    // still reaching its highest. The client keeps only ShipRooms.TILE blocks from it.
+    private static long origin(long[] all) {
         int[] lo = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE };
         for (long c : all) {
             lo[0] = Math.min(lo[0], BlockPos.getX(c));
             lo[1] = Math.min(lo[1], BlockPos.getY(c));
             lo[2] = Math.min(lo[2], BlockPos.getZ(c));
         }
-        if (held.isEmpty()) {
-            return BlockPos.asLong(lo[0], lo[1], lo[2]);
-        }
         int[] hlo = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE };
         int[] hhi = { Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE };
-        for (long c : held) {
+        for (long c : all) {
             int[] p = { BlockPos.getX(c), BlockPos.getY(c), BlockPos.getZ(c) };
             for (int a = 0; a < 3; a++) {
                 hlo[a] = Math.min(hlo[a], p[a]);
@@ -349,7 +327,12 @@ public final class AirtightSync {
     // Tell the player of the air pockets near them, again whenever one comes or goes, its space changes,
     // or its air line moves.
     private static void syncPockets(ServerPlayer player, UUID id) {
-        java.util.List<AirPockets.Pocket> near = AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE);
+        java.util.List<AirPockets.Pocket> near = new java.util.ArrayList<>();
+        for (AirPockets.Pocket p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
+            if (!p.plot()) {
+                near.add(p);
+            }
+        }
         long signature = 23L;
         for (AirPockets.Pocket p : near) {
             signature = signature * 31 + p.id();
@@ -372,65 +355,39 @@ public final class AirtightSync {
         send(player, new NearbyPockets(ids, lines, cells));
     }
 
-    // What a ship room's clean cells are, not only how many: as a ship rolls, one side's cells sink and
-    // the other's rise, and the set changes at the same size. Summed, so their order does not matter.
-    private static long cleanHash(long[] clean) {
-        long h = clean.length;
-        for (long c : clean) {
-            h += it.unimi.dsi.fastutil.HashCommon.mix(c);
-        }
-        return h;
-    }
-
-    // Tell the player of the sealed rooms near them, again whenever which rooms or how much air in them
-    // changes.
+    // Tell the player of the rooms on ships near them, again whenever which rooms, or the cells their
+    // air reaches, change. Summed, so the cells' order does not matter.
     private static void syncNearby(ServerPlayer player, UUID id) {
         long signature = 17L;
-        int total = 0;
-        java.util.List<AirtightRooms.Space> rooms = new java.util.ArrayList<>();
-        java.util.List<AirtightRooms.Space> ships = new java.util.ArrayList<>();
-        for (AirtightRooms.Space s : AirtightRooms.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
-            // A ship's room with all its air over the surface holds no cells yet but is still its room:
-            // what dips under is clean the moment it does, so it has to be on the client before then.
-            if (s.cells().isEmpty() && (!s.plot || s.clean().length == 0)) {
+        java.util.List<AirPockets.Pocket> ships = new java.util.ArrayList<>();
+        java.util.List<long[]> cells = new java.util.ArrayList<>();
+        for (AirPockets.Pocket p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
+            if (!p.plot()) {
                 continue;
             }
-            if (s.plot) {
-                ships.add(s);
-            } else {
-                rooms.add(s);
-                total += s.cells().size();
+            long[] air = p.airCells();
+            if (air.length == 0) {
+                continue;
             }
-            signature = signature * 31 + s.anchor.asLong() * 7 + s.cells().size() + (s.plot ? 1 : 0)
-                    + (s.plot ? 1009L * cleanHash(s.clean()) : 0L);
+            ships.add(p);
+            cells.add(air);
+            long h = air.length;
+            for (long c : air) {
+                h += it.unimi.dsi.fastutil.HashCommon.mix(c);
+            }
+            signature = signature * 31 + p.id() * 7L + h;
         }
         Long last = NEARBY_SIGNATURE.put(id, signature);
         if (last != null && last == signature) {
             return;
         }
-        long[] cells = new long[total];
-        int i = 0;
-        for (AirtightRooms.Space s : rooms) {
-            for (long c : s.cells()) {
-                cells[i++] = c;
-            }
-        }
-        send(player, new NearbyCells(cells));
         long[] anchors = new long[ships.size()];
         long[] origins = new long[ships.size()];
         long[][] shipCells = new long[ships.size()][];
         for (int k = 0; k < ships.size(); k++) {
-            anchors[k] = ships.get(k).anchor.asLong();
-            // With the room's clean space over the surface: for drawing the murk around a ship, which
-            // rides the swell, the two are one room -- what dips under is clean the moment it does.
-            AirtightRooms.Space ship = ships.get(k);
-            long[] clean = ship.clean();
-            LongOpenHashSet all = new LongOpenHashSet(ship.cells());
-            for (long c : clean) {
-                all.add(c);
-            }
-            shipCells[k] = all.toLongArray();
-            origins[k] = origin(ship.cells(), shipCells[k]);
+            anchors[k] = ships.get(k).anchor().asLong();
+            shipCells[k] = cells.get(k);
+            origins[k] = origin(shipCells[k]);
         }
         send(player, new NearbyShipRooms(anchors, origins, shipCells));
     }
@@ -454,7 +411,6 @@ public final class AirtightSync {
         if (event.getEntity() instanceof ServerPlayer player) {
             send(player, RoomCells.none());
             NEARBY_SIGNATURE.remove(player.getUUID());
-            send(player, new NearbyCells(new long[0]));
             send(player, new NearbyShipRooms(new long[0], new long[0], new long[0][]));
             POCKET_SIGNATURE.remove(player.getUUID());
             send(player, NearbyPockets.none());
@@ -467,8 +423,6 @@ public final class AirtightSync {
         event.registrar("1").optional().playToClient(RoomCells.TYPE, RoomCells.CODEC,
                 (room, ctx) -> ctx.enqueueWork(() -> clientRoom = room.cells().length == 0 ? ClientRoom.NONE
                         : new ClientRoom(new LongOpenHashSet(room.cells()), BlockPos.of(room.anchor()), room.plot(), null)));
-        event.registrar("1").optional().playToClient(NearbyCells.TYPE, NearbyCells.CODEC,
-                (nearby, ctx) -> ctx.enqueueWork(() -> nearbyCells = new LongOpenHashSet(nearby.cells())));
         event.registrar("1").optional().playToClient(NearbyShipRooms.TYPE, NearbyShipRooms.CODEC,
                 (ships, ctx) -> ctx.enqueueWork(() -> {
                     java.util.List<ClientRoom> list = new java.util.ArrayList<>(ships.anchors().length);

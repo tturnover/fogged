@@ -398,6 +398,8 @@ public final class WaterlineMap {
     // Driven from the renderer every frame. Recomputes the target field on move / every few ticks,
     // eases the shown field toward it once per tick, and sprinkles foam particles. wantFoamColor asks
     // for the baked colour map alongside (see foamColorTexture).
+    private static int lastWellsVersion = Integer.MIN_VALUE;
+
     public static void update(Level level, Vec3 camPos, int boundaryY, int mapBlocks, boolean wantFoamColor) {
         // The surface's own fractional height: the block row alone is up to a block away from it, and
         // the foam band is measured in half blocks (see bandSeedCells).
@@ -447,11 +449,14 @@ public final class WaterlineMap {
         if (newTick) {
             // A moved boundary is a new world for the scan: whatever was in flight is seeding the old
             // row, so it is dropped and a fresh one started at once.
-            if (boundaryY != lastBoundaryY && rescan != null) {
+            // So is a change to the wells: their floors are surface the scan reads at its own height.
+            boolean wellsMoved = MurkSurfaces.version() != lastWellsVersion;
+            if ((boundaryY != lastBoundaryY || wellsMoved) && rescan != null) {
                 rescan = null;
             }
-            if (rescan == null && (boundaryY != lastBoundaryY || tick - lastRecomputeTick >= RECOMPUTE_INTERVAL)) {
+            if (rescan == null && (boundaryY != lastBoundaryY || wellsMoved || tick - lastRecomputeTick >= RECOMPUTE_INTERVAL)) {
                 lastBoundaryY = boundaryY;
+                lastWellsVersion = MurkSurfaces.version();
                 lastRecomputeTick = tick;
                 rescan = new Rescan(spare, ++generation, cx, cz, boundaryY, surfaceY, foamBand(),
                         (float) (double) Config.FOAM_WIDTH.get());
@@ -597,6 +602,11 @@ public final class WaterlineMap {
     }
 
     /** Blocks between the surface and the nearest face of {@code box}; zero while it straddles. */
+    /** The surface under the middle of {@code box}: a well's floor there, or {@code open}. */
+    static double localSurface(AABB box, double open) {
+        return MurkSurfaces.at((box.minX + box.maxX) * 0.5, (box.minZ + box.maxZ) * 0.5, (box.minY + box.maxY) * 0.5, open);
+    }
+
     static double surfaceGap(AABB box, double surfaceY) {
         return Math.max(0.0, Math.max(surfaceY - box.maxY, box.minY - surfaceY));
     }
@@ -675,8 +685,11 @@ public final class WaterlineMap {
     // so this only needs to stamp the cells that turn out to be solid.
     private static void reseedColumn(Level level, BlockPos.MutableBlockPos pos, Rescan job, int bx, int bz) {
         final int C = cellsPerBlock;
-        final int boundaryY = job.boundaryY;
-        final double surfaceY = job.surfaceY;
+        // The surface over this column, nearest the eye where it has several: a well's floor, a room's,
+        // a pocket's or a ship room's surface, or the open surface (MurkSurfaces) -- so the foam rings what
+        // crosses each of them as it does the open surface.
+        final double surfaceY = MurkSurfaces.at(job.originX + bx + 0.5, job.originZ + bz + 0.5, MurkSurfaces.eyeY(), job.surfaceY);
+        final int boundaryY = surfaceY == job.surfaceY ? job.boundaryY : Mth.floor(surfaceY);
         final double band = job.band;
         final float foamWidth = job.foamWidth;
         int x0 = bx * C;
@@ -688,7 +701,7 @@ public final class WaterlineMap {
         BlockState state = level.getBlockState(pos);
         var fluid = state.getFluidState();
         boolean solid = state.blocksMotion();
-        boolean plant = !solid && fluid.isEmpty() && !state.isAir();
+        boolean plant = !solid && fluid.isEmpty() && !state.isAir() && !marker(state);
         if (columnClosed(state) || standingWaterCrossing(level, pos, state)) {
             fillCells(job.target, x0, z0, x1, z1, 0.0F);
             rowsAdd(job.seedMin, job.seedMax, x0, z0, x1, z1);
@@ -719,7 +732,7 @@ public final class WaterlineMap {
             }
             pos.set(job.originX + bx, y, job.originZ + bz);
             BlockState near = level.getBlockState(pos);
-            boolean nearPlant = !near.blocksMotion() && near.getFluidState().isEmpty() && !near.isAir();
+            boolean nearPlant = !near.blocksMotion() && near.getFluidState().isEmpty() && !near.isAir() && !marker(near);
             if (columnClosed(near) || standingWaterCrossing(level, pos, near)) {
                 fillCellsMin(job.targetN, x0, z0, x1, z1, seed); // the band field, never the crossings'
                 rowsAdd(job.seedMinN, job.seedMaxN, x0, z0, x1, z1);
@@ -769,6 +782,10 @@ public final class WaterlineMap {
      * seeding above and the foam-site scan ({@link FoamSites}) -- they must agree, or spray appears
      * where the painted ring does not.
      */
+    static boolean marker(BlockState state) {
+        return state.getBlock() instanceof com.fogged.block.MarkerBlock; // a fog_clearing's markers are not there to the eye
+    }
+
     static boolean columnClosed(BlockState state) {
         var fluid = state.getFluidState();
         return state.blocksMotion() || (!fluid.isEmpty() && !fluid.isSource());
@@ -799,12 +816,14 @@ public final class WaterlineMap {
      */
     private static boolean restampDynamic(Level level, int boundaryY, double surfaceY, double band) {
         final int C = cellsPerBlock;
-        AABB area = new AABB(originX, boundaryY - 2.0, originZ, originX + size, boundaryY + 2.0, originZ + size);
+        double low = MurkSurfaces.lowestNear(originX + size * 0.5, originZ + size * 0.5, size * 0.5, surfaceY);
+        AABB area = new AABB(originX, Math.min(boundaryY, Mth.floor(low)) - 2.0, originZ, originX + size, boundaryY + 2.0,
+                originZ + size);
         // Measured off the surface itself rather than off its block row, so the band is the same half
         // block above and below that the block seeds use -- the row is up to a block away from where
         // the surface actually sits.
         var crossing = level.getEntities((Entity) null, area,
-                e -> surfaceGap(e.getBoundingBox(), surfaceY) < band);
+                e -> surfaceGap(e.getBoundingBox(), localSurface(e.getBoundingBox(), surfaceY)) < band);
         boolean sable = SABLE && Config.SABLE_FOAM.getAsBoolean();
         if (crossing.isEmpty() && !sable && !lastStamped) {
             return false; // nothing crossed last tick and nothing crosses now: the field is untouched
@@ -821,7 +840,7 @@ public final class WaterlineMap {
             // Zero while the box straddles the surface, growing as it clears it either way; the same
             // falloff the block seeds get, so a boat riding the surface still rings it hard and one
             // sinking away from it lets go gradually instead of at a block boundary.
-            double gap = surfaceGap(b, surfaceY);
+            double gap = surfaceGap(b, localSurface(b, surfaceY));
             float seed = gap <= 0.0 ? 0.0F : bandSeedCells(gap, band, foamWidth);
             if (seed < 0.0F) {
                 continue;
@@ -842,6 +861,9 @@ public final class WaterlineMap {
             float ringWidth = foamWidth * cellsPerBlock;
             SableCompatibility.stampSubLevels(level, surfaceY, band, originX, originZ, size, C,
                     (cellX, cellZ, weight) -> {
+                        if (MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cellX, C), originZ + Math.floorDiv(cellZ, C))) {
+                            return; // its room's air meets the murk here, not its hull (MurkSurfaces)
+                        }
                         // The same seed-at-a-distance the blocks and entities get: a hull meeting the
                         // surface stamps zero into the crossings, one that only comes near stamps
                         // further along the ramp, into the band field -- which rings but never dissolves.
@@ -1255,7 +1277,8 @@ public final class WaterlineMap {
     private static void emitFoamParticles(Level level, Vec3 camPos, int boundaryY) {
         // Match the rendered plane height exactly (boundaryY is its floored block row, not the surface).
         double surfaceY = Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET;
-        if (Math.abs(camPos.y - surfaceY) > 32.0) {
+        double low = MurkSurfaces.lowestNear(camPos.x, camPos.z, particleRadius(), surfaceY);
+        if (camPos.y > surfaceY + 32.0 || camPos.y < low - 32.0) {
             return; // only when the camera is near the surface
         }
         if ((double) Config.FOAM_WIDTH.get() <= 0.0) {
@@ -1301,14 +1324,17 @@ public final class WaterlineMap {
                                      ParticleOptions foam, RandomSource rnd) {
         double reach = particleRadius();
         double slab = Math.max(2.0, band);
-        AABB area = new AABB(camPos.x - reach, surfaceY - slab, camPos.z - reach,
+        double low = MurkSurfaces.lowestNear(camPos.x, camPos.z, reach, surfaceY);
+        AABB area = new AABB(camPos.x - reach, low - slab, camPos.z - reach,
                 camPos.x + reach, surfaceY + slab, camPos.z + reach);
         // The band, not a strict straddle: a mob wading just under the surface or clearing it on a jump
         // is half in it, and the painted ring already says so (see bandSeedCells). Its spray fades over
         // the same half block, so the two agree instead of the particles cutting out a block early.
         for (Entity e : level.getEntities((Entity) null, area,
-                e -> surfaceGap(e.getBoundingBox(), surfaceY) < band)) {
-            float near = bandFalloff(surfaceGap(e.getBoundingBox(), surfaceY), band);
+                e -> surfaceGap(e.getBoundingBox(), localSurface(e.getBoundingBox(), surfaceY)) < band)) {
+            // Its own surface: a well's floor under it, or the open surface.
+            double local = localSurface(e.getBoundingBox(), surfaceY);
+            float near = bandFalloff(surfaceGap(e.getBoundingBox(), local), band);
             // How far it actually moved last tick, NOT getDeltaMovement(): on the client only the
             // local player keeps a meaningful delta, while every other entity is interpolated from
             // position packets and reports nothing. Reading the positions is what makes other players,
@@ -1350,8 +1376,13 @@ public final class WaterlineMap {
                 double t = (i + rnd.nextDouble()) / count;
                 double lagX = motion.x * (1.0 - t);
                 double lagZ = motion.z * (1.0 - t);
-                spawnWake(level, foam, cx - lagX + ox * rr, surfaceY, cz - lagZ + oz * rr,
-                        ox, oz, push, motion);
+                double sx = cx - lagX + ox * rr, sz = cz - lagZ + oz * rr;
+                // Where it lands, on whichever surface is there: thrown off a well's floor over its edge, it
+                // does not hang in the air over the drop.
+                if (MurkSurfaces.at(sx, sz, local, surfaceY) != local) {
+                    continue;
+                }
+                spawnWake(level, foam, sx, local, sz, ox, oz, push, motion);
             }
         }
 
@@ -1411,9 +1442,11 @@ public final class WaterlineMap {
     // along -- the two together open into a V behind anything moving quickly.
     private static void spawnWake(Level level, ParticleOptions foam, double x, double surfaceY, double z,
                                   double outX, double outZ, double push, Vec3 motion) {
-        if (AirtightView.inRoom(net.minecraft.core.BlockPos.containing(x, surfaceY + 0.05, z))
-                || AirtightView.surfaceOverRoom(level, x, z)) {
-            return; // a sealed room's air throws no murk
+        // On the open surface, a sealed room's air over it throws no murk; on a room's own surface the air
+        // is where the spray goes.
+        if (surfaceY == FogBand.surfaceY(level) && (AirtightView.inRoom(net.minecraft.core.BlockPos.containing(x, surfaceY + 0.05, z))
+                || AirtightView.surfaceOverRoom(level, x, z))) {
+            return;
         }
         level.addParticle(foam, x, surfaceY + 0.05, z,
                 outX * push - motion.x * WAKE_DRAG, 0.0, outZ * push - motion.z * WAKE_DRAG);

@@ -35,6 +35,9 @@ public class ModBlockLoot extends BlockLootSubProvider {
     protected void generate() {
         ModBlocks.BLOCKS.getEntries().forEach(holder -> {
             Block block = holder.get();
+            if (block == ModBlocks.FOG_CLEARING.get() || block == ModBlocks.FOG_DEPTH.get()) {
+                return; // markers, like vanilla's light block: no loot table at all
+            }
             if (block == ModBlocks.FOG_DETECTOR_EXTENSION.get()) {
                 add(block, createSingleItemTable(ModBlocks.FOG_DETECTOR.get()));
             } else if (block == ModBlocks.NOZZLE_FILTER.get()) {

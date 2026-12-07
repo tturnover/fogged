@@ -19,7 +19,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The clear air the volumetric murk is marched around (murk_composite.fsh): every block of a sealed
- * room's air in the world about the camera, and the nozzle filters' breathing spheres. Rooms on Sable
+ * room's air in the world about the camera, and the nozzle filters' breathing spheres (the wells
+ * fog_clearing blocks hold open are {@link ClearWells}'). Rooms on Sable
  * ships are {@link ShipRooms}' to give, in their own frame.
  *
  * <p>The rooms go in a texture, a bit per block: {@link #SIZE} x {@link #HEIGHT} x {@link #SIZE} blocks
@@ -37,7 +38,7 @@ final class MurkAirMask {
     static final int SIZE = 128;
     /** Its height in blocks: two texels of 32 a column. Must match the shader. */
     static final int HEIGHT = 64;
-    /** Most spheres passed on. Must match the shader's array. */
+    /** Most spheres passed on exactly; the rest go to FarAir. Must match the shader's array. */
     static final int MAX_SPHERES = 16;
 
     private static DynamicTexture texture;
@@ -62,35 +63,33 @@ final class MurkAirMask {
         }
         updateRooms(level, cam);
         updatePockets(cam);
-        // The spheres near enough to matter: within the murk's reach of the camera, nearest first should
-        // there be too many (rare: a handful of filters at most).
-        double reach = Config.synced(Config.FOG_DISTANCE) + 16.0;
-        double[][] found = new double[MAX_SPHERES][];
-        BreatheSpheres.forEachClient(level, (center, radius) -> {
+        // The spheres near enough to matter, nearest first: the nearest MAX_SPHERES exactly, as spheres
+        // (fogged_airSphere), and the rest -- however many -- at FarAir's coarser detail.
+        double reach = Math.max(Config.synced(Config.FOG_DISTANCE) + 16.0,
+                net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
+        java.util.List<double[]> found = new java.util.ArrayList<>();
+        BreatheSpheres.forEachClient(level, (center, radius, column, floor) -> {
+            if (column) {
+                return; // a fog_clearing well: the murk pass reads those from ClearWells
+            }
             double d = center.distanceTo(cam) - radius;
-            if (d > reach) {
-                return;
-            }
-            if (sphereCount < MAX_SPHERES) {
-                found[sphereCount++] = new double[] { center.x - cam.x, center.y - cam.y, center.z - cam.z, radius, d };
-                return;
-            }
-            int worst = 0;
-            for (int i = 1; i < MAX_SPHERES; i++) {
-                if (found[i][4] > found[worst][4]) {
-                    worst = i;
-                }
-            }
-            if (found[worst][4] > d) {
-                found[worst] = new double[] { center.x - cam.x, center.y - cam.y, center.z - cam.z, radius, d };
+            if (d <= reach) {
+                found.add(new double[] { center.x, center.y, center.z, radius, d });
             }
         });
+        found.sort(java.util.Comparator.comparingDouble(f -> f[4]));
         Arrays.fill(SPHERES, 0.0F);
+        sphereCount = Math.min(MAX_SPHERES, found.size());
         for (int i = 0; i < sphereCount; i++) {
-            for (int k = 0; k < 4; k++) {
-                SPHERES[i * 4 + k] = (float) found[i][k];
-            }
+            double[] f = found.get(i);
+            SPHERES[i * 4] = (float) (f[0] - cam.x);
+            SPHERES[i * 4 + 1] = (float) (f[1] - cam.y);
+            SPHERES[i * 4 + 2] = (float) (f[2] - cam.z);
+            SPHERES[i * 4 + 3] = (float) f[3];
         }
+        boolean on = Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+        FarAir.update(level, cam, found.subList(sphereCount, found.size()),
+                on ? RoomAir.cells() : new LongOpenHashSet(), new int[] { originX, originY, originZ, SIZE, HEIGHT });
     }
 
     private static void updateRooms(ClientLevel level, Vec3 cam) {
@@ -222,5 +221,6 @@ final class MurkAirMask {
         shader.safeGetUniform("Pockets").set(POCKETS);
         shader.safeGetUniform("SphereCount").set(sphereCount);
         shader.safeGetUniform("Spheres").set(SPHERES);
+        FarAir.apply(shader, cam);
     }
 }

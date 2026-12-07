@@ -71,6 +71,10 @@ final class SableClientCompat {
         // put the murk's cut a step off the ship's hull and moved the hull Sable then drew. Our partial
         // only comes in where Sable has not drawn the ship yet this frame.
         var pose = sub instanceof ClientSubLevel client ? renderedPose(client, partialTick) : sub.logicalPose();
-        return pose.bakeIntoMatrix(new Matrix4d());
+        // Properties found again from the numbers: JOML keeps the "pure rotation" flag rotate() set, and
+        // Sable's orientation is a hair off unit length, so invert() took the transpose -- a mistake
+        // of one part in ten million, times a plot tens of millions of blocks out: three blocks off, the
+        // camera put outside a room it stood in.
+        return pose.bakeIntoMatrix(new Matrix4d()).determineProperties();
     }
 }

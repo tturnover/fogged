@@ -63,7 +63,14 @@ public final class FoggedCommands {
                         .executes(FoggedCommands::pillarReport))
                 .then(AirtightDebug.command())
                 .then(Commands.literal("pockets")
-                        .executes(FoggedCommands::pockets))
+                        .executes(FoggedCommands::pockets)
+                        .then(Commands.literal("probe").requires(src -> src.hasPermission(2))
+                                .executes(ctx -> {
+                                    String r = AirPockets.probe(ctx.getSource().getLevel(),
+                                            BlockPos.containing(ctx.getSource().getPosition()));
+                                    ctx.getSource().sendSuccess(() -> Component.literal(r), false);
+                                    return 1;
+                                })))
                 .then(PocketTestMap.command())
                 .then(Commands.literal("locate")
                         .then(Commands.literal("pillars")

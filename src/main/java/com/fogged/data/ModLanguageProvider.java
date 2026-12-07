@@ -24,7 +24,9 @@ public class ModLanguageProvider extends LanguageProvider {
     // not on the Create nozzle it replaces.
     private static final Map<String, String> NAMES = Map.of(
             "nozzle_filter", "Fog Filter",
-            "air_compressor_intake", "Air Intake");
+            "air_compressor_intake", "Air Intake",
+            "fog_clearing", "Fog Clearer",
+            "fog_depth", "Fog Clearer Depth");
 
     public ModLanguageProvider(PackOutput output) {
         super(output, Fogged.MODID, "en_us");
@@ -33,6 +35,7 @@ public class ModLanguageProvider extends LanguageProvider {
     @Override
     protected void addTranslations() {
         addConfigTranslations();
+        add("block.fogged.fog_clearing.radius", "Radius: %s blocks");
 
         // Create-style Fogged tooltips (see FoggedTooltip / FoggedTooltips). The "Hold [Shift]" prompt
         // reuses Create's own lang keys at runtime, so only the description bodies live here.
@@ -41,13 +44,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("block.fogged.kinetic_air_compressor", "Kinetic Air Compressor");
         // Create goggles on an air compressor (AirCompressorCore#goggleLines).
         add("fogged.goggles.compressor", "Air Compressor:");
-        add("fogged.goggles.compressors", "Compressors:");
-        add("fogged.goggles.running", " %s, %s running");
         add("fogged.goggles.losing_rate", ", losing %s/s");
-        add("fogged.goggles.stall_left", ", %s to go");
-        add("fogged.goggles.room_value", " %s/%s blocks");
-        add("fogged.goggles.room_floor", " · down to Y %s");
-        add("fogged.goggles.room_none", " 0/%2$s blocks");
+        add("fogged.goggles.room_size", " %s blocks");
+        add("fogged.goggles.filling_rate", ", filling %s/s");
         add("fogged.goggles.air", "Air:");
         add("fogged.goggles.air_value", " %s%% full");
         add("fogged.goggles.filters_value", " %s%% polluted, %s clogged");
@@ -60,8 +59,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.goggles.state.unfiltered", "Intake draws murk: fit a filter");
         add("fogged.goggles.state.clogged", "Intake filters clogged: change them");
         add("fogged.goggles.state.stopped", "Stopped by redstone");
-        add("fogged.goggles.state.shared", "Sharing a room");
-        add("fogged.goggles.state.stalled", "Stalled");
+        add("fogged.goggles.state.vented", "Open to the air: nothing to hold");
         // Create Display Link sources on a compressor or an intake (AirCompressorDisplaySources).
         add("fogged.display_source.air_compressor_status", "Compressor Status");
         add("fogged.display_source.air_room_fill", "Room Air");
@@ -124,7 +122,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.goggles.state.oversize", "Room too big to hold");
         add("fogged.goggles.state.leak", "Leaking");
         add("fogged.goggles.state.pressurizing", "Pressurizing");
-        add("fogged.goggles.state.sealed", "Sealed");
+        add("fogged.goggles.state.sealed", "Full");
         add("fogged.goggles.status", "Status:");
         add("fogged.goggles.room", "Room:");
         add("fogged.goggles.energy_usage", "Energy Usage:");
@@ -228,29 +226,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.configuration.boundary.tooltip", "Where the boundary sits, how the murk behaves at it, and what it does to the world underneath. Shared by the server and its clients: gameplay, not looks.");
         add("fogged.configuration.suffocation.tooltip", "What the murk does to the things breathing in it -- players and mobs -- and how much worse that gets with depth.");
         add("fogged.configuration.compressor", "Air Compressors");
-        add("fogged.configuration.compressor.tooltip", "Air compressors and the sealed rooms they hold: how much room a compressor keeps, how fast it fills it, and what it runs on.");
-        cfg("compressorVolumePerFace", "Room Per Compressor",
-                "Blocks of room one compressor holds at full power. Several in one room add up. Bigger rooms count as leaking.");
+        add("fogged.configuration.compressor.tooltip", "Air compressors and the rooms they pump: how fast they fill them, how fast a hole lets the air out, and what they run on.");
         cfg("compressorFillRate", "Fill Rate Per Compressor",
-                "Blocks per second one compressor pressurizes, at full power; one intake supplies just this much. Several in one room add up.");
+                "Blocks of air per second one compressor pumps in, at full power; one intake supplies just this much. Several in one room add up. A full room keeps its air without power.");
         cfg("intakeFilters", "Intake Filters",
                 "What an air intake takes as a filter, and how many blocks of murk it cleans before it clogs: item id or #tag, '=', capacity. Full blocks only.");
         cfg("intakeFilterCleanRate", "Filter Cleaning In Clean Air",
                 "Blocks of murk a filter sheds per second out of the murk, in an intake or set down as a block. A clogged filter clears again. 0 = never.");
-        cfg("compressorDrainRate", "Air Loss",
-                "Blocks of a room's air lost per second with no clean air coming in, or too big for its compressors. Redstone vents ten times as fast. 0 = kept.");
-        cfg("compressorBreachStall", "Breach Stall",
-                "Seconds a breach stalls a room's compressors at the least. Doubles with the air lost, up to ten minutes. Stalled, they pump nothing. Slow venting costs nothing. 0 = none.");
-        cfg("compressorBreachStallDoubling", "Breach Stall Doubling",
-                "Blocks of air lost in a breach that double its stall. At the defaults: 100 blocks 20 s, 300 blocks 80 s, 600 or more ten minutes.");
+        cfg("airLeakRate", "Air Lost Through A Hole",
+                "Blocks of air per second that go out of a room or pocket through a hole below its air line, until the line is up at the hole -- or, open in its roof, until all of it has gone.");
         cfg("intakeDuctLossPercent", "Flow Lost Per Duct",
                 "Percent of an intake's flow lost for each duct between it and its compressor. Compounds.");
-        cfg("compressorHoldFePerBlock", "FE To Hold, Per Block",
-                "FE an FE compressor spends per tick for each block of room it holds. Short of it, it holds that share.");
         cfg("compressorFilterFePerBlock", "FE To Filter, Per Block",
-                "FE an FE compressor spends once for each block of room it pumps the murk out of.");
-        cfg("kineticStressPerBlock", "Stress Per Block",
-                "Stress (SU) a kinetic air compressor puts on its network per block of room it holds, at any speed. Filling costs four times as much.");
+                "FE an FE compressor spends for each block of air it pumps in. A full room costs nothing.");
+        cfg("kineticStress", "Stress While Pumping",
+                "Stress (SU) a kinetic air compressor puts on its network while it pumps, at any speed. None once its room is full.");
         cfg("airtightGraceSeconds", "Air Carried Out Of A Room",
                 "Seconds a player keeps breathing a sealed room's air after leaving it. It fades out, so doorways and swinging doors don't flicker the air bar. 0 = none.");
         cfg("enableAirPockets", "Trapped Air Pockets",

@@ -21,6 +21,9 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
 uniform vec3 ColumnInfo;    // their corner, camera-relative, and edge (0 when none)
+uniform sampler2D Sampler10; // the wells' floors, a block column to a texel (ClearWells)
+uniform vec4 WellInfo;       // its corner (camera-relative), edge (0: none), and the Y a floor of 0 stands for
+uniform float WellTop;       // the murk's top layer's top, in the same Y frame
 uniform float ColumnTop;    // camera-relative height of the top of the murk's top layer of blocks
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform int ShipCount;      // how many of them, up to 4
@@ -56,11 +59,17 @@ uniform float LightDepth;   // blocks under the surface the murk's light is dimm
 uniform sampler2D Sampler3; // sealed rooms' air in the world about the camera, a bit a block (MurkAirMask)
 uniform vec4 AirInfo;       // its corner, camera-relative, and edge (0 when it holds none)
 uniform sampler2D Sampler7; // the same for the rooms on ships, in each ship's square (ShipRooms)
-uniform int SphereCount;    // breathing spheres about, up to 16
+uniform int SphereCount;    // the nearest breathing spheres, up to 16 (the rest: FarAir)
 uniform float Spheres[64];  // centre (camera-relative) and radius of each
 uniform vec3 WorldTexel;    // the camera's place within its block, to keep a dither on the world's grid
 uniform vec3 AirBoxMin;     // the box the world's rooms' air lies in, camera-relative (empty: min > max)
 uniform vec3 AirBoxMax;
+uniform sampler2D Sampler11; // the coarser clear air (FarAir)
+uniform float FarAir[12];   // its three boxes: corner (camera-relative), and 1 when it holds any air
+uniform vec3 FarBoxMin;     // the box all of it lies in, camera-relative (empty: min > max)
+uniform vec3 FarBoxMax;
+uniform vec3 WellBoxMin;    // the box all the wells lie in, camera-relative (empty: min > max)
+uniform vec3 WellBoxMax;
 uniform float ShipBoxes[24]; // the same for each ship room, in the world: min xyz, max xyz
 uniform float ShipPeel;      // 1: the ship rooms' air is in Sampler8 and Sampler9 (ShipPeel), not ShipCount's lookup
 uniform sampler2D Sampler8;  // per pixel, the depth its line of sight goes into a ship room's air
@@ -256,6 +265,20 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
         }
         vec2 r = rayBox(dir, vec3(ShipBoxes[i * 6], ShipBoxes[i * 6 + 1], ShipBoxes[i * 6 + 2]),
                 vec3(ShipBoxes[i * 6 + 3], ShipBoxes[i * 6 + 4], ShipBoxes[i * 6 + 5]));
+        if (r.x < r.y) {
+            ea = min(ea, r.x);
+            eb = max(eb, r.y);
+        }
+    }
+    {
+        vec2 r = rayBox(dir, FarBoxMin, FarBoxMax);
+        if (r.x < r.y) {
+            ea = min(ea, r.x);
+            eb = max(eb, r.y);
+        }
+    }
+    {
+        vec2 r = rayBox(dir, WellBoxMin, WellBoxMax);
         if (r.x < r.y) {
             ea = min(ea, r.x);
             eb = max(eb, r.y);

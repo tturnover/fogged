@@ -1,5 +1,7 @@
 // The clear air the volumetric murk is marched around (murk_composite.fsh): sealed rooms' air in the
-// world (MurkAirMask), on Sable ships (ShipRooms), and nozzle filters' breathing spheres. Needs, declared
+// world (MurkAirMask), on Sable ships (ShipRooms), nozzle filters' breathing spheres, and the wells
+// fog_clearing blocks hold open (fogged_columns.glsl, included before this); and, coarser, what of
+// those the exact paths leave out (FarAir: Sampler11, FarAir[12]). Needs, declared
 // by the includer: Sampler3 and AirInfo (the world's rooms), PocketCount and Pockets (the air pockets'
 // lines), SphereCount and Spheres, WorldTexel (see fogged_airSphere), and peelIn and peelOut (the ship
 // rooms' stretch of this line of sight, from ShipPeel). Include after fogged_shipcells.glsl (the ships') and fogged_dither.glsl.
@@ -66,6 +68,25 @@ bool fogged_airSphere(vec3 p) {
     return false;
 }
 
+// In clear air FarAir holds at a coarser detail: the spheres past the nearest 16, and rooms' air
+// outside the fine box. Three nested boxes about the camera, cells 2, 4 and 8 blocks on a side, a bit a
+// cell packed as the fine box's, side by side in Sampler11; the finest box the point is in answers.
+bool fogged_farAir(vec3 p) {
+    for (int k = 0; k < 3; k++) {
+        if (FarAir[k * 4 + 3] < 0.5) {
+            return false;
+        }
+        float c = exp2(float(k + 1));
+        vec3 q = floor((p - vec3(FarAir[k * 4], FarAir[k * 4 + 1], FarAir[k * 4 + 2])) / c);
+        if (q.x < 0.0 || q.y < 0.0 || q.z < 0.0 || q.x >= 128.0 || q.y >= 64.0 || q.z >= 128.0) {
+            continue;
+        }
+        int y = int(q.y);
+        return fogged_bit(texelFetch(Sampler11, ivec2((k * 128 + int(q.x)) * 2 + (y >> 5), int(q.z)), 0), y & 31);
+    }
+    return false;
+}
+
 // Along this pixel's line of sight through a ship room's air, as ShipPeel found it (peelIn, peelOut).
 bool fogged_peelAir(vec3 p) {
     float t = length(p);
@@ -73,5 +94,7 @@ bool fogged_peelAir(vec3 p) {
 }
 
 bool fogged_air(vec3 p) {
-    return fogged_worldAir(p) || fogged_shipCell(p) || fogged_peelAir(p) || fogged_airSphere(p);
+    return fogged_worldAir(p) || fogged_shipCell(p) || fogged_peelAir(p) || fogged_airSphere(p)
+            || p.y >= fogged_wellFloor(p.xz) // a fog_clearing well (fogged_columns.glsl)
+            || fogged_farAir(p);
 }

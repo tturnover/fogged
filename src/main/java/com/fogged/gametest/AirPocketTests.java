@@ -1,7 +1,6 @@
 package com.fogged.gametest;
 
 import com.fogged.AirPockets;
-import com.fogged.AirtightRooms;
 import com.fogged.Config;
 import com.fogged.FogBand;
 import com.fogged.Fogged;
@@ -107,8 +106,8 @@ public final class AirPocketTests {
                             "bell squeezed to " + full + ", expected below 1 and not under " + floor);
                     Vec3 above = new Vec3(bellTop.getX() + 0.5, p.line() + 0.2, bellTop.getZ() + 0.5);
                     Vec3 below = new Vec3(bellTop.getX() + 0.5, p.line() - 0.2, bellTop.getZ() + 0.5);
-                    check(AirtightRooms.isBreathable(level, above), "no air just over the bell's line");
-                    check(!AirtightRooms.isBreathable(level, below), "air just under the bell's line");
+                    check(AirPockets.isBreathable(level, above), "no air just over the bell's line");
+                    check(!AirPockets.isBreathable(level, below), "air just under the bell's line");
 
                     AirPockets.Pocket q = AirPockets.at(level, boxMid);
                     check(q != null, "no pocket in the sealed box (box chunk " + new net.minecraft.world.level.ChunkPos(boxMid)

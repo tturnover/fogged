@@ -6,6 +6,9 @@ uniform sampler2D Sampler0; // world-space waterline map (R = solid/entity dist,
 uniform sampler2D Sampler1; // the baked noise fields (NoiseField); see fogged_field_sample.glsl
 uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
 uniform vec3 ColumnInfo;    // their corner (anchored as WorldOffset) and edge, 0 when none
+uniform sampler2D Sampler10; // the wells' floors, a block column to a texel (ClearWells)
+uniform vec4 WellInfo;       // its corner (anchored as WorldOffset), edge (0: none), and the Y a floor of 0 stands for
+uniform float WellTop;       // the murk's top layer's top, in the same Y frame
 // 1 while drawing the murk's surface at a sealed room's air line (RoomSurfaces) rather than the plane:
 // each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
 uniform float LocalSurface;
@@ -66,6 +69,10 @@ uniform float MaskPass;     // 1 on the second draw that keeps DH's vanilla fade
 
 in vec4 vertexColor;
 in vec2 worldXZ;
+in vec2 noiseXZ;
+in vec2 localXZ; // the surface's own grid: the world's, or a ship's (fog_plane.vsh)
+uniform mat4 ShipLocal; // camera-relative world to a ship's grid, and back (FogPlaneRenderer.shipLocal)
+uniform mat4 ShipWorld;
 in vec3 relPos;
 
 out vec4 fragColor;
@@ -101,6 +108,7 @@ const float FOAM_STEPS = 4.0;
 #moj_import <fogged:fogged_dither.glsl>
 
 // Room air up through the surface (fogged_columnDepth -- see fogged_columns.glsl).
+#define FOGGED_HOLE_RING
 #moj_import <fogged:fogged_columns.glsl>
 #moj_import <fogged:fogged_ships.glsl>
 #moj_import <fogged:fogged_shipcells.glsl>
@@ -160,6 +168,8 @@ bool inShipPeel() {
     return gl_FragCoord.z > texture(Sampler8, uv).r && gl_FragCoord.z < texture(Sampler9, uv).r;
 }
 
+#moj_import <fogged:fogged_flow.glsl>
+
 void main() {
     if (MaskPass > 0.5) {
         fragColor = vec4(0.0);
@@ -207,18 +217,42 @@ void main() {
     // FoamWidth. World-space, so it never flickers with view angle (see fogged_foam.glsl for the
     // pixel snap and how the two rings combine).
     vec3 wl; // R = crossing dist, G = plant dist, B = near-surface dist; also DebugView 5
+    // What the soft edge below dissolves against: something crossing the surface. A room's, a well's or a
+    // ship room's surface ends at its own walls, and there is nothing to soften -- the foam rings them
+    // whole -- so only what crosses it further in than its own edge counts.
+    float crossing;
     if (LocalSurface > 1.5) {
         // A ship room's face: its place in its own block rides in the vertex colour (the face is turned
         // with the ship, so the world's grid is not its own), and its colour in ColorModulator.
         vec2 f = min(floor(vertexColor.rg * FoamPixelsPerBlock) + 0.5, FoamPixelsPerBlock - 0.5) / FoamPixelsPerBlock;
         wl = vec3(localEdgeDist(f, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
+        crossing = 0.0;
+        if (vertexColor.b < 0.5) {
+            // The foam map was taken at this surface's height over each column (WaterlineMap,
+            // MurkSurfaces): it rings what crosses it, and dithers the edge, as the open surface's.
+            // Read at the middle of this pixel on the ship's grid, so the map's foam pixelates on the
+            // ship's blocks, turned with it, and not on the world's.
+            vec3 lp = (ShipLocal * vec4(relPos, 1.0)).xyz;
+            vec2 snapped = (floor(lp.xz * FoamPixelsPerBlock) + 0.5) / FoamPixelsPerBlock;
+            vec3 rel = (ShipWorld * vec4(snapped.x, lp.y, snapped.y, 1.0)).xyz;
+            vec3 map = fogged_waterline(rel.xz + (worldXZ - relPos.xz));
+            crossing = map.r < wl.r - 0.5 / WaterlineMaxDist ? fogged_nearCrossing(map) : 0.0;
+            wl = min(wl, map);
+        }
         color = ColorModulator;
     } else if (LocalSurface > 0.5) {
         vec2 p = fogged_pixelSnap(worldXZ) + 0.5 / FoamPixelsPerBlock;
         wl = vec3(localEdgeDist(p - floor(p), int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
+        vec3 map = fogged_waterline(worldXZ); // the foam map, taken at its height (MurkSurfaces)
+        crossing = map.r < wl.r - 0.5 / WaterlineMaxDist ? fogged_nearCrossing(map) : 0.0;
+        wl = min(wl, map);
         color.a = ColorModulator.a;
     } else {
         wl = fogged_waterline(worldXZ);
+        crossing = fogged_nearCrossing(wl);
+        // The edge of a hole in it -- a well, or a sealed room's air up through it: rung whole, as a
+        // room's surface is at its walls. Only near one is it looked for (fogged_nearHole).
+        wl = fogged_withHoles(wl, worldXZ);
     }
     float edge = fogged_foamEdge(wl);
     if (lod) {
@@ -228,15 +262,44 @@ void main() {
     // Surface spots: low-frequency world-space noise blobs, on the same pixel grid as the foam, that
     // fade in/out in place (fogged_spotField) -- a texel of the baked field (NoiseField) wherever it
     // reaches, evaluated in place beyond.
-    float s = fogged_fields(fogged_pixelSnap(worldXZ), WispScale).g;
+    float s = fogged_fields(fogged_pixelSnap(noiseXZ), WispScale).g;
     // Map onto the two lowest foam bands only (0.25/0.50) so a spot reads as foam not next to an edge.
     float t = smoothstep(0.45, 0.70, s);
     float lum = ceil(t * 2.0) / 4.0;
     lum *= FoamColor.a; // same foam strength the edge foam uses
+    if (LocalSurface > 1.5 && vertexColor.b > 0.5) {
+        // A standing side of a ship room's surface, where it steps down (FogPlaneRenderer.shipSides):
+        // the fog pouring over the step (fogged_flow.glsl), its lines brightest at the top, where it
+        // comes over, and fading into the plane's colour down it. noiseXZ is across it and up it here
+        // (fog_plane.vsh); vertexColor.g how far down it, 0 at the top.
+        // Between the lines it shades from the plane above's pixel at its top edge to the plane below's
+        // at its foot, so it meets each without a seam: the spots, the same on both (they are read
+        // over the ground), and below the foam the plane at the foot rings its wall with, a pixel off it.
+        float down = vertexColor.g;
+        float spot = ceil(smoothstep(0.45, 0.70, fogged_fields(fogged_pixelSnap(localXZ), WispScale).g) * 2.0) / 4.0;
+        float footEdge = fogged_foamEdge(vec3(0.5 / FoamPixelsPerBlock / WaterlineMaxDist, 1.0, 1.0));
+        float rung = ceil(footEdge * footEdge * (3.0 - 2.0 * footEdge) * FOAM_STEPS) / FOAM_STEPS;
+        float foot = max(spot, rung);
+        // A well's side up to the open surface (alpha 1) meets it where it rings the hole: foam at the top too.
+        float head = LocalSurface > 2.5 && vertexColor.a > 0.5 ? foot : spot;
+        float between = mix(head, foot, down);
+        // A line leaves the top bright, where the fog comes over, and lands on the foot's own colour.
+        // A well's sides stand on the world's grid, and noiseXZ is across and up them. A ship's are turned
+        // with the ship: their lines go by its own grid -- where along its line the side starts and its
+        // row, over half the blue (ShipRooms.sideCode), and the place across and down it in red and green.
+        vec2 q = noiseXZ;
+        if (LocalSurface < 2.5) {
+            int code = int(vertexColor.b * 255.0 + 0.5) - 128;
+            q = vec2(float(code / 4) + vertexColor.r, float(code - (code / 4) * 4) + 1.0 - vertexColor.g);
+        }
+        float flow = fogged_flowLines(q, down, FoamPixelsPerBlock, NoiseTime);
+        float line = mix(max(0.9, head), foot, down) * flow;
+        lum = ceil(max(between, line) * FOAM_STEPS) / FOAM_STEPS * FoamColor.a;
+    }
     // Past a few blocks to the pixel the spots are finer than the screen can show and only shimmer.
     // The near view never gets there, so this is only ever the view over LODs.
     if (LodActive > 0.5) {
-        lum *= 1.0 - smoothstep(1.0, 4.0, length(fwidth(worldXZ)));
+        lum *= 1.0 - smoothstep(1.0, 4.0, length(fwidth(noiseXZ)));
     }
 
     // Base that the foam and spots blend up from. Kept near the full plane colour: the plane is
@@ -303,7 +366,7 @@ void main() {
     // The occlusion fade is confined to where the map says something crosses (fogged_nearCrossing):
     // the depth gap alone cannot tell a block's face just under the surface next to its silhouette
     // from a block lying wholly beneath it, and the second used to show through as a ghost.
-    float occlusion = mix(1.0, fogged_softOcclusion(), fogged_nearCrossing(wl));
+    float occlusion = mix(1.0, fogged_softOcclusion(), crossing);
     float opacity = occlusion * (1.0 - hole) * fade;
 
     // Debug views replace the plane wholesale, always fully opaque so nothing shows through.

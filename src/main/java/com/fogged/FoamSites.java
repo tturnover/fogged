@@ -53,6 +53,7 @@ final class FoamSites {
     // a scan taken over a different set of rows is wrong everywhere, so it is thrown away.
     private static int cachedBandLow = Integer.MIN_VALUE;
     private static int cachedBandHigh = Integer.MIN_VALUE;
+    private static int cachedWellsVersion = Integer.MIN_VALUE;
 
     private FoamSites() {
     }
@@ -70,13 +71,15 @@ final class FoamSites {
                      ParticleOptions foam, RandomSource rnd) {
         int low = WaterlineMap.bandLow(surfaceY, band);
         int high = WaterlineMap.bandHigh(surfaceY, band);
-        if (boundaryY != cachedBoundaryY || low != cachedBandLow || high != cachedBandHigh) {
+        if (boundaryY != cachedBoundaryY || low != cachedBandLow || high != cachedBandHigh
+                || MurkSurfaces.version() != cachedWellsVersion) {
             // The boundary moved a whole block, or the band grew, shrank or slid onto another row:
             // either way every cached waterline was taken over the wrong set of rows.
             cache.clear();
             cachedBoundaryY = boundaryY;
             cachedBandLow = low;
             cachedBandHigh = high;
+            cachedWellsVersion = MurkSurfaces.version(); // a well's floor is surface the scan reads too
         }
         int reach = reach(level);
         scanSome(level, cam, boundaryY, surfaceY, band, reach);
@@ -131,8 +134,6 @@ final class FoamSites {
         int baseX = chunkX << 4;
         int baseZ = chunkZ << 4;
 
-        int bandLow = WaterlineMap.bandLow(surfaceY, band);
-        int bandHigh = WaterlineMap.bandHigh(surfaceY, band);
 
         // How strongly each column blocks the surface, over the chunk plus a one-block border so a
         // column on the chunk edge can see the neighbour it borders without a second lookup per side.
@@ -144,11 +145,14 @@ final class FoamSites {
             for (int x = -1; x <= 16; x++) {
                 // The boundary row first, at full weight; then the rest of the band, and only while a
                 // row could still raise the answer -- a full-weight hit ends the column outright.
+                // Each column at its own surface, as the foam map takes it (WaterlineMap.reseedColumn).
+                double sy = MurkSurfaces.at(baseX + x + 0.5, baseZ + z + 0.5, MurkSurfaces.eyeY(), surfaceY);
+                int by = sy == surfaceY ? boundaryY : Mth.floor(sy);
                 float w = 0.0F;
-                for (int y = bandLow; y <= bandHigh && w < 1.0F; y++) {
-                    float rowWeight = y == boundaryY
+                for (int y = WaterlineMap.bandLow(sy, band); y <= WaterlineMap.bandHigh(sy, band) && w < 1.0F; y++) {
+                    float rowWeight = y == by
                             ? 1.0F
-                            : WaterlineMap.bandFalloff(WaterlineMap.rowGap(surfaceY, y), band);
+                            : WaterlineMap.bandFalloff(WaterlineMap.rowGap(sy, y), band);
                     if (rowWeight <= w) {
                         continue;
                     }
@@ -223,11 +227,12 @@ final class FoamSites {
             if (Math.abs(wx - cam.x) > reach || Math.abs(wz - cam.z) > reach) {
                 continue;
             }
-            if (AirtightView.inRoom(BlockPos.containing(wx, surfaceY + 0.05, wz))
-                    || AirtightView.surfaceOverRoom(level, wx, wz)) {
+            double sy = MurkSurfaces.at(wx, wz, MurkSurfaces.eyeY(), surfaceY);
+            if (sy == surfaceY && (AirtightView.inRoom(BlockPos.containing(wx, sy + 0.05, wz))
+                    || AirtightView.surfaceOverRoom(level, wx, wz))) {
                 continue; // a sealed room's air throws no murk
             }
-            level.addParticle(foam, wx, surfaceY + 0.05, wz, 0.0, 0.0, 0.0);
+            level.addParticle(foam, wx, sy + 0.05, wz, 0.0, 0.0, 0.0);
         }
     }
 }

@@ -590,52 +590,27 @@ public class Config {
 
     // ==== common [compressor] : air compressors and the sealed rooms they hold ====
     static {
-        COMMON.comment("Air compressors: set one into the wall of a sealed room, outlet in, with an air intake",
-                "on its back (or ducted to it) drawing from outside the murk or through a wool filter, and it",
-                "pumps the murk out. Duct cells count as room. The room fills from the outlet outward and is",
-                "breathable wherever the air has reached; a leak, or a room too big to hold, floods it.",
-                "A wall seals where a block's collision shape covers the whole face between two cells.");
+        COMMON.comment("Air compressors: set one into the wall of a room, outlet in, with an air intake on its",
+                "back (or ducted to it) drawing from outside the murk or through a wool filter, and it pumps",
+                "air in. A room keeps the air it has, powered or not; only a hole lets it out, a little at a",
+                "time, down to the hole. A wall seals where a block's collision shape covers the whole face",
+                "between two cells. The biggest room that holds air is pocketMaxVolume.");
         COMMON.push("compressor");
     }
 
-    public static final ModConfigSpec.IntValue COMPRESSOR_VOLUME = COMMON
-            .comment("Blocks of room one compressor holds at full power; several opening into one room add",
-                    "up (two hold 200 at the default). A room bigger than the compressors hold",
-                    "keeps air in its top, down as far as they reach; only the space under the murk's",
-                    "surface counts.")
-            .defineInRange("compressorVolumePerFace", 100, 8, 1_000_000);
-
     public static final ModConfigSpec.IntValue COMPRESSOR_FILL_RATE = COMMON
-            .comment("Blocks of room one compressor pressurizes per second, scaled by power like the",
-                    "volume. The room is breathable wherever the air has reached so far. One intake supplies",
+            .comment("Blocks of air one compressor pumps into its room per second, at full power. Bigger",
+                    "rooms take longer to fill, deeper ones longer still: the murk's weight squeezes the air",
+                    "a room needs to push it out. Several compressors in one room add up. One intake supplies",
                     "just this much air: one intake to a compressor fills at full speed (less for ducts",
                     "between, intakeDuctLossPercent, and through a filter for depth, depthScalingPercent).")
             .defineInRange("compressorFillRate", 80, 1, 100_000);
 
-    public static final ModConfigSpec.DoubleValue COMPRESSOR_DRAIN_RATE = COMMON
-            .comment("Blocks of a sealed room's air lost per second when no clean air comes in -- no intake,",
-                    "intakes in the murk unfiltered, filters clogged -- or while it is too big for its",
-                    "compressors. A redstone signal stopping them vents it ten times as fast, to cycle an",
-                    "airlock. Always farthest from the outlet first; the room fills back up after.",
-                    "0 = the room keeps its air for as long as its compressors run.")
-            .defineInRange("compressorDrainRate", 2.0, 0.0, 100_000.0);
-
-    /** How much faster a redstone stop vents a room than it drains starved of air. */
-    public static final double VENT_FACTOR = 10.0;
-
-    public static final ModConfigSpec.DoubleValue COMPRESSOR_BREACH_STALL = COMMON
-            .comment("Seconds a breach stalls a room's compressors at the least: a door opened onto the murk, a",
-                    "wall broken, a ship lifted off the room it roofed. The stall doubles for every",
-                    "compressorBreachStallDoubling blocks of air the room held when it went, up to ten minutes.",
-                    "Stalled, they pump nothing, and the room cannot be filled again until they have spooled",
-                    "back up. Air let out slowly costs nothing -- a room starved of air, or vented by redstone",
-                    "like an airlock. 0 = a breach costs nothing.")
-            .defineInRange("compressorBreachStall", 10.0, 0.0, 600.0);
-
-    public static final ModConfigSpec.IntValue COMPRESSOR_BREACH_STALL_DOUBLING = COMMON
-            .comment("Blocks of air lost in a breach that double its stall. At the defaults a 100 block room",
-                    "stalls 20 seconds, 300 blocks 80 seconds, and 600 or more the full ten minutes.")
-            .defineInRange("compressorBreachStallDoubling", 100, 1, 1_000_000);
+    public static final ModConfigSpec.DoubleValue AIR_LEAK_RATE = COMMON
+            .comment("Blocks of air per second that go out of a room or pocket through a hole below its air",
+                    "line, until the line is up at the hole -- or, with a hole in its roof or open to the",
+                    "air, until all of it has gone. A compressor cannot hold air below a hole.")
+            .defineInRange("airLeakRate", 4.0, 0.01, 100_000.0);
 
     public static final ModConfigSpec.DoubleValue INTAKE_DUCT_LOSS = COMMON
             .comment("Percent of an intake's flow lost for every air duct between it and its compressor.",
@@ -722,23 +697,16 @@ public class Config {
         return -1;
     }
 
-    public static final ModConfigSpec.DoubleValue COMPRESSOR_HOLD_FE = COMMON
-            .comment("FE an FE compressor spends per tick for every block of room it holds. A room of",
-                    "1000 blocks at 0.5 costs 500 FE a tick. One that cannot be paid in full holds that share",
-                    "of its room, and lets the room go when it is too big for what is left.")
-            .defineInRange("compressorHoldFePerBlock", 0.5, 0.0, 1000.0);
-
     public static final ModConfigSpec.DoubleValue COMPRESSOR_FILTER_FE = COMMON
-            .comment("FE an FE compressor spends, once, for every block of room it pumps the murk out of.",
-                    "Filling stops while it cannot pay, and carries on when it can.")
+            .comment("FE an FE compressor spends for every block of air it pumps in. Holding the air costs",
+                    "nothing: a full room draws no power. Pumping stops while it cannot pay.")
             .defineInRange("compressorFilterFePerBlock", 2.0, 0.0, 100000.0);
 
-    public static final ModConfigSpec.DoubleValue KINETIC_STRESS_PER_BLOCK = COMMON
-            .comment("Stress (SU) a kinetic air compressor puts on its network for every block of room it",
-                    "holds -- the same at any speed: a 1000-block room at 0.5 costs 500 SU. Filling a room",
-                    "costs four times holding it, so the load drops once the room is full. It runs at",
-                    "Create's medium speed or faster, and not at all below. Only with Create installed.")
-            .defineInRange("kineticStressPerBlock", 0.5, 0.0, 1000.0);
+    public static final ModConfigSpec.DoubleValue KINETIC_STRESS = COMMON
+            .comment("Stress (SU) a kinetic air compressor puts on its network while it pumps -- the same at",
+                    "any speed -- and none once its room is full. It runs at Create's medium speed or faster,",
+                    "and not at all below. Only with Create installed.")
+            .defineInRange("kineticStress", 256.0, 0.0, 1_000_000.0);
 
     public static final ModConfigSpec.DoubleValue AIRTIGHT_GRACE = COMMON
             .comment("Seconds a player keeps breathing a sealed room's air after leaving it -- out of the",

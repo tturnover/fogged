@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.fogged.block.AirCompressorCore;
+
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import net.minecraft.commands.CommandSourceStack;
@@ -26,10 +28,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * Debug view of the airtight rooms: {@code /fogged airtight} toggles it for the player who runs it.
- * Rooms live only on the server ({@link AirtightRooms}), so while it is on the server sends that
- * player a {@link Snapshot} of every room whose compressor is near them -- each room's cells, state
- * and leak path -- whenever any of it changes, and the client draws them
+ * Debug view of the air bodies: {@code /fogged airtight} toggles it for the player who runs it. Bodies
+ * live only on the server ({@link AirPockets}), so while it is on the server sends that player a
+ * {@link Snapshot} of every body near them -- the cells its air reaches, whether it is full or going,
+ * and the way out of one that is -- whenever any of it changes, and the client draws them
  * ({@code AirtightDebugRenderer}). Only the players who asked are sent anything.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
@@ -42,7 +44,10 @@ public final class AirtightDebug {
     /** Cells sent per room at most, so a debug packet can never be the one that is too big. */
     private static final int MAX_CELLS = 65_536;
 
-    /** One room as the debug view sees it. Cells and the leak path are packed block positions. */
+    /**
+     * One body as the debug view sees it: a cell of it, a compressor state for its colour, its size and
+     * the room its air fills, in blocks. Cells and the leak path are packed block positions.
+     */
     public record Room(long anchor, int state, int volume, int capacity, long[] cells, long[] leak) {
         static Room read(FriendlyByteBuf buf) {
             return new Room(buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
@@ -102,7 +107,7 @@ public final class AirtightDebug {
                         AirtightSync.send(player, new Snapshot(List.of()));
                     }
                     ctx.getSource().sendSuccess(() -> Component.literal(on
-                            ? "Airtight debug view on: green sealed, yellow pressurizing, red the way to a leak."
+                            ? "Airtight debug view on: the air of each body near you -- green full, yellow not full, red going out (and the way it goes)."
                             : "Airtight debug view off."), false);
                     return 1;
                 });
@@ -120,17 +125,23 @@ public final class AirtightDebug {
             }
             List<Room> rooms = new ArrayList<>();
             long print = player.level().dimension().location().hashCode();
-            for (AirtightRooms.Space s : AirtightRooms.near(player.level(), player.blockPosition(), RANGE)) {
-                long[] cells = s.cells().toLongArray();
+            for (AirPockets.Pocket p : AirPockets.near(player.level(), player.blockPosition(), RANGE)) {
+                long[] cells = p.airCells();
                 if (cells.length > MAX_CELLS) {
                     cells = java.util.Arrays.copyOf(cells, MAX_CELLS);
                 }
-                long[] leak = s.leakPath;
-                rooms.add(new Room(s.anchor.asLong(), s.state, s.volume, s.capacity, cells, leak));
-                print = print * 31 + s.anchor.asLong();
-                print = print * 31 + s.state;
-                print = print * 31 + s.volume;
-                print = print * 31 + s.capacity;
+                long[] leak = p.leaking() ? p.leakPath() : new long[0];
+                // Coloured as a compressor's state would be: going, full, or not full.
+                int state = (p.leaking() ? AirCompressorCore.State.LEAK
+                        : p.fullness() >= 0.999 ? AirCompressorCore.State.SEALED
+                        : AirCompressorCore.State.PRESSURIZING).ordinal();
+                int volume = p.cells().size();
+                int air = (int) Math.round(p.airVolume());
+                rooms.add(new Room(p.anchor().asLong(), state, volume, air, cells, leak));
+                print = print * 31 + p.id();
+                print = print * 31 + state;
+                print = print * 31 + volume;
+                print = print * 31 + air;
                 print = print * 31 + cells.length;
                 print = print * 31 + java.util.Arrays.hashCode(leak);
             }

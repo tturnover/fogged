@@ -7,7 +7,10 @@ import com.fogged.Fogged;
 import com.fogged.block.AirCompressorBlock;
 import com.fogged.block.AirCompressorIntakeBlock;
 import com.fogged.block.AirDuctBlock;
+import com.fogged.block.FogClearingBlock;
+import com.fogged.block.FogDepthBlock;
 import com.fogged.block.FogDetectorBlock;
+import com.fogged.block.MarkerBlockItem;
 import com.fogged.block.FogDetectorExtensionBlock;
 import com.fogged.block.NozzleFilterBlock;
 
@@ -100,7 +103,28 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()); // a tube, not a cube: neighbours must still draw their faces
 
+    // Fog clearer: an invisible marker, like vanilla's light block, holding an upright well of air open
+    // in the murk about its block column, its radius (4..128) cycled by clicking it; the depth marker
+    // under it sets the well's floor. Both can be put in the air. See FogClearingBlock / FogDepthBlock.
+    public static final DeferredBlock<FogClearingBlock> FOG_CLEARING =
+            registerMarker("fog_clearing", FogClearingBlock::new);
+    public static final DeferredBlock<FogDepthBlock> FOG_DEPTH =
+            registerMarker("fog_depth", FogDepthBlock::new);
+
     // ------------------------------------------------------------------------
+
+    // As vanilla's light block: in place of air, unbreakable but by a creative player, dropping nothing.
+    private static <T extends Block> DeferredBlock<T> registerMarker(String name, Function<BlockBehaviour.Properties, T> factory) {
+        DeferredBlock<T> block = BLOCKS.registerBlock(name, factory, BlockBehaviour.Properties.of()
+                .replaceable()
+                .strength(-1.0F, 3600000.8F)
+                .mapColor(MapColor.NONE)
+                .noLootTable()
+                .noOcclusion()
+                .noCollission());
+        ModItems.ITEMS.registerItem(name, props -> new MarkerBlockItem(block.get(), props), new Item.Properties());
+        return block;
+    }
 
     /**
      * Registers a block and its matching simple {@link BlockItem} in one call.

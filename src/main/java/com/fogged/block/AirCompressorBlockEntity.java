@@ -23,8 +23,8 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 /**
  * The FE air compressor's block entity: an {@link AirCompressorCore} paid for in FE.
  *
- * <p>A room costs {@link Config#COMPRESSOR_HOLD_FE} per block per tick to hold, and
- * {@link Config#COMPRESSOR_FILTER_FE} per block, once, to fill. The FE comes in through the four sides
+ * <p>Pumping costs {@link Config#COMPRESSOR_FILTER_FE} per block of air pumped; holding a room's air
+ * costs nothing. The FE comes in through the four sides
  * -- not the intake or the outlet -- of any member of the unit, into the one store the controller keeps
  * -- which holds no reserve: it takes in only what the next tick will use (see {@link Battery}), so it
  * runs straight off its supply and stops when the supply does. A unit short of its holding cost runs at
@@ -34,8 +34,6 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
 
     private final Battery energy = new Battery();
     private final AirCompressorCore core;
-    // Holding is paid in fractions of an FE a tick; what is owed carries over rather than rounding away.
-    private double owed;
     // FE spent this tick, and its running average: what the goggles show as the draw.
     private int spentThisTick;
     private float draw;
@@ -75,33 +73,12 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
         return core.controller().blockEntity() instanceof AirCompressorBlockEntity c ? c.energy : energy;
     }
 
-    // Pays from the controller's store. Holding first, a tick's worth of fractions at a time.
+    // Pays from the controller's store, for each block of air pumped.
     private final class FeDrive implements AirCompressorCore.Drive {
+        // On while FE is offered; what it pumps is paid for block by block (filter).
         @Override
-        public float hold(List<BlockPos> members, int heldBlocks) {
-            double need = heldBlocks * Config.COMPRESSOR_HOLD_FE.get();
-            if (need <= 0.0) {
-                return energy.getEnergyStored() > 0 ? 1.0F : 0.0F; // nothing to hold: on while charged
-            }
-            int stored = energy.getEnergyStored();
-            if (stored <= 0) {
-                owed = 0.0;
-                return 0.0F; // nothing to pay with: off, whatever fraction would have been due this tick
-            }
-            owed += need;
-            int whole = (int) owed;
-            int paid = Math.min(whole, stored);
-            if (paid > 0) {
-                energy.set(stored - paid);
-                spentThisTick += paid;
-                setChanged();
-            }
-            owed -= paid;
-            if (paid >= whole) {
-                return 1.0F;
-            }
-            owed = Math.min(owed, need); // a debt does not pile up past a tick's worth
-            return (float) paid / whole;
+        public float power(List<BlockPos> members) {
+            return energy.fed() ? 1.0F : 0.0F;
         }
 
         @Override
@@ -131,6 +108,7 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, AirCompressorBlockEntity be) {
+        be.energy.tick();
         be.core.serverTick();
         be.draw += (be.spentThisTick - be.draw) * 0.1F; // about a second's average
         be.spentThisTick = 0;
@@ -212,22 +190,45 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
         core.onChunkUnloaded();
     }
 
-    // What the compressor will spend next tick at most: its share of holding the room it holds or shares,
-    // and a full tick's filtering.
+    // What the compressor will spend next tick at most: a full tick's pumping.
     private int nextDemand() {
-        double hold = core.loadHeld() * Config.COMPRESSOR_HOLD_FE.get();
         double fill = Config.COMPRESSOR_FILL_RATE.getAsInt() / 20.0 * Config.COMPRESSOR_FILTER_FE.get();
-        return (int) Math.ceil(hold + fill);
+        return (int) Math.ceil(fill) + 1;
     }
 
     /**
      * Where FE comes in, at the controller. Not a store: it only takes in what the next tick will
      * spend (resized every tick by {@link #limit}), so nothing is held back and the unit runs straight
      * off its supply. Takes FE in, never hands it out.
+     *
+     * <p>A full room spends nothing, so what is in it can sit there for good: whether the unit has power
+     * is told by whether FE is still being offered, not by what is left over ({@link #fed}).
      */
     static final class Battery extends EnergyStorage {
+        // Ticks since FE was last offered, counted up by the unit's tick.
+        private int sinceOffered = Integer.MAX_VALUE;
+
         Battery() {
             super(0, Integer.MAX_VALUE, 0);
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            if (toReceive > 0) {
+                sinceOffered = 0; // offered even when full: the supply is there
+            }
+            return super.receiveEnergy(toReceive, simulate);
+        }
+
+        /** Whether FE has been offered in the last few ticks. */
+        boolean fed() {
+            return sinceOffered <= 4;
+        }
+
+        void tick() {
+            if (sinceOffered < Integer.MAX_VALUE) {
+                sinceOffered++;
+            }
         }
 
         void limit(int demand) {

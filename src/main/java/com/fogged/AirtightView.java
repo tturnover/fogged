@@ -1,19 +1,16 @@
 package com.fogged;
 
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Which blocks the local player sees in a sealed room's air, so the murk's particles -- motes, foam --
- * are not spawned there. The fog itself is left alone: a sealed room under the murk still looks it.
+ * Which blocks the local player sees in the air of a body under the murk ({@link AirPockets}), so the
+ * murk's particles -- motes, foam -- are not spawned there.
  *
- * <p>Two sets come from the server ({@link AirtightSync}): the room the player stands in
- * ({@link AirtightSync.RoomCells}, a room on a Sable ship mapped through the ship's pose each frame,
- * whose cells sit in its plot), and every other sealed room in the world near them
- * ({@link AirtightSync.NearbyCells}), so a room seen through a window is clear of them too, and the
- * rooms on Sable ships near them ({@link AirtightSync.NearbyShipRooms}), mapped like the first.
+ * <p>The server ({@link AirtightSync}) sends the bodies in the world near the player, with their air
+ * lines ({@link AirtightSync.NearbyPockets}), and the rooms on Sable ships near them
+ * ({@link AirtightSync.NearbyShipRooms}, and {@link AirtightSync.RoomCells} for the one they stand in),
+ * whose cells sit in the ship's plot and are mapped through its pose each frame.
  *
  * <p>Client only; every answer is false when nothing has been sent.
  */
@@ -24,14 +21,10 @@ public final class AirtightView {
     private static final boolean SABLE = net.neoforged.fml.ModList.get().isLoaded("sable");
 
     /**
-     * Whether world block {@code pos} is in a sealed room's air the local player knows of, or a trapped
-     * air pocket's (by its middle: over the pocket's air line).
+     * Whether world block {@code pos} is in the air of a body near the local player (by its middle: over
+     * the body's air line), or a ship's room's.
      */
     public static boolean inRoom(BlockPos pos) {
-        LongOpenHashSet nearby = AirtightSync.nearbyCells;
-        if (!nearby.isEmpty() && nearby.contains(pos.asLong())) {
-            return true;
-        }
         if (RoomAir.pocketAirAt(pos, pos.getY() + 0.5) != null) {
             return true;
         }

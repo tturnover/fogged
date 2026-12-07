@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -28,7 +29,25 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class BreatheSpheres {
 
-    private record Sphere(Vec3 center, double radius) {}
+    /**
+     * A sphere about {@code center}, or with {@code column} the well of air a {@code fog_clearing} block
+     * holds open in the murk: every block column whose middle is within {@code radius} of the clearer's,
+     * on the block grid, from {@code floor} up through the whole height of the world.
+     */
+    private record Sphere(Vec3 center, double radius, boolean column, double floor) {
+
+        boolean contains(Vec3 p) {
+            if (column) {
+                return p.y >= floor && inWell(Mth.floor(p.x) - Mth.floor(center.x), Mth.floor(p.z) - Mth.floor(center.z), radius);
+            }
+            return p.distanceToSqr(center) <= radius * radius;
+        }
+    }
+
+    /** Whether the block column {@code dx}, {@code dz} off a well's middle one is in a well of {@code radius}. */
+    public static boolean inWell(int dx, int dz, double radius) {
+        return dx * dx + dz * dz <= radius * radius;
+    }
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, Sphere>> SERVER = new ConcurrentHashMap<>();
     private static final Map<ResourceKey<Level>, Map<BlockPos, Sphere>> CLIENT = new ConcurrentHashMap<>();
@@ -39,19 +58,43 @@ public final class BreatheSpheres {
 
     /** Publish/refresh a sphere at a world-space {@code center}. A radius {@code <= 0} removes it. */
     public static void set(Level level, BlockPos pos, Vec3 center, double radius) {
+        put(level, pos, center, radius, false, 0.0);
+    }
+
+    /**
+     * Publish/refresh the well a {@code fog_clearing} block at {@code pos} holds open: {@code radius}
+     * across about its block column, from {@code floor} (world Y; negative infinity for no floor) up. A
+     * radius {@code <= 0} removes it.
+     */
+    public static void setWell(Level level, BlockPos pos, double radius, double floor) {
+        put(level, pos, Vec3.atCenterOf(pos), radius, true, floor);
+    }
+
+    private static void put(Level level, BlockPos pos, Vec3 center, double radius, boolean column, double floor) {
         if (radius <= 0.0 || center == null) {
             remove(level, pos);
             return;
         }
-        side(level).computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>())
-                .put(pos.immutable(), new Sphere(center, radius));
+        Map<BlockPos, Sphere> dim = side(level).computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
+        Sphere next = new Sphere(center, radius, column, floor);
+        Sphere was = dim.put(pos.immutable(), next);
+        if (!next.equals(was)) {
+            version++;
+        }
+    }
+
+    /** Goes up whenever a sphere or column comes, goes or changes, on either side. */
+    private static volatile int version;
+
+    public static int version() {
+        return version;
     }
 
     /** Drop a sphere (block removed / chunk unloaded / fan stopped). */
     public static void remove(Level level, BlockPos pos) {
         Map<BlockPos, Sphere> dim = side(level).get(level.dimension());
-        if (dim != null) {
-            dim.remove(pos.immutable());
+        if (dim != null && dim.remove(pos.immutable()) != null) {
+            version++;
         }
     }
 
@@ -62,7 +105,7 @@ public final class BreatheSpheres {
             return false;
         }
         for (Sphere s : dim.values()) {
-            if (point.distanceToSqr(s.center()) <= s.radius() * s.radius()) {
+            if (s.contains(point)) {
                 return true;
             }
         }
@@ -86,8 +129,8 @@ public final class BreatheSpheres {
     }
 
     /**
-     * World-space centre of the sphere nearest {@code point}, or {@code null} when none has its centre
-     * within {@code maxDist}. Used by {@link FogEscapeGoal} to pick the shelter a drowning mob runs for.
+     * World-space centre of the sphere nearest {@code point} -- for a column, its middle at
+     * {@code point}'s height -- or {@code null} when none has its centre within {@code maxDist}. Used by {@link FogEscapeGoal} to pick the shelter a drowning mob runs for.
      * The centre, not the nearest point on the surface: a mob that stops on the rim drifts back out as
      * the sphere breathes with depth, so it is aimed at the middle.
      */
@@ -99,10 +142,12 @@ public final class BreatheSpheres {
         Vec3 best = null;
         double bestSqr = maxDist * maxDist;
         for (Sphere s : dim.values()) {
-            double distSqr = point.distanceToSqr(s.center());
+            // A column's middle at the mob's own height: it runs for the column, not for the block.
+            Vec3 c = s.column() ? new Vec3(s.center().x, point.y, s.center().z) : s.center();
+            double distSqr = point.distanceToSqr(c);
             if (distSqr <= bestSqr) {
                 bestSqr = distSqr;
-                best = s.center();
+                best = c;
             }
         }
         return best;
@@ -123,22 +168,26 @@ public final class BreatheSpheres {
             if (e.getKey().equals(key)) {
                 continue;
             }
-            Sphere s = e.getValue();
-            if (point.distanceToSqr(s.center()) <= s.radius() * s.radius()) {
+            if (e.getValue().contains(point)) {
                 return true;
             }
         }
         return false;
     }
 
-    /** Every sphere the client knows of in {@code level}: its world-space centre and radius. */
-    public static void forEachClient(Level level, java.util.function.BiConsumer<Vec3, Double> out) {
+    /** What the client is told of a sphere or well (column; floor as {@link #setWell}). */
+    public interface ClientSphere {
+        void accept(Vec3 center, double radius, boolean column, double floor);
+    }
+
+    /** Every sphere and column the client knows of in {@code level}: its world-space centre and radius. */
+    public static void forEachClient(Level level, ClientSphere out) {
         Map<BlockPos, Sphere> dim = CLIENT.get(level.dimension());
         if (dim == null) {
             return;
         }
         for (Sphere s : dim.values()) {
-            out.accept(s.center(), s.radius());
+            out.accept(s.center(), s.radius(), s.column(), s.floor());
         }
     }
 

@@ -71,6 +71,16 @@ neoForge {
 
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+
+            // Unattended runs (AutoPilot): -Pautopilot=<file> drives the client from that file, and
+            // -PquickPlay=<world> opens that world straight away.
+            if (project.hasProperty('autopilot')) {
+                systemProperty 'fogged.autopilot', project.property('autopilot').toString()
+                programArguments.addAll '--width', '1600', '--height', '900'
+            }
+            if (project.hasProperty('quickPlay')) {
+                programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
+            }
         }
 
         server {

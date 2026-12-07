@@ -30,8 +30,9 @@ import net.neoforged.fml.ModList;
  *
  * <p>The cells come from the server ({@link AirtightSync.NearbyShipRooms}, and the room the player
  * stands in) in each ship's plot, and do not change as the ship moves: what does is the ship's pose,
- * taken afresh every frame. Each of up to {@link #MAX} rooms gets a {@link #TILE}-block square of one
- * texture, a texel per plot column holding the lowest and highest block of air in it; and a matrix taking
+ * taken afresh every frame. Every room's surface is drawn, however many; the nearest {@link #MAX} to the
+ * camera also get a {@link #TILE}-block square of one texture, for the exact per-block paths (the rest
+ * of their air the murk and the surface take from {@link ShipPeel}, which has no limit), a texel per plot column holding the lowest and highest block of air in it; and a matrix taking
  * a camera-relative point in the world into that square. The shaders read both (fogged_ships.glsl).
  *
  * <p>Client only, and only with Sable loaded.
@@ -42,7 +43,7 @@ final class ShipRooms {
 
     private static final boolean SABLE = ModList.get().isLoaded("sable");
 
-    /** The most ship rooms drawn about at once. Must match the shaders' loop bound. */
+    /** The most ship rooms given the exact per-block path at once, nearest first. Must match the shaders' loop bound. */
     static final int MAX = 4;
     /** Edge of each room's square of the texture, in blocks. */
     static final int TILE = 64;
@@ -50,7 +51,12 @@ final class ShipRooms {
 
     // One ship room: its compressor (which finds its plot), its cells, where its square starts in the
     // plot, and the faces of its air line (x, y, z, neighbour bits, in fours, in plot coordinates).
-    record Ship(BlockPos anchor, LongOpenHashSet cells, int ox, int oy, int oz, IntArrayList faces) {}
+    // And its sides: where its air meets open murk across a block's side, as a room whose floor opens
+    // at two heights does at the step between them (x, y, z, the side as SIDES, neighbour bits, in fives).
+    record Ship(BlockPos anchor, LongOpenHashSet cells, int ox, int oy, int oz, IntArrayList faces, IntArrayList sides) {}
+
+    /** The four sides a block of air can meet the murk across, round clockwise from north. */
+    static final Direction[] SIDES = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST };
 
     private static List<Ship> ships = List.of();
     private static Object builtFrom;
@@ -78,8 +84,29 @@ final class ShipRooms {
             builtTime = time;
             rebuild(level, nearby, room);
         }
-        for (int i = 0; i < ships.size(); i++) {
-            Ship s = ships.get(i);
+        // The nearest MAX, by how far the camera is from their box, get the squares.
+        List<Ship> near = new ArrayList<>(ships);
+        java.util.Map<Ship, Double> dist = new java.util.IdentityHashMap<>();
+        for (Ship s : ships) {
+            Matrix4d m = SableClientCompat.plotToWorld(level, s.anchor(), partial);
+            double d = Double.MAX_VALUE;
+            if (m != null && !s.cells().isEmpty()) {
+                long c = s.cells().iterator().nextLong();
+                Vector3d w = m.transformPosition(new Vector3d(BlockPos.getX(c) + 0.5, BlockPos.getY(c) + 0.5, BlockPos.getZ(c) + 0.5));
+                d = w.distanceSquared(cam.x, cam.y, cam.z);
+            }
+            dist.put(s, d);
+        }
+        near.sort(java.util.Comparator.comparingDouble(dist::get));
+        if (near.size() > MAX) {
+            near = new ArrayList<>(near.subList(0, MAX));
+        }
+        if (!sameShips(near, tiled)) {
+            tiled = List.copyOf(near);
+            buildTiles(tiled);
+        }
+        for (int i = 0; i < tiled.size(); i++) {
+            Ship s = tiled.get(i);
             Matrix4d toWorld = SableClientCompat.plotToWorld(level, s.anchor(), partial);
             int at = i * 16;
             count = i + 1;
@@ -144,7 +171,7 @@ final class ShipRooms {
         }
         List<Ship> out = new ArrayList<>();
         for (AirtightSync.ClientRoom r : all) {
-            if (out.size() >= MAX || r.cells().isEmpty()) {
+            if (r.cells().isEmpty()) {
                 continue;
             }
             // Where the server says its textures start (worked out from its held air), else its lowest corner.
@@ -160,9 +187,34 @@ final class ShipRooms {
                     oz = Math.min(oz, BlockPos.getZ(c));
                 }
             }
-            out.add(new Ship(r.anchor(), r.cells(), ox, oy, oz, faces(level, r.cells())));
+            IntArrayList faces = faces(level, r.cells());
+            IntArrayList sides = sides(level, r.cells());
+            steps(faces, sides);
+            out.add(new Ship(r.anchor(), r.cells(), ox, oy, oz, faces, sides));
         }
         ships = List.copyOf(out);
+        tiled = null; // new rooms: their squares are drawn afresh for whichever are nearest
+    }
+
+    // Whether two lists hold the same rooms in the same order, by identity: a room's record compares its
+    // every cell otherwise, every frame.
+    private static boolean sameShips(List<Ship> a, List<Ship> b) {
+        if (b == null || a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            if (a.get(i) != b.get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The ship rooms with a square of the textures, in the order of their squares.
+    private static List<Ship> tiled;
+
+    // Each of these rooms' columns and every block of its air into its square of the textures.
+    private static void buildTiles(List<Ship> ships) {
         if (texture == null) {
             texture = new DynamicTexture(new NativeImage(NativeImage.Format.RGBA, TILE * MAX, TILE, false));
             texture.setFilter(false, false);
@@ -262,6 +314,178 @@ final class ShipRooms {
             out.add(y);
             out.add(z);
             out.add(bits);
+        }
+        return out;
+    }
+
+    // A ship room's sides: a block of its air with open space across a side, which is not its air -- the
+    // murk, where it is under the surface (see submergedSides). Each with which of its two ends, along
+    // the side, has no side next to it (bit 8 the left end, bit 2 the right, as localEdgeDist reads
+    // them), for the foam.
+    private static IntArrayList sides(ClientLevel level, LongOpenHashSet air) {
+        IntArrayList out = new IntArrayList();
+        LongOpenHashSet[] open = new LongOpenHashSet[4];
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+        for (int d = 0; d < 4; d++) {
+            open[d] = new LongOpenHashSet();
+            Direction dir = SIDES[d];
+            for (long c : air) {
+                long n = BlockPos.offset(c, dir);
+                if (air.contains(n)) {
+                    continue;
+                }
+                at.set(c);
+                next.set(n);
+                if (!level.isLoaded(next)
+                        || AirFill.closes(level, at, level.getBlockState(at), dir)
+                        || AirFill.closes(level, next, level.getBlockState(next), dir.getOpposite())) {
+                    continue;
+                }
+                open[d].add(c);
+            }
+        }
+        for (int d = 0; d < 4; d++) {
+            Direction along = SIDES[(d + 1) & 3];
+            for (long c : open[d]) {
+                int bits = 0;
+                if (!open[d].contains(BlockPos.offset(c, along.getOpposite()))) {
+                    bits |= 8;
+                }
+                if (!open[d].contains(BlockPos.offset(c, along))) {
+                    bits |= 2;
+                }
+                out.add(BlockPos.getX(c));
+                out.add(BlockPos.getY(c));
+                out.add(BlockPos.getZ(c));
+                out.add(d);
+                out.add(bits);
+            }
+        }
+        return out;
+    }
+
+    // Where the surface steps down from one face, over a side, to a lower face -- a room whose floor
+    // opens at two heights -- it is one surface bending over the step, not three meeting at edges: the
+    // faces and the side are marked where they meet, so no foam rings a wall there, and so the mist's
+    // sheets over them follow the step at their own height (FogVapor.roomSheets).
+    //   A face: bits 8..11 (north, east, south, west) the edges where it runs out over a step's top,
+    //   bits 12..15 those where it runs into a step's foot; their neighbour bit and the two corner bits
+    //   by them are cleared.
+    //   A side: bit 8 (256) a face over its top, bit 9 (512) a face at its foot.
+    private static void steps(IntArrayList faces, IntArrayList sides) {
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap faceAt = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+        faceAt.defaultReturnValue(-1);
+        for (int i = 0; i < faces.size(); i += 4) {
+            faceAt.put(BlockPos.asLong(faces.getInt(i), faces.getInt(i + 1), faces.getInt(i + 2)), i);
+        }
+        int[][] corners = { {16, 128}, {16, 32}, {32, 64}, {64, 128} }; // by N, E, S, W
+        for (int i = 0; i < sides.size(); i += 5) {
+            long c = BlockPos.asLong(sides.getInt(i), sides.getInt(i + 1), sides.getInt(i + 2));
+            int d = sides.getInt(i + 3);
+            Direction dir = SIDES[d];
+            int bits = sides.getInt(i + 4);
+            // The face over the side's top: above the murk the side holds back, its edge back towards it.
+            int over = faceAt.get(BlockPos.offset(BlockPos.offset(c, dir), Direction.UP));
+            if (over >= 0) {
+                bits |= 256;
+                int e = (d + 2) & 3;
+                faces.set(over + 3, (faces.getInt(over + 3) & ~(1 << e) & ~corners[e][0] & ~corners[e][1]) | (256 << e));
+            }
+            // The face at its foot: under the side's own block of air, its edge on the side's side.
+            int foot = faceAt.get(c);
+            if (foot >= 0) {
+                bits |= 512;
+                faces.set(foot + 3, (faces.getInt(foot + 3) & ~(1 << d) & ~corners[d][0] & ~corners[d][1]) | (4096 << d));
+            }
+            sides.set(i + 4, bits);
+        }
+    }
+
+    /**
+     * Where a corner of a side (x, y, z, side d, from {@link #sides}) is in the plot: u along it, from its
+     * left end, and v up it, 0..1 each; pushed {@code out} blocks back into the air from the side itself.
+     */
+    static Vector3d sideCorner(int x, int y, int z, int d, double u, double v, double out, Vector3d dest) {
+        Direction n = SIDES[d];
+        Direction t = SIDES[(d + 1) & 3];
+        double off = 0.5 - out;
+        return dest.set(x + 0.5 + n.getStepX() * off + t.getStepX() * (u - 0.5), y + v,
+                z + 0.5 + n.getStepZ() * off + t.getStepZ() * (u - 0.5));
+    }
+
+    /** The cells round a side, for {@link #sideEnds}. */
+    interface SideCells {
+        /** Whether the column (x, z) is open: in the room or well the sides stand round. */
+        boolean inside(int x, int z);
+
+        /** Whether the column (x, z) has a side d. */
+        boolean side(int x, int z, int d);
+    }
+
+    /**
+     * How far along a side a sheet standing {@code out} off it runs, as {@link #sideCorner}'s u, its start
+     * and its end into {@code uv}: straight on where the next column along has the same side, round a
+     * corner to meet the next side's sheet -- out by {@code out} where the wall turns away, in by it
+     * where it turns in -- so the sheets join at the corners instead of crossing or leaving a gap.
+     */
+    static void sideEnds(int x, int z, int d, double out, SideCells cells, double[] uv) {
+        Direction t = SIDES[(d + 1) & 3];
+        for (int s = -1; s <= 1; s += 2) {
+            int ex = x + s * t.getStepX(), ez = z + s * t.getStepZ();
+            double ext = cells.side(ex, ez, d) ? 0.0 : cells.inside(ex, ez) ? out : -out;
+            uv[s < 0 ? 0 : 1] = s < 0 ? -ext : 1.0 + ext;
+        }
+    }
+
+    /**
+     * Where a side (x, z, side d, from {@link #sides}) starts along its own line in the plot, in blocks:
+     * its {@link #sideCorner} u adds to it, and the next side along the same line starts one further on,
+     * so a pattern laid out along it runs on unbroken from side to side, on the ship's own grid.
+     */
+    static int sideAlong(int x, int z, int d) {
+        Direction t = SIDES[(d + 1) & 3];
+        return x * t.getStepX() + z * t.getStepZ() + (t.getStepX() + t.getStepZ() < 0 ? -1 : 0);
+    }
+
+    /**
+     * A side's place on the ship's grid for the shaders, in 7 bits: where along its line it starts (mod
+     * 32) and its row (mod 4). fog_plane.fsh and fog_vapor.fsh lay the falling lines out by it.
+     */
+    static int sideCode(int x, int y, int z, int d) {
+        return ((sideAlong(x, z, d) & 31) << 2) | (y & 3);
+    }
+
+    /** Those of a ship room's sides (in fives, from {@link #sides}) the murk is at this frame. */
+    static IntArrayList submergedSides(IntArrayList sides, Matrix4d toWorld, double surfaceY) {
+        IntArrayList out = new IntArrayList(sides.size());
+        Vector3d w = new Vector3d();
+        for (int i = 0; i < sides.size(); i += 5) {
+            sideCorner(sides.getInt(i), sides.getInt(i + 1), sides.getInt(i + 2), sides.getInt(i + 3), 0.5, 0.5, 0.0, w);
+            toWorld.transformPosition(w);
+            if (w.y < surfaceY) {
+                for (int k = 0; k < 5; k++) {
+                    out.add(sides.getInt(i + k));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Those of a ship room's faces (x, y, z, bits in fours) the murk is over this frame: a ship up out of
+     * the murk has no surface in its air, whatever holes it has in its floor.
+     */
+    static IntArrayList submerged(IntArrayList faces, Matrix4d toWorld, double surfaceY) {
+        IntArrayList out = new IntArrayList(faces.size());
+        Vector3d w = new Vector3d();
+        for (int i = 0; i < faces.size(); i += 4) {
+            toWorld.transformPosition(faces.getInt(i) + 0.5, faces.getInt(i + 1), faces.getInt(i + 2) + 0.5, w);
+            if (w.y < surfaceY) {
+                for (int k = 0; k < 4; k++) {
+                    out.add(faces.getInt(i + k));
+                }
+            }
         }
         return out;
     }

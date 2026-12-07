@@ -11,9 +11,17 @@ uniform sampler2D Sampler0;     // waterline map, for thinning the mist where th
 uniform sampler2D Sampler1;     // the baked noise fields (NoiseField); see fogged_field_sample.glsl
 uniform sampler2D Sampler2;     // the columns a sealed room's air runs up through the surface in (RoomColumns)
 uniform vec3 ColumnInfo;        // their corner (anchored as WorldOffset) and edge, 0 when none
+uniform vec3 WorldOffset;  // the camera, less the noise anchor in X and Z (FogVapor)
+uniform vec2 SheetLift;      // a sheet's lift off its surface: x + its threshold * y (FogVapor)
+uniform sampler2D Sampler10; // the wells' floors, a block column to a texel (ClearWells)
+uniform vec4 WellInfo;       // its corner (anchored as WorldOffset), edge (0: none), and the Y a floor of 0 stands for
+uniform float WellTop;       // the murk's top layer's top, in the same Y frame
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform sampler2D Sampler7; // every block of the ship rooms' air (ShipRooms, fogged_shipcells.glsl)
 uniform float SurfaceRelY;  // camera-relative height of the murk's surface
+uniform float ShipPeel;     // 1: the ship rooms' air is in Sampler8 and Sampler9 instead (ShipPeel)
+uniform sampler2D Sampler8; // per pixel, the depth its line of sight goes into a ship room's air
+uniform sampler2D Sampler9; // and where it comes out
 uniform int ShipCount;      // how many of them, up to 4
 uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
 uniform sampler2D Sampler3;     // scene depth snapshot (taken just before the plane) for the soft edge
@@ -71,6 +79,7 @@ const float NOISE_PERIOD_BLOCKS = 4096.0; // MUST equal FogPlaneRenderer.NOISE_A
 #moj_import <fogged:fogged_foam.glsl>
 
 // Room air up through the surface (see fogged_columns.glsl): no mist over a pumped-out shaft.
+#define FOGGED_HOLE_RING
 #moj_import <fogged:fogged_columns.glsl>
 #moj_import <fogged:fogged_ships.glsl>
 #moj_import <fogged:fogged_shipcells.glsl>
@@ -81,29 +90,124 @@ const float NOISE_PERIOD_BLOCKS = 4096.0; // MUST equal FogPlaneRenderer.NOISE_A
 // thinning does.
 const float FOAM_THINNING = 0.85;
 
+// Whether this fragment lies in a ship room's air, as the plane asks it (fog_plane.fsh): between where
+// the line of sight goes into the air and where it comes out. Exact to the hull, at any tilt.
+bool inShipPeel() {
+    if (ShipPeel < 0.5) {
+        return false;
+    }
+    vec2 uv = gl_FragCoord.xy / ScreenSize;
+    return gl_FragCoord.z > texture(Sampler8, uv).r && gl_FragCoord.z < texture(Sampler9, uv).r;
+}
+
+in vec2 blockUV;
+uniform float DitherPixelSize; // screen pixels per dither cell (Config.ditherPixelSize), as the plane's
+#moj_import <fogged:fogged_dither.glsl>
+#moj_import <fogged:fogged_flow.glsl>
+
+// A room sheet thinning to the walls of its room, as fog_plane.fsh's localEdgeDist rings a room's
+// surface with foam: how far the point f in its block is from its edges on the sides that meet a wall
+// (bits: north, east, south, west, then the corners north-east, south-east, south-west, north-west).
+float wallDist(vec2 f, int bits) {
+    float d = 8.0;
+    if ((bits & 1) != 0) d = min(d, f.y);
+    if ((bits & 2) != 0) d = min(d, 1.0 - f.x);
+    if ((bits & 4) != 0) d = min(d, 1.0 - f.y);
+    if ((bits & 8) != 0) d = min(d, f.x);
+    if ((bits & 16) != 0) d = min(d, length(f - vec2(1.0, 0.0)));
+    if ((bits & 32) != 0) d = min(d, length(f - vec2(1.0, 1.0)));
+    if ((bits & 64) != 0) d = min(d, length(f - vec2(0.0, 1.0)));
+    if ((bits & 128) != 0) d = min(d, length(f));
+    return d;
+}
+
+// How much of a room sheet is left here: none at a wall, all of it from half a block off, read at the
+// centre of its pixel on the block's own grid (so it keeps to the block whichever way the sheet is
+// turned or seen) -- and stippled in, as the surface opens at its edges, rather than in steps of alpha,
+// which stacked over five sheets drew rings round the room.
+bool roomWallCut(vec2 inBlock) {
+    // fract and clamp: a standing sheet carries its place on the ship's grid in the UV too (see main).
+    vec2 uv = vec2(inBlock.x > 1.0 ? fract(inBlock.x) : inBlock.x, clamp(inBlock.y, 0.0, 1.0));
+    vec2 f = min(floor(uv * PixelsPerBlock) + 0.5, PixelsPerBlock - 0.5) / PixelsPerBlock;
+    float fade = clamp(wallDist(f, int(vertexColor.b * 255.0 + 0.5)) / 0.5, 0.0, 1.0);
+    return fade < fogged_bayer(gl_FragCoord.xy, DitherPixelSize);
+}
+
 void main() {
     // All sheets are drawn in one call (see FogVapor.render), so the per-sheet StepThreshold and alpha
     // that used to be separate per-draw uniforms now ride per-vertex in Color instead: Color.r is this
-    // sheet's terrace threshold (0..1), Color.a is this sheet's alpha, Color.g/b are unused. The actual
-    // tint is shared by every sheet, so it now comes from the VaporColor uniform instead of vertexColor.
-    if (fogged_columnDepth(worldXZ) > 0.0 || fogged_shipAirUnderSurface(relPos, SurfaceRelY)) {
+    // sheet's terrace threshold (0..1), Color.a is this sheet's alpha, Color.g marks a sheet over a
+    // room's own surface (FogVapor.roomSheets), 0.8 / 0.6 a ship room's lying / standing one, and Color.b then which edges of
+    // its block meet a wall (roomWallFade). The actual tint is shared by every
+    // sheet, so it now comes from the VaporColor uniform instead of vertexColor.
+    bool room = vertexColor.g > 0.5;
+    bool shipRoom = room && vertexColor.g < 0.9; // a ship room's own mist, inside the ship air the peel cuts
+    if (!shipRoom && inShipPeel()) {
         discard;
     }
     float stepThreshold = vertexColor.r;
+    // Over a fog_clearing well a sheet lifted off the surface runs as far in over the well as it is
+    // lifted, to meet the well's own sheet standing that far off its side; under the surface, in the
+    // well's air, there is none at all.
+    // Over the open surface a sheet stops as far back from a well's rim as it is lifted, and the well's own
+    // sheets as far under it as they stand off its side: the stack ends on a slope down over the edge.
+    float lift = SheetLift.x + stepThreshold * SheetLift.y;
+    bool cutForWell = relPos.y > SurfaceRelY
+            ? (fogged_nearHole(worldXZ) || fogged_wellDepth(worldXZ) > 0.0)
+                    && fogged_dropDist((floor(worldXZ * PixelsPerBlock) + 0.5) / PixelsPerBlock, 1.0e9) < lift
+            : fogged_wellDepth(worldXZ) > 0.0;
+    if (!room && (fogged_roomColumnDepth(worldXZ) > 0.0 || cutForWell
+            || fogged_shipAirUnderSurface(relPos, SurfaceRelY))) {
+        discard;
+    }
+    // Where the sheet's pattern is laid out: on the world's grid, or a ship's for a sheet over a ship
+    // room -- a lying one's block on it and its place in the block in the UV (FogVapor.roomSheets), a
+    // standing one's place along its line and up it.
+    vec2 gridXZ = worldXZ;
+    vec2 inBlock = blockUV;
+    if (vertexColor.g > 0.7 && vertexColor.g < 0.78) {
+        vec2 cell = floor(blockUV / 8.0);
+        inBlock = blockUV - cell * 8.0 - 4.0;
+        gridXZ = cell + inBlock;
+    } else if (vertexColor.g > 0.5 && vertexColor.g < 0.625) {
+        float row = floor(blockUV.x / 64.0);
+        gridXZ = vec2(blockUV.x - row * 64.0, row + 1.0 - blockUV.y);
+    }
     float alpha = vertexColor.a * ColorModulator.a;
+    if (room && roomWallCut(inBlock)) {
+        discard;
+    }
     vec3 tint = VaporColor * ColorModulator.rgb;
 
     // Pixel-snap the world position (== the plane's foam resolution); the pattern does NOT translate.
     // It only reshapes in place (see fogged_vaporField), so it boils without sliding. This single
     // field drives both the terrace coverage and the surface texture -- one texel fetch from the baked
     // field (NoiseField) wherever it reaches, evaluated in place beyond.
-    vec2 q = floor(worldXZ * PixelsPerBlock) / PixelsPerBlock;
+    vec2 q = floor(gridXZ * PixelsPerBlock) / PixelsPerBlock;
     float nval = fogged_fields(q, WispScale).r;
 
     // Terrace: this plane is present where the noise reaches its step threshold, with a soft per-pixel
     // edge band (rather than a hard cut) so the steps read but don't look like solid blocks. Stacking
     // the equally-spaced planes nests them into noise-shaped steps at the pixel grid.
     float cov = smoothstep(stepThreshold, stepThreshold + 0.12, nval);
+    if (vertexColor.g > 0.5 && vertexColor.g < 0.7) {
+        // A sheet standing off the side of a ship room's surface (FogVapor.roomSheets): the fog pouring
+        // down over the step, as the side itself draws it (fogged_flow.glsl), thicker at the top where
+        // it comes over and thinning down it. blockUV.y: how far down it, 0 at the top. Each sheet a
+        // little behind the one in front, so the lines do not stack into one.
+        // On the same lines as the side (worldXZ is across it and up it here), each sheet's a few
+        // pixels along from the one in front, so they do not stack into one.
+        // A well's sheet (0.65) on the world's grid; a ship's (0.6) on the ship's own, its place on it in
+        // the UV: its row times 64 and where along its line it is, then down from its block's top
+        // (FogVapor.roomSheets, ShipRooms.sideAlong).
+        float down = blockUV.y;
+        vec2 at = gridXZ;
+        if (vertexColor.g < 0.625) {
+            down = clamp(blockUV.y, 0.0, 1.0);
+        }
+        float flow = fogged_flowLines(at + vec2(floor(stepThreshold * 7.0) / PixelsPerBlock, 0.0), down, PixelsPerBlock, NoiseTime);
+        cov = ceil(flow * (1.0 - 0.7 * down) * 4.0) / 4.0;
+    }
     if (cov <= 0.0) {
         discard;
     }
@@ -130,12 +234,43 @@ void main() {
     // buries the foam's shape under a wash of grey exactly where it is most worth seeing -- against
     // the blocks and entities breaking through. Read from the same map through the same helper the
     // surface uses, so the two agree on where the ring is to the pixel.
-    vec3 wl = fogged_waterline(worldXZ);
-    a *= 1.0 - fogged_foamEdge(wl) * FOAM_THINNING;
+    // The map is taken at whichever surface stands over each column (MurkSurfaces), so every sheet lying
+    // over one thins and dissolves as the open surface's does; one standing off a side has no column.
+    if (!(vertexColor.g > 0.5 && vertexColor.g < 0.7)) {
+        vec3 wl = fogged_waterline(worldXZ);
+        if (!room) {
+            wl = fogged_withHoles(wl, worldXZ); // and thins where the plane rings a hole in it
+        }
+        a *= 1.0 - fogged_foamEdge(wl) * FOAM_THINNING;
 
-    // Soft occlusion edge against terrain (see fogged_softOcclusion), so vapour grazing a block
-    // dissolves -- only near something crossing the surface (see fogged_nearCrossing), as the plane does.
-    a *= mix(1.0, fogged_softOcclusion(), fogged_nearCrossing(wl));
+        // Soft occlusion edge against terrain (see fogged_softOcclusion), so vapour grazing a block
+        // dissolves -- only near something crossing the surface (see fogged_nearCrossing), as the plane does.
+        a *= mix(1.0, fogged_softOcclusion(), fogged_nearCrossing(wl));
+    }
+
+    // Over a well's rim the mist rolls over the edge rather than stopping square: a sheet lying over the
+    // open surface thins out toward the rim, and runs out where it ends over the well, and one standing
+    // off the well's side thins toward its top -- each over as far as it is lifted, so the higher ones
+    // go from further back and the stack rounds over the edge (FogVapor.wellSheets).
+    // Each sheet ends on the slope over an edge into a well (see cutForWell, FogVapor.wellSheets) fading
+    // out rather than cut straight -- as it thins over foam, by the same ring (fogged_foamEdge) read at
+    // how far back from its end it is, on the same pixel grid.
+    float fromEnd = 1.0e3;
+    bool wellLying = vertexColor.g > 0.79 && vertexColor.g < 0.81;
+    vec2 px = (floor(worldXZ * PixelsPerBlock) + 0.5) / PixelsPerBlock;
+    if (!room && relPos.y > SurfaceRelY && fogged_nearHole(worldXZ)) {
+        fromEnd = fogged_dropDist(px, 1.0e9) - lift;
+    } else if (wellLying) {
+        // Over a well's floor: back from where it drops to a deeper one (lifted off the floor it lies over).
+        float from = floor(relPos.y + WorldOffset.y - lift + 0.5);
+        fromEnd = fogged_dropDist(px, from) - min(lift, 0.98);
+    } else if (vertexColor.g > 0.64 && vertexColor.g < 0.66) {
+        // A well's standing sheet: down from its top, blocks below it in UV x.
+        fromEnd = (floor(blockUV.x * PixelsPerBlock) + 0.5) / PixelsPerBlock;
+    }
+    if (fromEnd < 1.0e2) {
+        a *= 1.0 - fogged_foamEdge(vec3(max(fromEnd, 0.0) / WaterlineMaxDist, 1.0, 1.0));
+    }
 
     if (a <= 0.003) {
         discard;

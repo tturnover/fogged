@@ -9,7 +9,9 @@
         { "name": "Sampler6" },
         { "name": "Sampler7" },
         { "name": "Sampler8" },
-        { "name": "Sampler9" }
+        { "name": "Sampler9" },
+        { "name": "Sampler10" },
+        { "name": "Sampler11" }
     ],
     "attributes": [
         "Position"
@@ -28,6 +30,8 @@
         { "name": "FogInside", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Darkness", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ColumnInfo", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "WellInfo", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "WellTop", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ColumnTop", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ShipCount", "type": "int", "count": 1, "values": [ 0 ] },
         { "name": "ShipMats", "type": "float", "count": 64, "values": [ 0.0 ] },
@@ -40,6 +44,11 @@
         { "name": "WorldTexel", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "AirBoxMin", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
         { "name": "AirBoxMax", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "FarAir", "type": "float", "count": 12, "values": [ 0.0 ] },
+        { "name": "FarBoxMin", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "FarBoxMax", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "WellBoxMin", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "WellBoxMax", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "ShipBoxes", "type": "float", "count": 24, "values": [ 0.0 ] },
         { "name": "PocketCount", "type": "int", "count": 1, "values": [ 0 ] },
         { "name": "ShipPeel", "type": "float", "count": 1, "values": [ 0.0 ] },

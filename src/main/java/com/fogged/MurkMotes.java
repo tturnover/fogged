@@ -84,8 +84,8 @@ public final class MurkMotes {
             if (!level.getBlockState(at).isAir()) {
                 continue; // inside a block, or in water, which has its own murk
             }
-            if (AirtightView.inRoom(at)) {
-                continue; // a sealed room's air is clean
+            if (AirtightView.inRoom(at) || BreatheSpheres.isBreathable(level, new Vec3(x, y, z))) {
+                continue; // a sealed room's air is clean, and so is a well's or a breathing sphere's
             }
             if (at.getY() > FogBand.bandTopY(level) && AirtightView.surfaceOverRoom(level, x, z)) {
                 continue; // over a room's air up through the surface, where the murk is not either

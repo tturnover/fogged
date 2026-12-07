@@ -207,6 +207,7 @@ public final class MurkComposite {
         // Where sealed rooms' air runs up through the surface: the murk starts under that air.
         Vec3 cam = camera.getPosition();
         RoomColumns.apply(shader, cam.x, cam.z);
+        ClearWells.apply(shader, cam.x, cam.y, cam.z, FogBand.bandTopY(mc.level) + 1, true);
         ShipRooms.applyCells(shader);
         ShipPeel.apply(shader); // this frame's, from the plane's stage
         shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);

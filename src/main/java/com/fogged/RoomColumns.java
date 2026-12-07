@@ -92,6 +92,25 @@ final class RoomColumns {
             img.setPixelRGBA(x, z, 0xFF000000 | depth);
             found = true;
         }
+        // Green beside the columns near one, so the plane rings the hole's edge with foam and looks for it
+        // nowhere else (fogged_nearHole; 3 is FOGGED_HOLE_REACH in fogged_columns.glsl).
+        if (found) {
+            for (int z = 0; z < SIZE; z++) {
+                for (int x = 0; x < SIZE; x++) {
+                    if ((img.getPixelRGBA(x, z) & 0xFF) == 0 || (img.getPixelRGBA(x, z) & 0xFF00) != 0) {
+                        continue;
+                    }
+                    for (int dz = -3; dz <= 3; dz++) {
+                        for (int dx = -3; dx <= 3; dx++) {
+                            int nx = x + dx, nz = z + dz;
+                            if (nx >= 0 && nz >= 0 && nx < SIZE && nz < SIZE && (img.getPixelRGBA(nx, nz) & 0xFF) == 0) {
+                                img.setPixelRGBA(nx, nz, img.getPixelRGBA(nx, nz) | 0xFF00FF00);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         any = found;
         texture.upload();
     }

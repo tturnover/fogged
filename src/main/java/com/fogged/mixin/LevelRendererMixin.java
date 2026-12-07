@@ -117,7 +117,7 @@ public class LevelRendererMixin {
         if (level == null) {
             return found;
         }
-        int plane = Config.planeSurfaceY(level);
+        int plane = com.fogged.MurkSurfaces.rainTop(level, found.getX(), found.getZ()); // down a well, its floor
         return plane != Integer.MIN_VALUE && found.getY() < plane
                 ? new BlockPos(found.getX(), plane, found.getZ())
                 : found;
