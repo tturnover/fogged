@@ -253,6 +253,16 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Stress (SU) a kinetic air compressor puts on its network per block of room it holds, at any speed. Filling costs four times as much.");
         cfg("airtightGraceSeconds", "Air Carried Out Of A Room",
                 "Seconds a player keeps breathing a sealed room's air after leaving it. It fades out, so doorways and swinging doors don't flicker the air bar. 0 = none.");
+        cfg("enableAirPockets", "Trapped Air Pockets",
+                "When the murk rises over a space holding air -- a house, a diving bell, a cave -- the air stays in it above the top of its lowest opening, with no compressor. Off, only a compressor's room holds air under the surface.");
+        cfg("pocketDepthPerAtmosphere", "Depth Per Atmosphere",
+                "Blocks of murk over a pocket's air line that add one atmosphere of pressure. One of these deep, its air is squeezed into half its room, as far as the floor below allows. Lower squeezes harder.");
+        cfg("pocketMinVolume", "Least A Pocket Is Squeezed To",
+                "The least share of its trapped room a pocket's air is squeezed into, however deep. 0.75 = the murk floods at most its bottom quarter. 1 = never squeezed.");
+        cfg("pocketMaxVolume", "Biggest Space That Traps Air",
+                "Blocks of room in the biggest space that keeps its air when the murk rises over it. Bigger ones flood.");
+        cfg("pocketScanBudget", "Trapped Air Search Per Tick",
+                "Blocks of room the search for trapped air walks per tick, at most, so a surface rising over a town is spread over several ticks.");
         add("fogged.configuration.compat.tooltip", "What the murk does inside other mods: to the survival mods that measure a player, and to Sable's ships and contraptions -- whether it floats them, how heavily it carries them, and how it marks where they cut the surface. Each value is read only when its mod is installed.");
         cfg("sableBuoyancy", "Float Ships On The Murk",
                 "Ships and contraptions float on the murk as they would on water: every float block under "

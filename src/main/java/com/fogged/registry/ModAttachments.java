@@ -29,6 +29,17 @@ public final class ModAttachments {
                             .xmap(m -> (Map<Long, Integer>) new HashMap<>(m), m -> m), m -> !m.isEmpty())
                     .build());
 
+    /**
+     * On a chunk: the murk's top layer ({@code FogBand.bandTopY}) as it stood when the chunk was last
+     * searched for air the rising surface traps (AirPockets), or {@code Integer.MIN_VALUE} for a chunk
+     * never searched. A surface that rose while the chunk was away is caught up on when it is next
+     * near a player. Saved with the chunk.
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> POCKET_TOP =
+            ATTACHMENTS.register("pocket_top", () -> AttachmentType.builder(() -> Integer.MIN_VALUE)
+                    .serialize(Codec.INT, top -> top != Integer.MIN_VALUE)
+                    .build());
+
     public static void register(IEventBus modEventBus) {
         ATTACHMENTS.register(modEventBus);
     }

@@ -85,6 +85,9 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // A clean game dir, as datagen has: run/mods holds client-only mods (Sodium, Iris) that
+            // crash a dedicated server before it starts.
+            gameDirectory = project.file('run-gametest')
         }
 
         data {

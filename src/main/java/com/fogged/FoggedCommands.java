@@ -32,6 +32,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  *   <li>{@code /fogged locate pillars|ridge|isle} -- the nearest karst tower of that kind, as a
  *       clickable position.</li>
  *   <li>{@code /fogged airtight} -- show or hide the airtight rooms near you (see {@link AirtightDebug}).</li>
+ *   <li>{@code /fogged pockets} -- the air the murk has trapped near you (see {@link AirPockets}): where
+ *       each pocket's air line and lip are, and how far its air is squeezed.</li>
  *   <li>{@code /fogged animTest} -- pick the one mob that circles you, and steer it from clickable
  *       chat buttons (see {@link AnimTestControl}).</li>
  * </ul>
@@ -58,6 +60,8 @@ public final class FoggedCommands {
                 .then(Commands.literal("pillars")
                         .executes(FoggedCommands::pillarReport))
                 .then(AirtightDebug.command())
+                .then(Commands.literal("pockets")
+                        .executes(FoggedCommands::pockets))
                 .then(Commands.literal("locate")
                         .then(Commands.literal("pillars")
                                 .executes(ctx -> locatePillars(ctx, KarstPillarsFeature.Layout.ANY)))
@@ -83,6 +87,38 @@ public final class FoggedCommands {
         double boundary = Config.breathHeight(level);
         src.sendSuccess(() -> Component.literal(String.format(
                 "Fog surface Y = %.2f (breathing boundary %.2f)", surface, boundary)), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    // The pockets within 64 blocks: where each is, its air line and lip, and the room its
+    // air takes up as a share of what it held when trapped.
+    private static int pockets(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        if (!(src.getLevel() instanceof ServerLevel level)) {
+            src.sendFailure(Component.literal("No server level."));
+            return 0;
+        }
+        if (!Config.ENABLE_AIR_POCKETS.get()) {
+            src.sendSuccess(() -> Component.literal("Air pockets are turned off (enableAirPockets)."), false);
+            return Command.SINGLE_SUCCESS;
+        }
+        BlockPos from = BlockPos.containing(src.getPosition());
+        java.util.List<AirPockets.Pocket> near = new java.util.ArrayList<>(AirPockets.near(level, from, 64.0));
+        if (near.isEmpty()) {
+            src.sendSuccess(() -> Component.literal("No air pockets within 64 blocks."), false);
+            return Command.SINGLE_SUCCESS;
+        }
+        double surface = FogBand.surfaceY(level);
+        src.sendSuccess(() -> Component.literal(String.format("%d air pocket(s) near you; surface Y = %.2f",
+                near.size(), surface)), false);
+        for (AirPockets.Pocket p : near) {
+            BlockPos at = BlockPos.of(p.cells().iterator().nextLong());
+            String lip = p.sealed() ? "sealed" : String.format("lip %.2f", p.lip());
+            src.sendSuccess(() -> Component.literal(String.format(
+                    "  #%d at %d %d %d: %d blocks, %s, air line %.2f, air %.1f, %.0f%% of its room",
+                    p.id(), at.getX(), at.getY(), at.getZ(), p.cells().size(), lip, p.line(), p.air(),
+                    p.fullness() * 100.0)), false);
+        }
         return Command.SINGLE_SUCCESS;
     }
 

@@ -258,6 +258,9 @@ public final class AirtightRooms {
         if (level.isClientSide) {
             return AirtightSync.clientBreathable(point); // the server's word on the local player
         }
+        if (AirPockets.isBreathable(level, point)) {
+            return true; // air the murk trapped on its own
+        }
         Map<BlockPos, Space> dim = SPACES.get(level.dimension());
         if (dim == null || dim.isEmpty()) {
             return false;
@@ -289,6 +292,9 @@ public final class AirtightRooms {
     public static boolean shelters(Level level, BlockPos pos) {
         if (level.isClientSide) {
             return false;
+        }
+        if (AirPockets.shelters(level, pos)) {
+            return true;
         }
         Map<BlockPos, Space> dim = SPACES.get(level.dimension());
         if (dim == null || dim.isEmpty()) {
@@ -335,6 +341,24 @@ public final class AirtightRooms {
         }
         for (Direction d : Direction.values()) {
             if (s.cells.contains(n.setWithOffset(pos, d).asLong())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a compressor's room in the world's own frame holds air at {@code pos}: the search for
+     * trapped air leaves those to their compressors.
+     */
+    static boolean holds(Level level, BlockPos pos) {
+        Map<BlockPos, Space> dim = SPACES.get(level.dimension());
+        if (dim == null || dim.isEmpty()) {
+            return false;
+        }
+        long key = pos.asLong();
+        for (Space s : dim.values()) {
+            if (!s.plot && s.cells.contains(key)) {
                 return true;
             }
         }

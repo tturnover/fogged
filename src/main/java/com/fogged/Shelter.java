@@ -8,9 +8,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The one question the murk's rules ask: is this spot in breathable air? Either a nozzle filter's
- * sphere ({@link BreatheSpheres}) or a sealed room an air compressor holds ({@link AirtightRooms}).
- * Breathing, mob suppression and the world changes all ask here, so the two kinds of shelter can
- * never disagree about what they spare.
+ * sphere ({@link BreatheSpheres}), a sealed room an air compressor holds ({@link AirtightRooms}), or
+ * air the rising murk trapped on its own ({@link AirPockets}, asked through {@link AirtightRooms}).
+ * Breathing, mob suppression and the world changes all ask here, so the kinds of shelter can never
+ * disagree about what they spare.
  */
 public final class Shelter {
 

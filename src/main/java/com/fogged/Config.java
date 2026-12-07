@@ -743,6 +743,46 @@ public class Config {
 
     static { COMMON.pop(); }   // [compressor]
 
+    // ==== common [pockets] : air the rising murk traps on its own ====
+    static {
+        COMMON.comment("Air pockets: the murk is heavier than air, so when its surface rises over a space that",
+                "holds air -- a house, a diving bell, a cave -- the air stays in it, as it does in a diving",
+                "bell, without any compressor. It keeps above the top of the space's lowest opening; a space",
+                "with no opening at all keeps all of it. The deeper the pocket's air lies, the more the murk",
+                "squeezes it, down to a floor; an air compressor in it pushes the murk back out.");
+        COMMON.push("pockets");
+    }
+
+    public static final ModConfigSpec.BooleanValue ENABLE_AIR_POCKETS = COMMON
+            .comment("Trap air in the spaces the rising murk closes off. Off, only a compressor's room holds air",
+                    "under the surface, as before.")
+            .define("enableAirPockets", true);
+
+    public static final ModConfigSpec.DoubleValue POCKET_DEPTH_PER_ATMOSPHERE = COMMON
+            .comment("Blocks of murk over a pocket's air line that add one more atmosphere of pressure on it.",
+                    "Air takes up as much less room as the pressure is more (Boyle's law): one of these deep,",
+                    "a pocket's air is squeezed into half its room -- or as far as pocketMinVolume lets it.",
+                    "Lower squeezes pockets harder, closer to the surface.")
+            .defineInRange("pocketDepthPerAtmosphere", 24.0, 1.0, 1024.0);
+
+    public static final ModConfigSpec.DoubleValue POCKET_MIN_VOLUME = COMMON
+            .comment("The least share of the room its trapped air first took up that a pocket's air is",
+                    "squeezed into, however deep it goes. 0.75 = the murk floods at most the bottom quarter of",
+                    "it. 1 = air is never squeezed.")
+            .defineInRange("pocketMinVolume", 0.75, 0.05, 1.0);
+
+    public static final ModConfigSpec.IntValue POCKET_MAX_VOLUME = COMMON
+            .comment("Blocks of room in the biggest space that traps air. A bigger one -- a cave system, a",
+                    "whole mountain hollowed out -- floods as before.")
+            .defineInRange("pocketMaxVolume", 4096, 1, 262_144);
+
+    public static final ModConfigSpec.IntValue POCKET_SCAN_BUDGET = COMMON
+            .comment("Blocks of room the search for trapped air walks per tick, at most. A rising surface",
+                    "over a whole town is worked through over several ticks rather than all in one.")
+            .defineInRange("pocketScanBudget", 20_000, 256, 1_000_000);
+
+    static { COMMON.pop(); }   // [pockets]
+
     // ==== common [pillars] : karst towers standing out of the murk ====
     static {
         COMMON.comment("Stone karst towers -- the Ha Long Bay kind -- raised from bedrock up to around the",

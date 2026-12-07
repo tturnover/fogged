@@ -134,6 +134,11 @@ final class YaclCompatibility {
                 .option(dbl("compressorFilterFePerBlock", Config.COMPRESSOR_FILTER_FE, 0.0, 100.0, 0.5))
                 .option(dbl("kineticStressPerBlock", Config.KINETIC_STRESS_PER_BLOCK, 0.0, 16.0, 0.05))
                 .option(dbl("airtightGraceSeconds", Config.AIRTIGHT_GRACE, 0.0, 10.0, 0.25))
+                .option(bool("enableAirPockets", Config.ENABLE_AIR_POCKETS))
+                .option(dbl("pocketDepthPerAtmosphere", Config.POCKET_DEPTH_PER_ATMOSPHERE, 1.0, 128.0, 1.0))
+                .option(dbl("pocketMinVolume", Config.POCKET_MIN_VOLUME, 0.05, 1.0, 0.05))
+                .option(integer("pocketMaxVolume", Config.POCKET_MAX_VOLUME, 16, 32_768, 16))
+                .option(integer("pocketScanBudget", Config.POCKET_SCAN_BUDGET, 1_000, 200_000, 1_000))
                 .group(strings("intakeFilters", Config.INTAKE_FILTERS))
                 .build();
     }
