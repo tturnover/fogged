@@ -67,6 +67,9 @@ public final class ScourRules {
     private static List<String> dataTransforms = List.of();
     private static List<MurkSequenceRecipe> dataSequences = List.of();
     private static boolean dataChanged;
+    // Bumped whenever the datapacks hand over new lines, so a cache of what the rules touch (see
+    // FogScour) knows to forget itself. The config's lists need no counter: they are replaced wholesale.
+    private static int dataVersion;
 
     private static Set<Block> scouredBlocks = Set.of();
     private static List<TagKey<Block>> scouredTags = List.of();
@@ -343,12 +346,19 @@ public final class ScourRules {
     public static void setDataTransforms(List<String> entries) {
         dataTransforms = List.copyOf(entries);
         dataChanged = true;
+        dataVersion++;
+    }
+
+    /** Changes whenever the datapacks' transforms or sequences are replaced. */
+    static int dataVersion() {
+        return dataVersion;
     }
 
     /** The datapacks' {@link MurkSequenceRecipe}s, handed over the same way and at the same times. */
     public static void setDataSequences(List<MurkSequenceRecipe> sequences) {
         dataSequences = List.copyOf(sequences);
         dataChanged = true;
+        dataVersion++;
     }
 
     // Rebuilt only when the lists themselves change: the config's (replaced wholesale on a reload) or

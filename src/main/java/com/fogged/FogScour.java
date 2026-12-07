@@ -1,11 +1,13 @@
 package com.fogged;
 
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 import com.fogged.registry.ModParticles;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import net.minecraft.core.BlockPos;
@@ -32,6 +34,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
@@ -67,6 +70,30 @@ public final class FogScour {
     // level, dropped with it.
     private static final Map<ServerLevel, Long2IntOpenHashMap> pending = new WeakHashMap<>();
 
+    // Whether the sweep stops on a block state at all (see mayTouch), by state id: 0 not asked yet,
+    // 1 no, 2 yes. The answer is a chain of tag lookups, and the sweep asks it of every block in the
+    // band -- profiled, that chain was nearly all of the sweep's cost while almost nothing matched.
+    // It depends only on the state, the config's lists, the datapacks' rules and the tags, so it is
+    // worked out once per state and forgotten whenever one of those changes (see ensureTouchCache).
+    private static byte[] touchCache = new byte[0];
+    private static List<? extends String> touchScoured;
+    private static List<? extends String> touchTransforms;
+    private static List<? extends String> touchDevices;
+    private static boolean touchAllPlants;
+    private static int touchDataVersion;
+    private static int touchTagVersion;
+    private static volatile int tagVersion;
+
+    // Chunks already swept this tick, so players standing near each other do not each sweep the
+    // chunks their squares share.
+    private static final LongOpenHashSet sweptThisTick = new LongOpenHashSet();
+
+    // A datapack reload can change what any tag holds, and with it every cached answer.
+    @SubscribeEvent
+    static void onTagsUpdated(TagsUpdatedEvent event) {
+        tagVersion++;
+    }
+
     @SubscribeEvent
     static void onLevelTick(LevelTickEvent.Post event) {
         if (!Config.ENABLE_WORLD_CHANGES.get()) {
@@ -81,11 +108,16 @@ public final class FogScour {
         int top = FogBand.activeTopY(level);
         int radius = level.getServer().getPlayerList().getSimulationDistance();
         int side = 2 * radius + 1;
+        sweptThisTick.clear();
         for (ServerPlayer player : level.players()) {
             ChunkPos at = player.chunkPosition();
             // Every chunk of the square gets an index; this tick takes every SCAN_PERIOD-th of them.
             for (int i = phase; i < side * side; i += SCAN_PERIOD) {
-                scanChunk(level, at.x - radius + i % side, at.z - radius + i / side, top, false);
+                int cx = at.x - radius + i % side;
+                int cz = at.z - radius + i / side;
+                if (sweptThisTick.add(ChunkPos.asLong(cx, cz))) {
+                    scanChunk(level, cx, cz, top, false);
+                }
             }
         }
 
@@ -153,12 +185,13 @@ public final class FogScour {
             return;
         }
         boolean extinguish = Config.ENABLE_EXTINGUISH.get();
+        ensureTouchCache();
         LevelChunkSection[] sections = chunk.getSections();
         int topIndex = Math.min(chunk.getSectionIndex(top), sections.length - 1);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int index = topIndex; index >= 0; index--) {
             LevelChunkSection section = sections[index];
-            if (section.hasOnlyAir() || !section.maybeHas(FogScour::mayTouch)) {
+            if (section.hasOnlyAir() || !section.maybeHas(FogScour::touches)) {
                 continue;
             }
             int y0 = chunk.getSectionYFromSectionIndex(index) << 4;
@@ -167,7 +200,7 @@ public final class FogScour {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
                         BlockState state = section.getBlockState(x, y, z);
-                        if (!mayTouch(state)) {
+                        if (!touches(state)) {
                             continue;
                         }
                         pos.set((cx << 4) + x, y0 + y, (cz << 4) + z);
@@ -248,6 +281,44 @@ public final class FogScour {
         double z = pos.getZ() + 0.5 + side.getStepZ() * 0.55 + side.getStepX() * (along - 0.5);
         double y = pos.getY() + rand.nextDouble();
         level.sendParticles(steam, x, y, z, 0, 0.0, 0.04 + rand.nextDouble() * 0.03, 0.0, 1.0);
+    }
+
+    // mayTouch, remembered per state. Only valid after ensureTouchCache in the same tick.
+    private static boolean touches(BlockState state) {
+        int id = Block.BLOCK_STATE_REGISTRY.getId(state);
+        if (id < 0 || id >= touchCache.length) {
+            return mayTouch(state); // a state the registry did not know when the cache was sized
+        }
+        byte known = touchCache[id];
+        if (known == 0) {
+            known = mayTouch(state) ? (byte) 2 : (byte) 1;
+            touchCache[id] = known;
+        }
+        return known == 2;
+    }
+
+    // Forget every remembered answer when something it was worked out from has changed. The config's
+    // lists are replaced wholesale on a reload, so comparing them by identity is enough.
+    private static void ensureTouchCache() {
+        List<? extends String> scoured = Config.SCOURED_BLOCKS.get();
+        List<? extends String> transforms = Config.TRANSFORMS.get();
+        List<? extends String> devices = Config.SNUFFED_DEVICES.get();
+        boolean allPlants = Config.SCOUR_ALL_PLANTS.getAsBoolean();
+        int dataVersion = ScourRules.dataVersion();
+        int tags = tagVersion;
+        int size = Block.BLOCK_STATE_REGISTRY.size();
+        if (touchCache.length == size && scoured == touchScoured && transforms == touchTransforms
+                && devices == touchDevices && allPlants == touchAllPlants
+                && dataVersion == touchDataVersion && tags == touchTagVersion) {
+            return;
+        }
+        touchCache = new byte[size];
+        touchScoured = scoured;
+        touchTransforms = transforms;
+        touchDevices = devices;
+        touchAllPlants = allPlants;
+        touchDataVersion = dataVersion;
+        touchTagVersion = tags;
     }
 
     // Everything the sweep ever stops on: what the config names, and the built-in fire and farmland.
