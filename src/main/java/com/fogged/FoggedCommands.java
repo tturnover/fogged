@@ -1,5 +1,11 @@
 package com.fogged;
 
+import com.fogged.air.AirPockets;
+import com.fogged.debug.AirtightDebug;
+import com.fogged.debug.PocketTestMap;
+import com.fogged.murk.FogBand;
+import com.fogged.worldgen.KarstPillarsFeature;
+
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;

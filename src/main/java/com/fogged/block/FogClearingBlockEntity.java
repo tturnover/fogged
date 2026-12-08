@@ -1,6 +1,6 @@
 package com.fogged.block;
 
-import com.fogged.BreatheSpheres;
+import com.fogged.air.BreatheSpheres;
 import com.fogged.registry.ModBlockEntities;
 import com.fogged.registry.ModBlocks;
 

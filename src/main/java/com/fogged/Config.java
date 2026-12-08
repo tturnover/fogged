@@ -1,5 +1,13 @@
 package com.fogged;
 
+import com.fogged.air.BreathHandler;
+import com.fogged.air.BreatheSpheres;
+import com.fogged.murk.FogSnuff;
+import com.fogged.murk.MurkSequenceRecipe;
+import com.fogged.murk.PlaneSensor;
+import com.fogged.murk.ScourRules;
+import com.fogged.worldgen.KarstPillarsFeature;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -1152,8 +1160,8 @@ public class Config {
 
     static { CLIENT.pop(); }   // [debug]
 
-    static final ModConfigSpec COMMON_SPEC = COMMON.build();
-    static final ModConfigSpec CLIENT_SPEC = CLIENT.build();
+    public static final ModConfigSpec COMMON_SPEC = COMMON.build();
+    public static final ModConfigSpec CLIENT_SPEC = CLIENT.build();
 
     // --- dynamic breathing-boundary height ---
 
@@ -1509,7 +1517,7 @@ public class Config {
      * in. Counts are 1 unless the line says otherwise, and are about stacks -- a placed block is one
      * block and ignores them.
      */
-    record Transform(int fromCount, List<String> from, int toCount, String to, int depth, boolean silent) {}
+    public record Transform(int fromCount, List<String> from, int toCount, String to, int depth, boolean silent) {}
 
     /**
      * Parse one transform line, or return null if it is not usable -- which is what the config
@@ -1518,7 +1526,7 @@ public class Config {
      * <p>Neither '@', '!' nor a space can appear in a resource location, so none of the three markers
      * can ever be part of an id.
      */
-    static Transform parseTransform(String rawEntry) {
+    public static Transform parseTransform(String rawEntry) {
         String entry = rawEntry.trim();
         boolean silent = false;
         int flag = entry.toLowerCase(java.util.Locale.ROOT).indexOf(FLAG_SILENT);
@@ -1565,7 +1573,7 @@ public class Config {
     }
 
     /** Whether a {@link #TRANSFORMS} line is a column of blocks rather than one: it has a '+'. */
-    static boolean isSequence(String entry) {
+    public static boolean isSequence(String entry) {
         return entry.indexOf('+') >= 0;
     }
 
@@ -1578,7 +1586,7 @@ public class Config {
      * null if it is not usable. Neither '+' nor '~' can appear in a resource location, so neither can be
      * mistaken for part of an id.
      */
-    static MurkSequenceRecipe parseSequence(String rawEntry) {
+    public static MurkSequenceRecipe parseSequence(String rawEntry) {
         String entry = rawEntry.trim();
         boolean silent = false;
         int flag = entry.toLowerCase(java.util.Locale.ROOT).indexOf(FLAG_SILENT);
@@ -1682,7 +1690,7 @@ public class Config {
      * the murk: one written "=weight" neither sinks nor lifts whatever it is made of, and the multiple
      * says how much more than itself it holds up.
      */
-    record FloatBlock(String id, double strength, boolean byWeight) {}
+    public record FloatBlock(String id, double strength, boolean byWeight) {}
 
     /**
      * Parse one float-block line, or null if it is not usable -- what the config validator tests, so a
@@ -1691,7 +1699,7 @@ public class Config {
      * <p>'=' cannot appear in a resource location, so it can only ever be the strength's separator, and
      * '*' cannot appear to the right of one, so there it can only be the weight's multiplier.
      */
-    static FloatBlock parseFloatBlock(String rawEntry) {
+    public static FloatBlock parseFloatBlock(String rawEntry) {
         String entry = rawEntry.trim();
         double strength = 1.0;
         boolean byWeight = false;
@@ -1758,7 +1766,7 @@ public class Config {
      * Turn an id with '*' wildcards into a regex for that id shape; everything but '*' is literal.
      * Shared by every config list that matches block ids ({@link FogSnuff}, {@link ScourRules}).
      */
-    static java.util.regex.Pattern idGlob(String s) {
+    public static java.util.regex.Pattern idGlob(String s) {
         StringBuilder sb = new StringBuilder();
         for (String part : s.split("\\*", -1)) {
             if (sb.length() > 0) {
@@ -1770,7 +1778,7 @@ public class Config {
     }
 
     // A bare "cod" is treated as "minecraft:cod" so the config stays terse.
-    static String withNamespace(String s) {
+    public static String withNamespace(String s) {
         s = s.trim();
         return s.indexOf(':') >= 0 ? s : "minecraft:" + s;
     }

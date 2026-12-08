@@ -35,7 +35,7 @@ public final class ModTags {
     /**
      * Blocks the murk simply puts out: they are removed, nothing drops. Fire and soul fire by default.
      * This and {@link #KNOCKED_DOWN} are the built-in half of the extinguish -- what used to be block
-     * names in {@link com.fogged.FogScour} -- so a mod whose flame the murk ought to douse can say so
+     * names in {@link com.fogged.murk.FogScour} -- so a mod whose flame the murk ought to douse can say so
      * rather than ask for code. Lava is not here: what it freezes to depends on whether it is a source,
      * which a tag cannot say.
      */
@@ -50,7 +50,7 @@ public final class ModTags {
     /**
      * Blocks that never seal an airtight room, whatever their collision says: solid to walk into but
      * full of gaps -- leaves, fences and their gates, iron bars, scaffolding. Everything else seals by
-     * its collision shape (see {@link com.fogged.AirFill}).
+     * its collision shape (see {@link com.fogged.air.AirFill}).
      */
     public static final TagKey<Block> LETS_AIR_THROUGH = blockTag("lets_air_through");
 

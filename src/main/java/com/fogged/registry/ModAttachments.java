@@ -1,5 +1,7 @@
 package com.fogged.registry;
 
+import com.fogged.murk.FogBand;
+
 import java.util.HashMap;
 import java.util.Map;
 

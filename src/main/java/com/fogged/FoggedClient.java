@@ -1,5 +1,20 @@
 package com.fogged;
 
+import com.fogged.air.AirtightSync;
+import com.fogged.client.AirCompressorRenderer;
+import com.fogged.client.AirIntakeRenderer;
+import com.fogged.client.AirParticle;
+import com.fogged.client.FoamParticle;
+import com.fogged.client.FogDetectorLogModel;
+import com.fogged.client.FogWalkerHud;
+import com.fogged.client.FogWalkerLayer;
+import com.fogged.client.FogWalkerModels;
+import com.fogged.client.PuffParticle;
+import com.fogged.compat.DistantHorizonsCompatibility;
+import com.fogged.compat.YaclCompatibility;
+import com.fogged.debug.AirtightDebugRenderer;
+import com.fogged.murk.FilterPollution;
+
 import com.fogged.registry.ModBlockEntities;
 import com.fogged.registry.ModEntities;
 import com.fogged.registry.ModParticles;

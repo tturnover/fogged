@@ -1,10 +1,9 @@
 package com.fogged.block;
 
-import com.fogged.BreatheSpheres;
+import com.fogged.air.BreatheSpheres;
 import com.fogged.Config;
-import com.fogged.CreateCompatibility;
-import com.fogged.NozzleFilterEvents;
-import com.fogged.PlaneSensor;
+import com.fogged.compat.CreateCompatibility;
+import com.fogged.murk.PlaneSensor;
 import com.fogged.registry.ModBlockEntities;
 import com.fogged.registry.ModParticles;
 

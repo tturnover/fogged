@@ -5,8 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.NozzleFilterEvents;
-import com.fogged.PlaneSensor;
+import com.fogged.murk.PlaneSensor;
 import com.fogged.registry.ModBlockEntities;
 import com.fogged.registry.ModBlocks;
 import com.mojang.serialization.MapCodec;

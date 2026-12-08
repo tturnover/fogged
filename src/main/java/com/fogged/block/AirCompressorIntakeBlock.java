@@ -1,9 +1,9 @@
 package com.fogged.block;
 
 
-import com.fogged.AirFill;
+import com.fogged.air.AirFill;
 import com.fogged.Config;
-import com.fogged.PlaneSensor;
+import com.fogged.murk.PlaneSensor;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

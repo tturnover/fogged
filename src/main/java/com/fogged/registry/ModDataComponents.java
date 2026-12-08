@@ -30,10 +30,10 @@ public final class ModDataComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
     /** The filter fitted into a fog walker, and how full of murk it is (FogWalker). */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.fogged.FogWalker.SuitFilter>> SUIT_FILTER =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.fogged.item.FogWalker.SuitFilter>> SUIT_FILTER =
             COMPONENTS.registerComponentType("suit_filter", b -> b
-                    .persistent(com.fogged.FogWalker.SuitFilter.CODEC)
-                    .networkSynchronized(com.fogged.FogWalker.SuitFilter.STREAM_CODEC)
+                    .persistent(com.fogged.item.FogWalker.SuitFilter.CODEC)
+                    .networkSynchronized(com.fogged.item.FogWalker.SuitFilter.STREAM_CODEC)
                     .cacheEncoding());
 
     public static void register(IEventBus modEventBus) {

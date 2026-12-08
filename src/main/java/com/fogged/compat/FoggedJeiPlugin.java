@@ -6,8 +6,8 @@ import java.util.List;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.ScourRules;
-import com.fogged.SequenceRules;
+import com.fogged.murk.ScourRules;
+import com.fogged.murk.SequenceRules;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;

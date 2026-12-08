@@ -1,7 +1,7 @@
 package com.fogged.registry;
 
 import com.fogged.Fogged;
-import com.fogged.KarstMarkerPiece;
+import com.fogged.worldgen.KarstMarkerPiece;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;

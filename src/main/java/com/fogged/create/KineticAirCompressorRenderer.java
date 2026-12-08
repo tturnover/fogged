@@ -1,6 +1,6 @@
 package com.fogged.create;
 
-import com.fogged.AirCompressorRenderer;
+import com.fogged.client.AirCompressorRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.AllPartialModels;

@@ -5,8 +5,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.fogged.AirFill;
-import com.fogged.AirPockets;
+import com.fogged.air.AirFill;
+import com.fogged.air.AirPockets;
 import com.fogged.Config;
 import com.fogged.registry.ModParticles;
 

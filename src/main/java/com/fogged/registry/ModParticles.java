@@ -1,5 +1,8 @@
 package com.fogged.registry;
 
+import com.fogged.client.AirParticle;
+import com.fogged.client.FoamParticle;
+
 import com.fogged.Fogged;
 import com.mojang.serialization.MapCodec;
 

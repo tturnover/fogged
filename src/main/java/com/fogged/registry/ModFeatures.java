@@ -1,7 +1,7 @@
 package com.fogged.registry;
 
 import com.fogged.Fogged;
-import com.fogged.KarstPillarsFeature;
+import com.fogged.worldgen.KarstPillarsFeature;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.feature.Feature;

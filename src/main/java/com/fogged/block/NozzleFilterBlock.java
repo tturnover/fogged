@@ -1,7 +1,6 @@
 package com.fogged.block;
 
-import com.fogged.CreateCompatibility;
-import com.fogged.NozzleFilterEvents;
+import com.fogged.compat.CreateCompatibility;
 import com.fogged.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 
@@ -35,7 +34,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * The block a Create nozzle becomes once a wool block is applied to it (see
- * {@code com.fogged.NozzleFilterEvents}). It is never placed from an item -- it only ever replaces an
+ * {@code com.fogged.block.NozzleFilterEvents}). It is never placed from an item -- it only ever replaces an
  * in-world {@code create:nozzle}, inheriting that nozzle's {@code FACING} so it points away from the
  * fan it is attached to (the fan therefore sits on the {@code FACING.getOpposite()} side).
  *

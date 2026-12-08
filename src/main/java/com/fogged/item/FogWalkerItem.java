@@ -3,8 +3,7 @@ package com.fogged.item;
 import java.util.List;
 
 import com.fogged.Config;
-import com.fogged.FogWalker;
-import com.fogged.FogWalker.SuitFilter;
+import com.fogged.item.FogWalker.SuitFilter;
 import com.fogged.registry.ModArmorMaterials;
 import com.fogged.registry.ModDataComponents;
 

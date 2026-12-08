@@ -1,7 +1,9 @@
 package com.fogged.registry;
 
+import com.fogged.worldgen.KarstPillarsFeature;
+
 import com.fogged.Fogged;
-import com.fogged.KarstMarkerStructure;
+import com.fogged.worldgen.KarstMarkerStructure;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;

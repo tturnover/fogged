@@ -1,5 +1,11 @@
 package com.fogged;
 
+import com.fogged.air.AirtightSync;
+import com.fogged.compat.ColdSweatCompatibility;
+import com.fogged.compat.SableBuoyancy;
+import com.fogged.debug.AirtightDebug;
+import com.fogged.murk.FilterPollution;
+
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;

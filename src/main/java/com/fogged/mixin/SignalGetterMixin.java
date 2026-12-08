@@ -1,6 +1,6 @@
 package com.fogged.mixin;
 
-import com.fogged.FogSnuff;
+import com.fogged.murk.FogSnuff;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.SignalGetter;

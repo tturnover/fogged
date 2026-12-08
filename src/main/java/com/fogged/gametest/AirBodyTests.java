@@ -1,8 +1,8 @@
 package com.fogged.gametest;
 
-import com.fogged.AirPockets;
+import com.fogged.air.AirPockets;
 import com.fogged.Config;
-import com.fogged.FogBand;
+import com.fogged.murk.FogBand;
 import com.fogged.Fogged;
 import com.fogged.block.AirCompressorBlock;
 import com.fogged.block.AirCompressorBlockEntity;

@@ -1,6 +1,6 @@
 package com.fogged.mixin.compat;
 
-import com.fogged.Shelter;
+import com.fogged.air.Shelter;
 import com.fogged.Config;
 
 import org.spongepowered.asm.mixin.Mixin;

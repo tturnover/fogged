@@ -1,8 +1,8 @@
 package com.fogged.registry;
 
 import com.fogged.Fogged;
-import com.fogged.MurkSequenceRecipe;
-import com.fogged.MurkTransformRecipe;
+import com.fogged.murk.MurkSequenceRecipe;
+import com.fogged.murk.MurkTransformRecipe;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;

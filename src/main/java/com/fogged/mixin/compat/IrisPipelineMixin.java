@@ -1,6 +1,6 @@
 package com.fogged.mixin.compat;
 
-import com.fogged.MurkComposite;
+import com.fogged.render.MurkComposite;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

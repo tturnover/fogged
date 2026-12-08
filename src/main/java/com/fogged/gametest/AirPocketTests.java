@@ -1,8 +1,8 @@
 package com.fogged.gametest;
 
-import com.fogged.AirPockets;
+import com.fogged.air.AirPockets;
 import com.fogged.Config;
-import com.fogged.FogBand;
+import com.fogged.murk.FogBand;
 import com.fogged.Fogged;
 
 import net.minecraft.core.BlockPos;
@@ -166,8 +166,8 @@ public final class AirPocketTests {
                 forced.add(new net.minecraft.world.level.ChunkPos(cx, cz));
             }
         }
-        java.util.List<com.fogged.PocketTestMap.Probe> probes =
-                com.fogged.PocketTestMap.buildAt(level, feet, yb, Mth.ceil(high) + 3);
+        java.util.List<com.fogged.debug.PocketTestMap.Probe> probes =
+                com.fogged.debug.PocketTestMap.buildAt(level, feet, yb, Mth.ceil(high) + 3);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.CREATIVE);
         player.moveTo(feet.getX() + 30.5, yb + 8.0, feet.getZ() + 8.5);
@@ -176,7 +176,7 @@ public final class AirPocketTests {
                 .thenExecuteAfter(60, () -> level.setDayTime(MIDNIGHT))
                 .thenExecuteAfter(200, () -> {
                     StringBuilder wrong = new StringBuilder();
-                    for (com.fogged.PocketTestMap.Probe probe : probes) {
+                    for (com.fogged.debug.PocketTestMap.Probe probe : probes) {
                         AirPockets.Pocket p = AirPockets.at(level, probe.top());
                         String got = p == null ? "no pocket"
                                 : p.sealed() ? "sealed, full " + p.fullness()
@@ -189,7 +189,7 @@ public final class AirPocketTests {
                         };
                         helper.getLevel().getServer().sendSystemMessage(net.minecraft.network.chat.Component.literal(
                                 "[testmap] " + probe.name() + ": " + got + (ok ? "" : "  <-- expected " + probe.expect()
-                                        + (probe.expect() == com.fogged.PocketTestMap.Expect.LIPPED ? " at " + probe.lip() : ""))));
+                                        + (probe.expect() == com.fogged.debug.PocketTestMap.Expect.LIPPED ? " at " + probe.lip() : ""))));
                         if (!ok) {
                             wrong.append(probe.name()).append(" (").append(got).append("); ");
                         }

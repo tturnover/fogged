@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
  * ({@code FACING.getOpposite()}) from an {@link AirCompressorIntakeBlock} set right behind it or at the
  * far end of a duct run from there -- without one it does nothing -- and pushes it out of its outlet
  * ({@code FACING}) into the room, which it then holds airtight -- see
- * {@link AirCompressorBlockEntity} for the fill and {@link com.fogged.AirFill} for what seals.
+ * {@link AirCompressorBlockEntity} for the fill and {@link com.fogged.air.AirFill} for what seals.
  *
  * <p>Placed with the outlet toward whoever places it: you stand in the room and set it into the wall.
  * Several opening into one room work it together, their capacity and fill rate adding up (see

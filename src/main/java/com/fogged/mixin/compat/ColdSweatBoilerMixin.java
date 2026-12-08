@@ -1,6 +1,6 @@
 package com.fogged.mixin.compat;
 
-import com.fogged.FogSnuff;
+import com.fogged.murk.FogSnuff;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

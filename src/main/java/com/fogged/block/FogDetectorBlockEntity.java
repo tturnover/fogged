@@ -113,7 +113,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
         BlockPos waterline = null;
         BlockPos scan = pos;
         while (level.getBlockState(scan).getBlock() instanceof FogDetectorBlock) {
-            net.minecraft.world.phys.Vec3 at = com.fogged.PlaneSensor.worldCenter(level, scan);
+            net.minecraft.world.phys.Vec3 at = com.fogged.murk.PlaneSensor.worldCenter(level, scan);
             if (murk && at.y < com.fogged.Config.murkTop(level, at.x, at.z)) {
                 waterline = scan; // keeps rising to the topmost submerged segment
             }

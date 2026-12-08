@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /** The client's side of {@link MarkerBlock}: kept apart so the block itself never names a client class. */
-final class MarkerClient {
+public final class MarkerClient {
 
     private MarkerClient() {}
 

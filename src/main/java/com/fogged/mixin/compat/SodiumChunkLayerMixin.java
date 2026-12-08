@@ -1,7 +1,7 @@
 package com.fogged.mixin.compat;
 
-import com.fogged.FogModifier;
-import com.fogged.MixinHealthCheck;
+import com.fogged.render.FogModifier;
+import com.fogged.debug.MixinHealthCheck;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

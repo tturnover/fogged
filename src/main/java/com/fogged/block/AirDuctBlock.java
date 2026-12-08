@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import com.fogged.AirFill;
+import com.fogged.air.AirFill;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

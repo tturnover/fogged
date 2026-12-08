@@ -4,7 +4,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 import com.fogged.Fogged;
-import com.fogged.IrisShaderPatcher;
+import com.fogged.compat.IrisShaderPatcher;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 

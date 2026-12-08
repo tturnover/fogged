@@ -1,5 +1,8 @@
 package com.fogged.create;
 
+import com.fogged.murk.FilterPollution;
+import com.fogged.render.RoomAir;
+
 import java.util.Locale;
 
 import com.fogged.block.AirCompressorCore;

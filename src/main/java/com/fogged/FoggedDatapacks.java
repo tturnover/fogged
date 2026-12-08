@@ -1,5 +1,8 @@
 package com.fogged;
 
+import com.fogged.murk.MurkSequenceRecipe;
+import com.fogged.murk.MurkTransformRecipe;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
