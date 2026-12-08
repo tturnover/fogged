@@ -215,7 +215,7 @@ public final class FilterPollution {
                     dirty = true;
                     continue;
                 }
-                if (shed <= 0 || Config.fogged(level, PlaneSensor.worldY(level, pos))) {
+                if (shed <= 0 || Config.fogged(level, pos)) {
                     continue;
                 }
                 int left = e.getValue() - shed;

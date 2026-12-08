@@ -250,13 +250,21 @@ final class SableBuoyancy {
         Vector3d point = new Vector3d();
         Vector3d world = new Vector3d();
         Vector3d impulse = new Vector3d();
+        net.minecraft.core.BlockPos.MutableBlockPos cell = new net.minecraft.core.BlockPos.MutableBlockPos();
         double displaced = 0.0;
 
         for (int i = 0; i < hull.size; i++) {
             point.set(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5);
             pose.transformPosition(point, world);
-            double depth = surfaceY - world.y;
+            // Down a well a fog_clearing block holds open the murk's top is the well's floor: the air in
+            // it holds nothing up.
+            double depth = Math.min(surfaceY, Config.murkTop(sub.getLevel(), world.x, world.z)) - world.y;
             if (depth <= 0.0) {
+                continue;
+            }
+            // Nor in a sealed room's pumped air on board: a float block standing in it displaces air,
+            // not murk (AirPockets.keptFromMurk).
+            if (AirPockets.keptFromMurk(sub.getLevel(), cell.set(hull.x[i], hull.y[i], hull.z[i]))) {
                 continue;
             }
             // Eased over the block that straddles the surface, so a hull rising out of the murk loses

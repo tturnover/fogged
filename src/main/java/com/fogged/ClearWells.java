@@ -335,12 +335,9 @@ final class ClearWells {
                     if (ahead[d] > 0) {
                         continue;
                     }
-                    // Where it drops to a deeper floor it pours over the edge down the deeper one's side, and
-                    // no foam rings the edge; where a side rises the floor meets it as the open surface meets
-                    // a block, and is rung.
-                    if (ahead[d] < 0) {
-                        bits &= ~(1 << d) & ~corners[d][0] & ~corners[d][1];
-                    }
+                    // Every edge is rung with foam: where a side rises the floor meets it as the open surface
+                    // meets a block, and where it drops to a deeper floor it is rung as the open surface is
+                    // round a well's rim -- along the whole of the edge, not only at its corners.
                     if (ahead[d] == 0) {
                         bits |= 4096 << d;
                         int nf = floors.get(BlockPos.asLong(x + step[d][0], 0, z + step[d][1]));

@@ -49,8 +49,8 @@ public final class AirtightView {
      * shaft, the sky; out of a window, murk.
      */
     public static boolean viewInMurk(net.minecraft.world.level.Level level, Vec3 cam) {
-        if (!Config.fogged(level, cam.y)) {
-            return false;
+        if (!Config.fogged(level, cam)) {
+            return false; // over the murk's top here: the surface, or down a well its floor
         }
         if (!MurkComposite.volume(IrisCompatibility.shaderPackActive())) {
             return true;

@@ -463,7 +463,7 @@ final class ShipRooms {
         for (int i = 0; i < sides.size(); i += 5) {
             sideCorner(sides.getInt(i), sides.getInt(i + 1), sides.getInt(i + 2), sides.getInt(i + 3), 0.5, 0.5, 0.0, w);
             toWorld.transformPosition(w);
-            if (w.y < surfaceY) {
+            if (w.y < under(w.x, w.z, surfaceY)) {
                 for (int k = 0; k < 5; k++) {
                     out.add(sides.getInt(i + k));
                 }
@@ -481,13 +481,20 @@ final class ShipRooms {
         Vector3d w = new Vector3d();
         for (int i = 0; i < faces.size(); i += 4) {
             toWorld.transformPosition(faces.getInt(i) + 0.5, faces.getInt(i + 1), faces.getInt(i + 2) + 0.5, w);
-            if (w.y < surfaceY) {
+            if (w.y < under(w.x, w.z, surfaceY)) {
                 for (int k = 0; k < 4; k++) {
                     out.add(faces.getInt(i + k));
                 }
             }
         }
         return out;
+    }
+
+    // The murk's top over the world column at x, z: down a well a fog_clearing block holds open, its floor
+    // -- the air in the well is open air, and a ship floating in it is out of the murk -- else the surface.
+    private static double under(double x, double z, double surfaceY) {
+        int f = ClearWells.floorAt(net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z));
+        return f != Integer.MIN_VALUE && f < surfaceY ? f : surfaceY;
     }
 
     /** The ship rooms about, as of the last {@link #update}. */

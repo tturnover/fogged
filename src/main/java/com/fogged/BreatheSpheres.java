@@ -83,6 +83,26 @@ public final class BreatheSpheres {
         }
     }
 
+    /**
+     * The floor of the lowest well a {@code fog_clearing} block holds open over the world column at
+     * {@code x}, {@code z} -- the murk's top there -- or NaN where no well is.
+     */
+    public static double wellFloorAt(Level level, double x, double z) {
+        Map<BlockPos, Sphere> dim = side(level).get(level.dimension());
+        if (dim == null || dim.isEmpty()) {
+            return Double.NaN;
+        }
+        double low = Double.NaN;
+        int bx = Mth.floor(x), bz = Mth.floor(z);
+        for (Sphere s : dim.values()) {
+            if (s.column() && inWell(bx - Mth.floor(s.center().x), bz - Mth.floor(s.center().z), s.radius())
+                    && !(s.floor() >= low)) {
+                low = s.floor();
+            }
+        }
+        return low;
+    }
+
     /** Goes up whenever a sphere or column comes, goes or changes, on either side. */
     private static volatile int version;
 

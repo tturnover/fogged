@@ -39,7 +39,7 @@ public final class FogDebugOverlay {
 
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         double boundary = Config.breathHeight(mc.level);
-        boolean fogged = Config.fogged(mc.level, cam.y);
+        boolean fogged = Config.fogged(mc.level, cam);
 
         List<Line> lines = new ArrayList<>();
         lines.add(new Line("Fogged  view=" + Config.DEBUG_VIEW.get(), PLAIN));
@@ -115,7 +115,7 @@ public final class FogDebugOverlay {
         }
         float want = Config.synced(Config.FOG_DISTANCE);
         boolean fogged = Config.fogged(Minecraft.getInstance().level,
-                Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y);
+                Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
         // Off the murk side the fog is somebody else's and a mismatch means nothing.
         boolean matches = !fogged
                 || (Math.abs(FogModifier.lastEnd - want) < 0.01F && FogModifier.lastShape == 0);

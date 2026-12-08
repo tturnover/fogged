@@ -113,6 +113,8 @@ public final class AirPockets {
         double air;
         /** Height of its air line: air above, murk below. */
         double line;
+        /** The murk's top over it, in its own frame, as it was last squeezed by (NaN: not yet). */
+        double pressedBy = Double.NaN;
 
         Pocket(int id, LongOpenHashSet cells, double lip, double air, boolean plot, boolean foreign, long[] leakPath) {
             this.id = id;
@@ -253,7 +255,8 @@ public final class AirPockets {
          * shut there, under the body's air, shuts the body in, and it is measured again at once.
          */
         final Long2ObjectOpenHashMap<Pocket> ways = new Long2ObjectOpenHashMap<>();
-        double lastSurface = Double.NaN;
+        /** {@link BreatheSpheres#version} as the bodies were last measured against it. */
+        int lastWells = Integer.MIN_VALUE;
         int nextId = 1;
         Saved saved;
         /** Goes up whenever a body appears, goes, or moves its line: what the clients are told follows it. */
@@ -298,9 +301,22 @@ public final class AirPockets {
         return Config.ENABLE_AIR_POCKETS.get() && fogged(level);
     }
 
-    // The surface pressing on `p`, or NaN where nothing does: no murk here, or a ship's frame.
-    private static double surfaceFor(Level level, Pocket p) {
-        return p.plot || !fogged(level) ? Double.NaN : FogBand.surfaceY(level);
+    /**
+     * The murk's top pressing on {@code p}, in its own frame, or NaN where nothing does: no murk here.
+     * Always the world's ({@link Config#murkTop}) over where the body is -- down a well its floor, and a
+     * ship's body by how deep the ship sits now: the murk's top over its anchor cell, as a height in the
+     * ship's plot.
+     */
+    static double surfaceFor(Level level, Pocket p) {
+        if (!fogged(level)) {
+            return Double.NaN;
+        }
+        double cellY = p.anchor.getY() + 0.5;
+        net.minecraft.world.phys.Vec3 w = p.plot ? PlaneSensor.worldCenter(level, p.anchor) : Vec3.atCenterOf(p.anchor);
+        if (w == null) {
+            return Double.NaN;
+        }
+        return cellY + (Config.murkTop(level, w.x, w.z) - w.y);
     }
 
     // ================================================================================================
@@ -400,6 +416,28 @@ public final class AirPockets {
             }
         }
         return false;
+    }
+
+    /**
+     * True when the block at {@code pos} (in its own frame: plot space on a ship) is kept from the murk by
+     * a body's air: it lies in that air or touches it, and none of its faces opens onto anything else
+     * that is not solid -- so a float block standing in a pressurised room displaces air, while one set
+     * into the hull with murk on its far side still displaces murk. Server only.
+     */
+    public static boolean keptFromMurk(Level level, BlockPos pos) {
+        Dim dim = DIMS.get(level.dimension());
+        if (dim == null || dim.index.isEmpty() || level.isClientSide || !touches(dim, pos)) {
+            return false;
+        }
+        BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        for (Direction d : Direction.values()) {
+            n.setWithOffset(pos, d);
+            if (inAir(dim, n.asLong()) || level.getBlockState(n).blocksMotion()) {
+                continue;
+            }
+            return false; // open to something that is not the body's air: the murk reaches this face
+        }
+        return true;
     }
 
     private static boolean touches(Dim dim, BlockPos pos) {
@@ -572,12 +610,17 @@ public final class AirPockets {
         if (dim == null) {
             return;
         }
-        if (fogged(level)) {
-            double surface = FogBand.surfaceY(level);
-            if (surface != dim.lastSurface) {
-                dim.lastSurface = surface;
-                resqueeze(level, dim, surface);
+        // A well opened, closed or moved: what it holds open is open air now, or murk again, so every
+        // body is measured again by it (AirFill: the well's floor is the murk's top over it).
+        int wells = BreatheSpheres.version();
+        if (wells != dim.lastWells) {
+            dim.lastWells = wells;
+            for (int id : dim.byId.keySet()) {
+                dim.dirty.add(id);
             }
+        }
+        if (fogged(level)) {
+            resqueeze(level, dim);
         }
         leak(level, dim);
         recheckMoving(level, dim);
@@ -595,12 +638,21 @@ public final class AirPockets {
     // let it spread back out -- the murk it let in stays, and the line holds where it was, until a
     // compressor pushes it back out (or the lip comes clear and the body is gone). The air is cut to
     // what fills the room over the held line at the new depth, so the next rise squeezes from there.
-    private static void resqueeze(ServerLevel level, Dim dim, double surface) {
+    //
+    // Each body by the murk's top over it (surfaceFor): the surface, a well's floor, or for a ship how deep
+    // it sits now -- so a ship diving squeezes its rooms, and one coming up frees them.
+    // How far the murk's top over a body has to move before it is squeezed again: a ship bobbing in
+    // place does not settle its rooms every tick.
+    private static final double SQUEEZE_STEP = 0.02;
+
+    private static void resqueeze(ServerLevel level, Dim dim) {
         List<Pocket> gone = new ArrayList<>();
         for (Pocket p : dim.byId.values()) {
-            if (p.plot) {
-                continue;
+            double surface = surfaceFor(level, p);
+            if (Double.isNaN(surface) || Math.abs(surface - p.pressedBy) < SQUEEZE_STEP) {
+                continue; // no murk on it, or no deeper or shallower than it was by enough to matter
             }
+            p.pressedBy = surface;
             if (p.sealed() || p.drains() ? p.bottom >= surface : p.lip > surface) {
                 gone.add(p);
                 continue;
@@ -876,11 +928,25 @@ public final class AirPockets {
         return out.toString();
     }
 
+    // Whether `fill` holds air: shut in, or open into the murk below the air. Open to the clean air too
+    // -- over the surface, or down a well -- it still does: a bell, its air pressed from below by the
+    // murk with nowhere for the murk to come in above, which a compressor pumps up as any room.
     private static boolean holds(AirFill fill) {
         AirFill.Result r = fill.result();
-        return (r == AirFill.Result.SEALED || (r == AirFill.Result.PARTIAL && fill.spilled()))
-                && !fill.vented() && !fill.capped();
+        return (r == AirFill.Result.SEALED || (r == AirFill.Result.PARTIAL && fill.spilled())) && !fill.capped();
     }
+
+    // As holds, for the murk trapping air on its own. A space open to the clean air too traps it only up
+    // to OPEN_TRAP_VOLUME blocks all told -- a bell, a room, a small cellar -- or every cave and ravine
+    // with a mouth over the surface would fill with it.
+    private static boolean traps(AirFill fill) {
+        return holds(fill) && (!fill.vented() || fill.order().size() <= Math.min(OPEN_TRAP_VOLUME, Config.POCKET_MAX_VOLUME.get()));
+        // (No more than the walk's own cap either: past it the fill stops walking the open air, so a
+        // bigger space would look that small.)
+    }
+
+    /** The most blocks a space open to the clean air holds for the murk to trap air in on its own. */
+    private static final int OPEN_TRAP_VOLUME = 1000;
 
     // The lowest block of height of `air`, or of `all` when the air is empty (a ship's space all over
     // the surface): the lip of a space open below.
@@ -1043,6 +1109,9 @@ public final class AirPockets {
         if (pos.getY() + 0.5 >= surface || pos.getY() < level.getMinBuildHeight()) {
             return false;
         }
+        if (pos.getY() + 0.5 >= Config.murkTop(level, pos.getX() + 0.5, pos.getZ() + 0.5)) {
+            return false; // down a well: open air, which the murk traps nothing in
+        }
         long key = pos.asLong();
         if (dim.walked.contains(key) || dim.index.containsKey(key)) {
             return false;
@@ -1067,7 +1136,7 @@ public final class AirPockets {
      * own pressure.
      */
     private static Pocket trapped(Dim dim, AirFill fill) {
-        if (!holds(fill) || fill.foreign() || fill.air().isEmpty()) {
+        if (!traps(fill) || fill.foreign() || fill.air().isEmpty()) {
             return null;
         }
         LongOpenHashSet cells = new LongOpenHashSet(fill.air());
@@ -1176,7 +1245,7 @@ public final class AirPockets {
                     dim.index.put(c, p);
                 }
             }
-            dim.lastSurface = Double.NaN; // settled on the first tick
+            // settled on the first tick: every body's pressedBy starts NaN
             return saved;
         }
 

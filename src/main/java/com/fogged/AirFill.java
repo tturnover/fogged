@@ -159,6 +159,9 @@ public final class AirFill {
         /** World-space height of the centre of the fill's own cell {@code pos}. */
         double worldY(BlockPos pos);
 
+        /** World-space centre of the fill's own cell {@code pos}. */
+        net.minecraft.world.phys.Vec3 worldCenter(BlockPos pos);
+
         /** Whether the fill's own frame has anything at {@code pos}; outside it, the cell is empty air. */
         boolean ownHas(BlockPos pos);
 
@@ -242,6 +245,20 @@ public final class AirFill {
             this.surface = Config.dimensionEnabled(level) ? FogBand.surfaceY(level) : Double.POSITIVE_INFINITY;
             parent.defaultReturnValue(Long.MIN_VALUE);
             surfaceCells.defaultReturnValue((byte) -1);
+        }
+
+        // The murk's top over `pos` in the world (Config.murkTop): down a well a fog_clearing block holds
+        // open, the well's floor -- the air in it is open air, as over the surface -- else the surface. A
+        // ship's cells where the ship floats.
+        double surfaceAt(BlockPos pos) {
+            if (surface == Double.POSITIVE_INFINITY) {
+                return surface;
+            }
+            if (others == null) {
+                return Math.min(surface, Config.murkTop(level, pos.getX() + 0.5, pos.getZ() + 0.5));
+            }
+            net.minecraft.world.phys.Vec3 c = others.worldCenter(pos); // a ship's cell: where it floats
+            return Math.min(surface, Config.murkTop(level, c.x, c.z));
         }
 
         double worldY(BlockPos pos) {
@@ -339,7 +356,7 @@ public final class AirFill {
                 open = false;
             }
             Direction[] ways = DIRECTIONS;
-            if (w.worldY(at) >= w.surface) {
+            if (w.worldY(at) >= w.surfaceAt(at)) {
                 // Clean air already: walked for the room's shape, never held.
                 w.clean.add(cur);
                 if (open) {
@@ -358,7 +375,8 @@ public final class AirFill {
                     if (murk > 0) {
                         // Out into the murk: the air holds above here, if anything does.
                         long up = BlockPos.offset(cur, Direction.UP);
-                        LongArrayList kept = w.vented ? new LongArrayList() : w.airAbove(lv);
+                        // Open to the clean air as well, the same: a bell holds its air over its mouth.
+                        LongArrayList kept = w.airAbove(lv);
                         if (kept.isEmpty()) {
                             return new AirFill(Result.LEAK, w, kept, cur, up);
                         }
@@ -452,7 +470,7 @@ public final class AirFill {
             if (others != null && !others.ownHas(next)) {
                 return 1;
             }
-            if (w.worldY(next) >= w.surface) {
+            if (w.worldY(next) >= w.surfaceAt(next)) {
                 break;
             }
             at.set(next);

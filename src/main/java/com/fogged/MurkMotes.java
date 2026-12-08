@@ -50,7 +50,7 @@ public final class MurkMotes {
             return;
         }
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-        if (!Config.fogged(level, cam.y)) {
+        if (!Config.fogged(level, cam)) {
             return; // the camera is on the dry side: the murk is a surface over there, not a place
         }
 
@@ -77,7 +77,7 @@ public final class MurkMotes {
             double z = cam.z + dz;
             // The box reaches past the boundary near it, so each speck is checked rather than the
             // camera alone: none of them hangs in clear air above the surface.
-            if (!Config.fogged(level, y)) {
+            if (!Config.fogged(level, x, y, z)) {
                 continue;
             }
             at.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));

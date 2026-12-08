@@ -104,7 +104,7 @@ public final class CreateAirHud {
         return player != null
                 && !player.isCreative()
                 && player.getEyeInFluidType().isAir()
-                && Config.eyesUnderSurface(player.level(), player.getEyeY())
+                && Config.eyesUnderSurface(player)
                 && !Shelter.breathes(player);
     }
 

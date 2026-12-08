@@ -217,6 +217,22 @@ final class AutoPilot {
                             p.x, p.y, p.z, r.cells().contains(c.asLong()), layer));
                 }
             }
+            case "hulls" -> {
+                var container = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(mc.level);
+                if (container != null) {
+                    for (var sub : container.getAllSubLevels()) {
+                        var bb = sub.boundingBox();
+                        LOGGER.info(String.format(Locale.ROOT, "[autopilot] sub-level %.2f..%.2f, %.2f..%.2f, %.2f..%.2f pose %s",
+                                bb.minX(), bb.maxX(), bb.minY(), bb.maxY(), bb.minZ(), bb.maxZ(), sub.logicalPose()));
+                    }
+                }
+            }
+            case "foamdump" -> {
+                String[] fa = arg.trim().split("\\s+");
+                for (String fl : WaterlineMap.dump(mc.level, Double.parseDouble(fa[0]), Double.parseDouble(fa[1]), Integer.parseInt(fa[2]))) {
+                    LOGGER.info("[autopilot] foam {}", fl);
+                }
+            }
             case "quit" -> mc.stop();
             default -> LOGGER.warn("[autopilot] unknown: {}", line);
         }

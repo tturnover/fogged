@@ -255,6 +255,11 @@ final class SableCompatibility {
         }
 
         @Override
+        public Vec3 worldCenter(BlockPos pos) {
+            return world(pos);
+        }
+
+        @Override
         public boolean ownHas(BlockPos pos) {
             // A plot chunk that was never made holds nothing; asking the level for it would say it is
             // not loaded and stall the fill for good.
@@ -664,8 +669,8 @@ final class SableCompatibility {
         }
     }
 
-    static void stampSubLevels(Level level, double surfaceY, double band, int originX, int originZ,
-                               int size, int cellsPerBlock, CellStamper stamper) {
+    static void stampSubLevels(Level level, double surfaceY, double lowestY, java.util.function.DoubleBinaryOperator surfaceAt,
+                               double band, int originX, int originZ, int size, int cellsPerBlock, CellStamper stamper) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
             return;
@@ -679,7 +684,7 @@ final class SableCompatibility {
             BoundingBox3dc bb = sub.boundingBox();
             // Skip sub-levels that come nowhere near the boundary. Measured off the surface's own
             // height rather than off its block row, which sits up to a block away from it.
-            if (bb.maxY() < surfaceY - band || bb.minY() > surfaceY + band) {
+            if (bb.maxY() < lowestY - band || bb.minY() > surfaceY + band) {
                 continue;
             }
             // World XZ footprint, clamped to the map.
@@ -700,7 +705,9 @@ final class SableCompatibility {
                 double wz = originZ + (cz + 0.5) / cellsPerBlock;
                 for (int cx = x0; cx <= x1; cx++) {
                     double wx = originX + (cx + 0.5) / cellsPerBlock;
-                    float weight = probeColumn(subLevel, pose, src, dst, local, wx, wz, surfaceY, band);
+                    // Against the surface over this column -- a well's floor where one is held open -- so a
+                    // hull over a well rings nothing on its floor, and one down on the floor rings it there.
+                    float weight = probeColumn(subLevel, pose, src, dst, local, wx, wz, surfaceAt.applyAsDouble(wx, wz), band);
                     if (weight > 0.0F) {
                         stamper.stamp(cx, cz, weight);
                     }

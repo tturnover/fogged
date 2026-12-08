@@ -89,7 +89,7 @@ public class FogEscapeGoal extends Goal {
         Level level = mob.level();
         return Config.MOB_SUFFOCATION.get()
                 && Config.MOB_ESCAPE.get()
-                && Config.fogged(level, mob.getEyeY())
+                && Config.fogged(level, mob.getEyePosition())
                 && !Config.mobAllowedUnderFog(mob.getType())
                 && !Shelter.breathes(mob);
     }

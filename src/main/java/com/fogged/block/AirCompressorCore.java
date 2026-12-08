@@ -339,8 +339,8 @@ public final class AirCompressorCore {
             case BLOCKED -> State.BLOCKED;
             case OVERSIZE -> State.OVERSIZE;
             case LEAK -> last.vented() ? State.VENTED : State.LEAK;
-            case PARTIAL -> last.capped() ? State.OVERSIZE : last.vented() ? State.VENTED : State.SEALED;
-            case SEALED -> last.vented() ? State.VENTED : State.SEALED; // all over the surface: clean already
+            case PARTIAL -> last.capped() ? State.OVERSIZE : State.SEALED; // a bell open to the clean air holds too
+            case SEALED -> last.vented() && last.body() == null ? State.VENTED : State.SEALED; // all over the surface: clean already
             case UNLOADED -> state;
         };
     }

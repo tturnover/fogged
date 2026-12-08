@@ -108,14 +108,13 @@ public class FogDetectorBlockEntity extends BlockEntity {
         // Light the base plus the "waterline" (topmost submerged segment) -- a single lit ring marking the
         // fog level; when fully submerged the waterline is the tip.
         // No boundary in this dimension: nothing is submerged, so the sweep below unlights the column.
-        double surfaceY = com.fogged.Config.dimensionEnabled(level)
-                ? com.fogged.Config.breathHeight(level) + com.fogged.Config.PLANE_SURFACE_OFFSET
-                : Double.NEGATIVE_INFINITY;
+        boolean murk = com.fogged.Config.dimensionEnabled(level);
         Direction up = state.getValue(FogDetectorBlock.VERTICAL_DIRECTION);
         BlockPos waterline = null;
         BlockPos scan = pos;
         while (level.getBlockState(scan).getBlock() instanceof FogDetectorBlock) {
-            if (com.fogged.PlaneSensor.worldY(level, scan) < surfaceY) {
+            net.minecraft.world.phys.Vec3 at = com.fogged.PlaneSensor.worldCenter(level, scan);
+            if (murk && at.y < com.fogged.Config.murkTop(level, at.x, at.z)) {
                 waterline = scan; // keeps rising to the topmost submerged segment
             }
             scan = scan.relative(up);

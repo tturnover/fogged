@@ -41,7 +41,10 @@ public abstract class ParticleRainWeatherMixin extends Particle {
         if (!Config.RENDER_PLANE.getAsBoolean()) {
             return;
         }
-        if (Config.fogged(this.level, this.y)) {
+        // Under the surface it meets there: down a well, or through the cut over a room's air or a ship room,
+        // that is lower than the open surface (MurkSurfaces.rainSurface).
+        if (Config.fogged(this.level, this.x, this.y, this.z) && this.y < com.fogged.MurkSurfaces.rainSurface(this.level,
+                net.minecraft.util.Mth.floor(this.x), net.minecraft.util.Mth.floor(this.z))) {
             remove();
             ci.cancel();
         }

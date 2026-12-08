@@ -30,7 +30,7 @@ public final class MurkTempModifier extends TempModifier {
 
     @Override
     protected Function<Double, Double> calculate(LivingEntity entity, Temperature.Trait trait) {
-        if (trait != Temperature.Trait.WORLD || !Config.eyesUnderSurface(entity.level(), entity.getEyeY())
+        if (trait != Temperature.Trait.WORLD || !Config.eyesUnderSurface(entity)
                 || Shelter.breathes(entity)) {
             return UNCHANGED; // a filter's air is as warm as the air above the boundary
         }

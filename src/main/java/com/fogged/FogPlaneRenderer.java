@@ -493,7 +493,7 @@ public class FogPlaneRenderer {
     // points every UV off the foam map's footprint instead, where it holds the bare plane colour.
     private static void roomFaces(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList faces, Vec3 cam, double y,
             float r, float g, float b, boolean pack) {
-        float ry = (float) (y - MurkSurfaces.DROP - cam.y); // under its height, off any block face (MurkSurfaces)
+        float ry = (float) (y + MurkSurfaces.LIFT - cam.y); // over its height, off any block face (MurkSurfaces)
         for (int i = 0; i < faces.size(); i += 3) {
             float x0 = (float) (faces.getInt(i) - cam.x);
             float z0 = (float) (faces.getInt(i + 1) - cam.z);
@@ -516,27 +516,48 @@ public class FogPlaneRenderer {
     private static void shipFaces(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList faces,
             org.joml.Matrix4d toWorld, Vec3 cam, boolean pack) {
         float[][] corners = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };
+        // Which blocks round each face, two out every way, are wall -- no face of its at the same height --
+        // in 24 bits over red, green and alpha (blue 0: a face, not a side): the shader takes the true
+        // distance to the nearest from them, so the foam rings the room's walls as the open surface rings
+        // a block, two blocks in, and not only in the blocks along the wall.
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet at = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        for (int i = 0; i < faces.size(); i += 4) {
+            at.add(net.minecraft.core.BlockPos.asLong(faces.getInt(i), faces.getInt(i + 1), faces.getInt(i + 2)));
+        }
         for (int i = 0; i < faces.size(); i += 4) {
             int x = faces.getInt(i), y = faces.getInt(i + 1), z = faces.getInt(i + 2);
-            float a = (faces.getInt(i + 3) & 255) / 255.0F;
+            int walls = 0, bit = 0;
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    if (dx == 0 && dz == 0) {
+                        continue;
+                    }
+                    if (!at.contains(net.minecraft.core.BlockPos.asLong(x + dx, y, z + dz))) {
+                        walls |= 1 << bit;
+                    }
+                    bit++;
+                }
+            }
+            float r = (walls & 255) / 255.0F, g = (walls >> 8 & 255) / 255.0F, a = (walls >> 16 & 255) / 255.0F;
             for (float[] c : corners) {
                 // In doubles: the plot is tens of millions of blocks out, where a float cannot tell x
                 // from x + 1, and the face came out with no area.
-                org.joml.Vector3d w = ShipRooms.world(toWorld, x + (double) c[0], y - MurkSurfaces.DROP, z + (double) c[1]);
+                org.joml.Vector3d w = ShipRooms.world(toWorld, x + (double) c[0], y + MurkSurfaces.LIFT, z + (double) c[1]);
                 float px = (float) (w.x - cam.x), py = (float) (w.y - cam.y), pz = (float) (w.z - cam.z);
                 if (pack) {
                     bb.addVertex(px, py, pz).setUv(-1.0F, -1.0F).setColor(1.0F, 1.0F, 1.0F, 1.0F);
                 } else {
-                    bb.addVertex(px, py, pz).setColor(c[0], c[1], 0.0F, a);
+                    bb.addVertex(px, py, pz).setColor(r, g, 0.0F, a);
                 }
             }
         }
     }
 
     // Camera-relative world to the ship's own grid, for the shader to lay a room's surface out on its blocks
-    // (fog_plane.vsh): the plot's, less a whole number of 256-block tiles near the room, so a float holds it.
+    // (fog_plane.vsh): the plot's, less a whole number of 4096-block tiles near the room, so a float holds it
+    // -- the same grid the mist over it is laid out on (FogVapor: plot mod 4096), so the two line up.
     private static org.joml.Matrix4f shipLocal(org.joml.Matrix4d toWorld, Vec3 cam, it.unimi.dsi.fastutil.ints.IntArrayList cells) {
-        double bx = Math.floor(cells.getInt(0) / 256.0) * 256.0, bz = Math.floor(cells.getInt(2) / 256.0) * 256.0;
+        double bx = Math.floor(cells.getInt(0) / 4096.0) * 4096.0, bz = Math.floor(cells.getInt(2) / 4096.0) * 4096.0;
         org.joml.Matrix4d m = new org.joml.Matrix4d().translation(-bx, 0.0, -bz)
                 .mul(new org.joml.Matrix4d(toWorld).invert()).translate(cam.x, cam.y, cam.z);
         return new org.joml.Matrix4f(m);
@@ -544,7 +565,7 @@ public class FogPlaneRenderer {
 
     // A ship room's or a well's surface stands its sides on the walls round it, in the plane of the blocks'
     // faces: drawn pulled a little toward the camera, they win the pixel from the wall they lie on instead
-    // of fighting it. (Its faces lie DROP under the blocks' tops and are clear of them either way.)
+    // of fighting it. (Its faces lie LIFT over the blocks' tops and are clear of them either way.)
     private static void sideDepth(boolean on) {
         if (on) {
             RenderSystem.enablePolygonOffset();
@@ -568,7 +589,7 @@ public class FogPlaneRenderer {
             for (float[] c : corners) {
                 // On the wall: drawn pulled toward the camera (sideDepth), so it never fights the block's face.
                 ShipRooms.sideCorner(x, y, z, d, c[0], c[1], 0.0, w);
-                w.y -= MurkSurfaces.DROP; // with the faces it joins (MurkSurfaces)
+                w.y += MurkSurfaces.LIFT; // with the faces it joins (MurkSurfaces)
                 toWorld.transformPosition(w);
                 float px = (float) (w.x - cam.x), py = (float) (w.y - cam.y), pz = (float) (w.z - cam.z);
                 if (pack) {
@@ -585,7 +606,7 @@ public class FogPlaneRenderer {
     // block at a time with its foam bits, the rest of its floor in runs along X with none, and its sides
     // each one quad from the floor up to the open surface, so its flow runs down the whole of it.
     private static void wellSurface(BufferBuilder bb, ClearWells.Well well, Vec3 cam, double surface) {
-        float fy = (float) (well.floor() - MurkSurfaces.DROP - cam.y); // off the block face (MurkSurfaces)
+        float fy = (float) (well.floor() + MurkSurfaces.LIFT - cam.y); // off the block face (MurkSurfaces)
         if (well.floor() > cam.y - 4096.0) { // a well with no floor has none to draw
             it.unimi.dsi.fastutil.ints.IntArrayList rim = well.rim();
             float[][] corners = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };
@@ -610,16 +631,27 @@ public class FogPlaneRenderer {
         float[][] corners = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };
         org.joml.Vector3d w = new org.joml.Vector3d();
         it.unimi.dsi.fastutil.ints.IntArrayList sides = well.sides();
+        double[] runs = new double[64];
         for (int i = 0; i < sides.size(); i += 4) {
             int x = sides.getInt(i), z = sides.getInt(i + 1), d = sides.getInt(i + 2), to = sides.getInt(i + 3);
             // Up to the open surface, or to the shallower floor of a well it runs into.
-            float up = to == ClearWells.OPEN ? top : (float) (to - MurkSurfaces.DROP - cam.y);
-            for (float[] c : corners) {
-                ShipRooms.sideCorner(x, 0, z, d, c[0], 0.0, 0.0, w);
-                float py = c[1] == 0.0F ? Math.max(fy, up - 4096.0F) : up;
-                // a: 1 up to the open surface, where its top meets the ring round the hole (fog_plane.fsh).
-                bb.addVertex((float) (w.x - cam.x), py, (float) (w.z - cam.z))
-                        .setColor(c[0], 1.0F - c[1], 1.0F, to == ClearWells.OPEN ? 1.0F : 0.0F);
+            float up = to == ClearWells.OPEN ? top : (float) (to + MurkSurfaces.LIFT - cam.y);
+            float bottom = Math.max(fy, up - 4096.0F);
+            // Only where the murk stands behind it: a room's or a pocket's air there clears the wall, as
+            // it cuts the surface (MurkSurfaces.murkRuns).
+            net.minecraft.core.Direction n = ShipRooms.SIDES[d];
+            int count = MurkSurfaces.murkRuns(x + n.getStepX(), z + n.getStepZ(), bottom + cam.y, up + cam.y, runs);
+            for (int r = 0; r < count; r++) {
+                float lo = (float) (runs[2 * r] - cam.y), hi = (float) (runs[2 * r + 1] - cam.y);
+                for (float[] c : corners) {
+                    ShipRooms.sideCorner(x, 0, z, d, c[0], 0.0, 0.0, w);
+                    float py = c[1] == 0.0F ? lo : hi;
+                    // g: how far down the whole wall, 0 at its top, so its flow runs on across a gap. a: 1,
+                    // its top meeting the ring round the edge it falls from -- the open surface's round the
+                    // hole, or the shallower floor's round its drop (fog_plane.fsh).
+                    bb.addVertex((float) (w.x - cam.x), py, (float) (w.z - cam.z))
+                            .setColor(c[0], (up - py) / Math.max(up - bottom, 1.0e-3F), 1.0F, 1.0F);
+                }
             }
         }
     }

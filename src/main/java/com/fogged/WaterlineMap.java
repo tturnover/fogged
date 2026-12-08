@@ -501,9 +501,9 @@ public final class WaterlineMap {
                 }
             }
             rowsClear(shownMin, shownMax);
-            boolean changed = ease(target, shown, step);
-            changed |= ease(targetP, shownP, step);
-            changed |= ease(targetN, shownN, step);
+            boolean changed = ease(target, shown, step, blockDist);
+            changed |= ease(targetP, shownP, step, null);
+            changed |= ease(targetN, shownN, step, blockDistN);
             lastStampMs = (t1 - t0) / 1.0e6;
             lastEaseMs = (System.nanoTime() - t1) / 1.0e6;
             lastTick = tick;
@@ -686,10 +686,10 @@ public final class WaterlineMap {
     private static void reseedColumn(Level level, BlockPos.MutableBlockPos pos, Rescan job, int bx, int bz) {
         final int C = cellsPerBlock;
         // The surface over this column, nearest the eye where it has several: a well's floor, a room's,
-        // a pocket's or a ship room's surface, or the open surface (MurkSurfaces) -- so the foam rings what
+        // or a pocket's surface, or the open surface (MurkSurfaces) -- so the foam rings what
         // crosses each of them as it does the open surface.
         final double surfaceY = MurkSurfaces.at(job.originX + bx + 0.5, job.originZ + bz + 0.5, MurkSurfaces.eyeY(), job.surfaceY);
-        final int boundaryY = surfaceY == job.surfaceY ? job.boundaryY : Mth.floor(surfaceY);
+        final int boundaryY = surfaceY == job.surfaceY ? job.boundaryY : MurkSurfaces.row(surfaceY);
         final double band = job.band;
         final float foamWidth = job.foamWidth;
         int x0 = bx * C;
@@ -859,7 +859,8 @@ public final class WaterlineMap {
         if (sable) {
             int[] u = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE };
             float ringWidth = foamWidth * cellsPerBlock;
-            SableCompatibility.stampSubLevels(level, surfaceY, band, originX, originZ, size, C,
+            SableCompatibility.stampSubLevels(level, surfaceY, low,
+                    (wx, wz) -> MurkSurfaces.at(wx, wz, surfaceY, surfaceY), band, originX, originZ, size, C,
                     (cellX, cellZ, weight) -> {
                         if (MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cellX, C), originZ + Math.floorDiv(cellZ, C))) {
                             return; // its room's air meets the murk here, not its hull (MurkSurfaces)
@@ -1051,7 +1052,7 @@ public final class WaterlineMap {
     // tick -- so it always sweeps outward from the contact edge instead of appearing everywhere.
     // Over the work rows only (workMin/workMax); every cell outside them is flat far water in both
     // fields and stays so. Widens the shown rows to wherever foam remains afterwards.
-    private static boolean ease(float[] field, float[] show, float stepCells) {
+    private static boolean ease(float[] field, float[] show, float stepCells, float[] blocksOnly) {
         final float maxCells = MAX_DIST * cellsPerBlock;
         boolean changed = false;
 
@@ -1068,6 +1069,13 @@ public final class WaterlineMap {
                     }
                 } else if (s < t) { // foam should retreat: rise toward target at the base rate
                     show[i] = Math.min(t, s + stepCells);
+                    changed = true;
+                } else if (s > t && blocksOnly != null && t < blocksOnly[i]) {
+                    // Nearer than the blocks alone make it: something that moves (a ship, an entity,
+                    // restampDynamic) put it there, and it is restamped every tick. Its ring snaps to it,
+                    // or a moving or bobbing hull's ring only creeps after it and sits off it, thin ahead
+                    // and fat behind; the foam it leaves still fades as above.
+                    show[i] = t;
                     changed = true;
                 }
             }
@@ -1448,6 +1456,10 @@ public final class WaterlineMap {
                 || AirtightView.surfaceOverRoom(level, x, z))) {
             return;
         }
+        // Nor where the open surface is cut away (a well, a ship room): no murk there to throw.
+        if (MurkSurfaces.rainSurface(level, net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z)) < surfaceY - 0.5) {
+            return;
+        }
         level.addParticle(foam, x, surfaceY + 0.05, z,
                 outX * push - motion.x * WAKE_DRAG, 0.0, outZ * push - motion.z * WAKE_DRAG);
     }
@@ -1519,5 +1531,61 @@ public final class WaterlineMap {
         lastBoundaryY = Integer.MIN_VALUE;
         lastRecomputeTick = Long.MIN_VALUE;
         lastTick = Long.MIN_VALUE;
+    }
+
+    /**
+     * Dev only (AutoPilot): the foam field round a world point as text, a row per cell along Z: per
+     * cell the shown crossing distance R (0-9 in blocks, '.' past 9), then the same row of the
+     * per-tick target, the blocks-only field, and where the hull meets the surface ('#' crossing,
+     * '+' band) by a fresh probe, so the field can be checked against the hull cell by cell.
+     */
+    static java.util.List<String> dump(Level level, double wx, double wz, int halfBlocks) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (cells == 0) {
+            out.add("no map");
+            return out;
+        }
+        final int C = cellsPerBlock;
+        int cx = Mth.floor((wx - originX) * C), cz = Mth.floor((wz - originZ) * C);
+        int r = halfBlocks * C;
+        char[][] hull = new char[2 * r + 1][2 * r + 1];
+        for (char[] row : hull) {
+            java.util.Arrays.fill(row, ' ');
+        }
+        double surfaceY = FogBand.surfaceY(level);
+        if (SABLE) {
+            SableCompatibility.stampSubLevels(level, surfaceY, MurkSurfaces.lowestNear(wx, wz, 64, surfaceY),
+                    (x, z) -> MurkSurfaces.at(x, z, surfaceY, surfaceY), foamBand(), originX, originZ, size, C,
+                    (x, z, w) -> {
+                        int a = x - cx + r, b = z - cz + r;
+                        if (a >= 0 && b >= 0 && a <= 2 * r && b <= 2 * r) {
+                            hull[b][a] = w >= 1.0F ? '#' : '+';
+                        }
+                    });
+        }
+        out.add(String.format(java.util.Locale.ROOT, "origin %d %d, cell %d %d, surface %.3f, local surface here %.3f, well floor %d, sable foam %s, columns: shown | target | blocks | hull",
+                originX, originZ, cx, cz, surfaceY, MurkSurfaces.at(wx, wz, surfaceY, surfaceY), ClearWells.floorAt(Mth.floor(wx), Mth.floor(wz)),
+                Config.SABLE_FOAM.getAsBoolean()));
+        for (int dz = -r; dz <= r; dz++) {
+            StringBuilder a = new StringBuilder(), b = new StringBuilder(), c = new StringBuilder();
+            for (int dx = -r; dx <= r; dx++) {
+                int x = cx + dx, z = cz + dz;
+                if (x < 0 || z < 0 || x >= cells || z >= cells) {
+                    a.append('?'); b.append('?'); c.append('?');
+                    continue;
+                }
+                int i = z * cells + x;
+                a.append(digit(Math.min(shown[i], shownN[i])));
+                b.append(digit(Math.min(target[i], targetN[i])));
+                c.append(digit(Math.min(blockDist[i], blockDistN[i])));
+            }
+            out.add(a + " | " + b + " | " + c + " | " + new String(hull[dz + r]));
+        }
+        return out;
+    }
+
+    private static char digit(float cellsAway) {
+        float blocks = cellsAway / cellsPerBlock;
+        return blocks >= 9.5F ? '.' : (char) ('0' + Math.round(blocks));
     }
 }

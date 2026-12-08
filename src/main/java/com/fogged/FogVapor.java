@@ -456,13 +456,13 @@ public final class FogVapor {
                     if (out > depth - 0.02) {
                         break;
                     }
-                    double v0 = (sideBits & 512) != 0 ? out : 0.0;
+                    double v0 = (sideBits & 512) != 0 ? px(out) : 0.0;
                     // Under a step's top (256) it stops as far below the top as it stands off the side, as the
                     // lying sheet over the step stops as far back from the edge as it is lifted: the stack ends on
                     // a slope down over the edge, the mist falling over it.
-                    double v1 = Math.min((sideBits & 256) != 0 ? 1.0 - out : 1.0, top - sy - 0.02);
-                    if (v1 <= v0) {
-                        continue;
+                    double v1 = Math.min((sideBits & 256) != 0 ? 1.0 - px(out) : 1.0, top - sy - 0.02);
+                    if (v1 - v0 < pixel()) {
+                        continue; // thinner than a pixel: a sliver off the grid
                     }
                     float a = va * 0.3F * (float) Math.pow(0.55, i);
                     float threshold = (i + 1.0F) / (sheets + 1.0F);
@@ -505,13 +505,13 @@ public final class FogVapor {
                     double[] in = new double[4];
                     for (int k = 0; k < 4; k++) {
                         if ((faceBits & (256 << k)) != 0) {
-                            in[k] = lift; // back from the step's top by its lift (the slope over the edge)
+                            in[k] = px(lift); // back from the step's top by its lift (the slope over the edge)
                             continue;
                         }
                         long ahead = cell;
                         for (int n = 0; n < 2; n++) {
                             if (feet[k].contains(ahead)) {
-                                in[k] = Math.max(0.0, lift - n);
+                                in[k] = Math.max(0.0, px(lift - n));
                                 break;
                             }
                             ahead = net.minecraft.core.BlockPos.offset(ahead, dirs[k]);
@@ -521,7 +521,7 @@ public final class FogVapor {
                         }
                     }
                     double x0 = in[3], x1 = 1.0 - in[1], z0 = in[0], z1 = 1.0 - in[2];
-                    if (x1 <= x0 || z1 <= z0) {
+                    if (x1 - x0 < pixel() || z1 - z0 < pixel()) {
                         continue;
                     }
                     float a = va * 0.5F * (float) Math.pow(0.55, i);
@@ -567,10 +567,10 @@ public final class FogVapor {
                             // Where the floor drops to a deeper one, back from the edge by the lift: with the
                             // deeper floor's sheets stopping as far under it as they stand off its side, the
                             // stack ends on a slope down over the edge.
-                            in[k] = ahead < 0 ? Math.min(lift, 0.98) : Math.max(0.0, lift - ahead);
+                            in[k] = px(ahead < 0 ? Math.min(lift, 0.98) : Math.max(0.0, lift - ahead));
                         }
                         double x0 = in[3], x1 = 1.0 - in[1], z0 = in[0], z1 = 1.0 - in[2];
-                        if (x1 <= x0 || z1 <= z0) {
+                        if (x1 - x0 < pixel() || z1 - z0 < pixel()) {
                             continue;
                         }
                         float bits = (rim.getInt(f + 6) & 255) / 255.0F;
@@ -597,11 +597,12 @@ public final class FogVapor {
                 it.unimi.dsi.fastutil.ints.IntArrayList sides = well.sides();
                 org.joml.Vector3d w = new org.joml.Vector3d();
                 double[] span = new double[2];
+                double[] runs = new double[64];
                 for (int f = 0; f < sides.size(); f += 4) {
                     int x = sides.getInt(f), z = sides.getInt(f + 1), d = sides.getInt(f + 2), to = sides.getInt(f + 3);
                     // As far under what it rises to as it stands off the side (the slope over the edge).
-                    double v1 = (to == ClearWells.OPEN ? surface : Math.min(to, surface)) - lift;
-                    if (v1 <= v0) {
+                    double v1 = (to == ClearWells.OPEN ? surface : Math.min(to, surface)) - px(lift);
+                    if (v1 - v0 < pixel()) {
                         continue;
                     }
                     float bits = 0.0F;
@@ -609,12 +610,20 @@ public final class FogVapor {
                     if (span[1] - span[0] < 0.02) {
                         continue; // in a corner, under the sheets round it
                     }
-                    for (float[] c : CORNERS) {
-                        double v = c[1] == 0.0F ? v0 : v1;
-                        ShipRooms.sideCorner(x, 0, z, d, c[0] == 0.0F ? span[0] : span[1], 0.5, lift, w);
-                        bb.addVertex((float) (w.x - cam.x), (float) (v - cam.y), (float) (w.z - cam.z))
-                                // UV: blocks down from its top (the roll over the edge), and how far down it.
-                                .setUv((float) (v1 - v), (float) ((v1 - v) / (v1 - v0))).setColor(threshold, 0.65F, bits, a); // a well's: on the world's grid
+                    // Only where the murk stands behind its side: not across a room's or a pocket's air.
+                    net.minecraft.core.Direction n = ShipRooms.SIDES[d];
+                    int count = MurkSurfaces.murkRuns(x + n.getStepX(), z + n.getStepZ(), v0, v1, runs);
+                    for (int r = 0; r < count; r++) {
+                        if (runs[2 * r + 1] - runs[2 * r] < pixel()) {
+                            continue;
+                        }
+                        for (float[] c : CORNERS) {
+                            double v = c[1] == 0.0F ? runs[2 * r] : runs[2 * r + 1];
+                            ShipRooms.sideCorner(x, 0, z, d, c[0] == 0.0F ? span[0] : span[1], 0.5, lift, w);
+                            bb.addVertex((float) (w.x - cam.x), (float) (v - cam.y), (float) (w.z - cam.z))
+                                    // UV: blocks down from its top (the roll over the edge), and how far down it.
+                                    .setUv((float) (v1 - v), (float) ((v1 - v) / (v1 - v0))).setColor(threshold, 0.65F, bits, a); // a well's: on the world's grid
+                        }
                     }
                 }
             }
@@ -643,13 +652,26 @@ public final class FogVapor {
             new it.unimi.dsi.fastutil.longs.LongOpenHashSet(), new it.unimi.dsi.fastutil.longs.LongOpenHashSet() };
     private static final ShipRooms.SideCells WELL_CELLS = new ShipRooms.SideCells() {
         public boolean inside(int x, int z) {
-            return ClearWells.floorAt(x, z) != Integer.MIN_VALUE;
+            // Open to the sheet: a well's column no higher than the floor it stands on. A shallower floor's
+            // column is a step it stands off, not room to run on into.
+            int f = ClearWells.floorAt(x, z);
+            return f != Integer.MIN_VALUE && f <= wellCellsFor.floor();
         }
 
         public boolean side(int x, int z, int d) {
             return wellSides[d].contains(net.minecraft.core.BlockPos.asLong(x, 0, z));
         }
     };
+
+    // The mist's pixel (the foam map's cell): where a sheet is cut short of an edge the cut is snapped to
+    // it, so no sheet ends partway into a pixel or shows as a sliver thinner than one.
+    private static double pixel() {
+        return 1.0 / Math.max(1, WaterlineMap.cellsPerBlock());
+    }
+
+    private static double px(double v) {
+        return Math.round(v / pixel()) * pixel();
+    }
 
     // A face's corners, north-west first, round as its quad is drawn.
     private static final float[][] CORNERS = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };

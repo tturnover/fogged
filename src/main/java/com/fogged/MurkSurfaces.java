@@ -10,15 +10,16 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Every height the murk's surface stands at over a block column, as one system: the open surface, the
- * floors of the wells fog_clearing blocks hold open ({@link ClearWells}), the murk's surface under sealed
- * rooms and in air pockets ({@link RoomSurfaces}), and under the rooms on Sable ships ({@link ShipRooms}).
+ * floors of the wells fog_clearing blocks hold open ({@link ClearWells}), and the murk's surface under
+ * sealed rooms and in air pockets ({@link RoomSurfaces}). The rooms on Sable ships ({@link ShipRooms}) are
+ * only known as where they cut the open surface away.
  *
  * <p>What the open surface does to whatever meets it -- the foam ring and the dithered soft edge round
  * what crosses it ({@link WaterlineMap}), the foam along its shores ({@link FoamSites}), the spray thrown
  * by what moves through it -- asks here for the surface it is at, so the same happens on every one of
  * them.
  *
- * <p>Heights are as drawn: every surface but the open one is drawn {@link #DROP} under its own height,
+ * <p>Heights are as drawn: every surface but the open one is drawn {@link #LIFT} over its own height,
  * so that it never lies in the plane of a block's face and fights it for the pixel.
  *
  * <p>Client only, render thread.
@@ -27,13 +28,16 @@ public final class MurkSurfaces {
 
     private MurkSurfaces() {}
 
-    /** How far under its own height every surface but the open one is drawn. */
-    static final double DROP = 1.0 / 16.0;
+    /** How far over its own height every surface but the open one is drawn. */
+    static final double LIFT = 1.0 / 16.0;
 
-    // The rooms', pockets' and ships' surfaces over each column, world heights as drawn.
+    // The rooms' and pockets' surfaces over each column, world heights as drawn. Ships are not in it:
+    // they move every frame, and the foam's block scans (WaterlineMap's rescan, FoamSites) are slow and
+    // read world blocks, not a ship's -- a ship's foam is its hull stamp alone (WaterlineMap.restampDynamic).
     private static Long2ObjectOpenHashMap<float[]> index = new Long2ObjectOpenHashMap<>();
-    // The columns a ship room's surface is drawn over.
-    private static it.unimi.dsi.fastutil.longs.LongOpenHashSet shipColumns = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+    // The highest ship room surface over each column this frame, as drawn: where the open surface is cut
+    // away for a ship room, which only rain and the spray ask about.
+    private static it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap shipColumns = new it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap();
     private static double lowest = Double.MAX_VALUE;
     private static Object builtRooms;
     private static int builtWells = Integer.MIN_VALUE;
@@ -45,7 +49,7 @@ public final class MurkSurfaces {
         eyeY = cam.y;
         if (level == null) {
             index = new Long2ObjectOpenHashMap<>();
-            shipColumns = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            shipColumns = new it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap();
             lowest = Double.MAX_VALUE;
             return;
         }
@@ -58,7 +62,7 @@ public final class MurkSurfaces {
         Long2ObjectOpenHashMap<float[]> next = new Long2ObjectOpenHashMap<>();
         double low = Double.MAX_VALUE;
         for (RoomSurfaces.Surface s : rooms) {
-            float y = (float) (s.y() - DROP);
+            float y = (float) (s.y() + LIFT);
             IntArrayList faces = s.faces();
             for (int i = 0; i < faces.size(); i += 3) {
                 add(next, faces.getInt(i), faces.getInt(i + 1), y);
@@ -66,7 +70,8 @@ public final class MurkSurfaces {
             low = Math.min(low, y);
         }
         double open = FogBand.surfaceY(level);
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet ships = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap ships = new it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap();
+        ships.defaultReturnValue(Float.NEGATIVE_INFINITY);
         for (ShipRooms.Ship ship : ShipRooms.ships()) {
             if (ship.faces().isEmpty()) {
                 continue;
@@ -77,11 +82,10 @@ public final class MurkSurfaces {
             }
             IntArrayList faces = ShipRooms.submerged(ship.faces(), toWorld, open);
             for (int i = 0; i < faces.size(); i += 4) {
-                org.joml.Vector3d w = ShipRooms.world(toWorld, faces.getInt(i) + 0.5, faces.getInt(i + 1) - DROP,
+                org.joml.Vector3d w = ShipRooms.world(toWorld, faces.getInt(i) + 0.5, faces.getInt(i + 1) + LIFT,
                         faces.getInt(i + 2) + 0.5);
-                add(next, Mth.floor(w.x), Mth.floor(w.z), (float) w.y);
-                ships.add(BlockPos.asLong(Mth.floor(w.x), 0, Mth.floor(w.z)));
-                low = Math.min(low, w.y);
+                long k = BlockPos.asLong(Mth.floor(w.x), 0, Mth.floor(w.z));
+                ships.put(k, Math.max(ships.get(k), (float) w.y));
             }
         }
         index = next;
@@ -112,10 +116,60 @@ public final class MurkSurfaces {
      * ({@link WaterlineMap}) -- or the room's surface would read it as crossing it all the way across.
      */
     static boolean shipRoomOver(int x, int z) {
-        return shipColumns.contains(BlockPos.asLong(x, 0, z));
+        return shipColumns.containsKey(BlockPos.asLong(x, 0, z));
     }
 
-    /** Goes up whenever the wells, rooms or pockets change (not the ships, which move every frame). */
+    /**
+     * The block row a secondary surface drawn at {@code drawnY} crosses, for the foam map's seed: the row
+     * just under its own height (LIFT under where it is drawn) -- the floor block itself where it lies
+     * on one, which a block standing on it rises out of.
+     */
+    static int row(double drawnY) {
+        return Mth.floor(drawnY - 2.0 * LIFT);
+    }
+
+    /**
+     * The stretches of the height {@code lo}..{@code hi} a wall of murk stands in at the world column
+     * {@code x}, {@code z}: all of it but the blocks of a sealed room's or a pocket's air there, which
+     * clear the murk out of a wall as they cut it out of the surface. Pairs into {@code out}; returns how
+     * many. {@code out} holds at least two pairs; a wall broken more often than it has room for keeps its
+     * last stretch whole.
+     */
+    static int murkRuns(int x, int z, double lo, double hi, double[] out) {
+        if (hi <= lo) {
+            return 0;
+        }
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet air = RoomAir.cells();
+        if (air.isEmpty()) {
+            out[0] = lo;
+            out[1] = hi;
+            return 1;
+        }
+        int n = 0;
+        double start = Double.NaN;
+        for (int y = Mth.floor(lo); y < hi; y++) {
+            boolean clear = air.contains(BlockPos.asLong(x, y, z));
+            double a = Math.max(lo, y), b = Math.min(hi, y + 1.0);
+            if (!clear && Double.isNaN(start)) {
+                start = a;
+            } else if (clear && !Double.isNaN(start)) {
+                if (2 * n + 3 < out.length) {
+                    out[2 * n] = start;
+                    out[2 * n + 1] = a;
+                    n++;
+                    start = Double.NaN;
+                }
+            }
+        }
+        if (!Double.isNaN(start)) {
+            out[2 * n] = start;
+            out[2 * n + 1] = hi;
+            n++;
+        }
+        return n;
+    }
+
+    /** Goes up whenever the wells, rooms or pockets change. */
     static int version() {
         return version;
     }
@@ -127,13 +181,13 @@ public final class MurkSurfaces {
 
     /**
      * The surface over the column at {@code x}, {@code z} nearest the height {@code nearY}, as drawn:
-     * {@code open}, the open surface, unless a well is held open there, or one of the rooms', pockets' or
-     * ships' surfaces over it is nearer.
+     * {@code open}, the open surface, unless a well is held open there, or one of the rooms' or pockets'
+     * surfaces over it is nearer. Not the ships' (see {@link #index}).
      */
     public static double at(double x, double z, double nearY, double open) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
         int f = ClearWells.floorAt(bx, bz);
-        double best = f != Integer.MIN_VALUE && f < open ? f - DROP : open;
+        double best = f != Integer.MIN_VALUE && f < open ? f + LIFT : open;
         float[] here = index.get(BlockPos.asLong(bx, 0, bz));
         if (here != null) {
             for (float y : here) {
@@ -148,7 +202,8 @@ public final class MurkSurfaces {
     /**
      * The block row rain stops at over the column at {@code x}, {@code z}, as {@link Config#planeSurfaceY}
      * has it for the open surface: the surface seen from above there -- a well's floor where one is held
-     * open. {@code Integer.MIN_VALUE} where no plane is drawn.
+     * open, and where the open surface is cut away over a room's or a pocket's air or a ship room, the
+     * highest surface under the cut. {@code Integer.MIN_VALUE} where no plane is drawn.
      */
     public static int rainTop(net.minecraft.world.level.Level level, int x, int z) {
         int plane = Config.planeSurfaceY(level);
@@ -156,11 +211,47 @@ public final class MurkSurfaces {
             return plane;
         }
         double open = FogBand.surfaceY(level);
-        return (int) Math.ceil(at(x + 0.5, z + 0.5, open, open));
+        double y = rainSurface(level, x, z);
+        return (int) Math.ceil(y == open ? y : y - 2.0 * LIFT); // a lower surface: the block it lies on
     }
 
-    /** The lowest surface within {@code reach} of {@code x}, {@code z} -- or anywhere, for the rooms and ships -- or {@code open}. */
+    /**
+     * The height rain meets the murk at over the column at {@code x}, {@code z}, as drawn: the open
+     * surface, a well's floor where one is held open, or where the open surface is cut away the highest
+     * surface under the cut.
+     */
+    public static double rainSurface(net.minecraft.world.level.Level level, int x, int z) {
+        double open = FogBand.surfaceY(level);
+        double y = at(x + 0.5, z + 0.5, open, open);
+        if (y == open && cutAt(level, x, z)) {
+            float[] here = index.get(BlockPos.asLong(x, 0, z));
+            double under = shipColumns.getOrDefault(BlockPos.asLong(x, 0, z), Float.NEGATIVE_INFINITY);
+            if (under >= open) {
+                under = Double.NEGATIVE_INFINITY;
+            }
+            if (here != null) {
+                for (float v : here) {
+                    if (v < open && v > under) {
+                        under = v;
+                    }
+                }
+            }
+            y = under == Double.NEGATIVE_INFINITY ? open : under;
+        }
+        return y;
+    }
+
+    // Whether the open surface is cut away over the column: a room's or a pocket's air runs up through its
+    // top layer there (RoomColumns), or a ship room's surface is drawn over it.
+    private static boolean cutAt(net.minecraft.world.level.Level level, int x, int z) {
+        if (shipRoomOver(x, z)) {
+            return true;
+        }
+        return level.isClientSide() && RoomAir.cells().contains(BlockPos.asLong(x, FogBand.bandTopY(level), z));
+    }
+
+    /** The lowest surface within {@code reach} of {@code x}, {@code z} -- or anywhere, for the rooms -- or {@code open}. */
     static double lowestNear(double x, double z, double reach, double open) {
-        return Math.min(ClearWells.lowestNear(x, z, reach, open) - DROP, Math.min(open, lowest));
+        return Math.min(ClearWells.lowestNear(x, z, reach, open) + LIFT, Math.min(open, lowest));
     }
 }

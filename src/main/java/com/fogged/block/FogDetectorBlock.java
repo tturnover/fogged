@@ -294,14 +294,14 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
         if (!Config.dimensionEnabled(level)) {
             return 0; // no boundary here for the column to measure
         }
-        double surfaceY = Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET;
         int length = 0;
         int submerged = 0;
         BlockPos p = basePos;
         while (length < MAX_COLUMN && level.getBlockState(p).getBlock() instanceof FogDetectorBlock) {
             length++;
             // World-space height (handles Sable contraptions, whose blocks sit in a far-off plot).
-            if (PlaneSensor.worldY(level, p) < surfaceY) { // segment under the fog surface -> in contact
+            net.minecraft.world.phys.Vec3 at = PlaneSensor.worldCenter(level, p);
+            if (at.y < Config.murkTop(level, at.x, at.z)) { // segment under the murk's top there -> in contact
                 submerged++;
             }
             p = p.relative(stackDir);

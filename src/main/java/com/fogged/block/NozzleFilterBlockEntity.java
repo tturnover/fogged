@@ -146,7 +146,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
         // Our POOF-like puff, so it looks and behaves like the nozzle's own particle -- the ONLY
         // difference between over/under the plane is colour: plain white above, foam colour below (so it
         // reads as drawn-in murk). Compare against the true world height.
-        float[] c = Config.fogged(level, PlaneSensor.worldY(level, pos)) ? Config.foamColor() : WHITE;
+        float[] c = Config.fogged(level, pos) ? Config.foamColor() : WHITE;
         ParticleOptions particle = ColorParticleOption.create(ModParticles.PUFF.get(), c[0], c[1], c[2]);
 
         RandomSource rand = level.random;

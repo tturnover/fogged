@@ -147,7 +147,7 @@ final class FoamSites {
                 // row could still raise the answer -- a full-weight hit ends the column outright.
                 // Each column at its own surface, as the foam map takes it (WaterlineMap.reseedColumn).
                 double sy = MurkSurfaces.at(baseX + x + 0.5, baseZ + z + 0.5, MurkSurfaces.eyeY(), surfaceY);
-                int by = sy == surfaceY ? boundaryY : Mth.floor(sy);
+                int by = sy == surfaceY ? boundaryY : MurkSurfaces.row(sy);
                 float w = 0.0F;
                 for (int y = WaterlineMap.bandLow(sy, band); y <= WaterlineMap.bandHigh(sy, band) && w < 1.0F; y++) {
                     float rowWeight = y == by

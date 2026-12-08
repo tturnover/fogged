@@ -72,7 +72,7 @@ public final class MurkComposite {
                 && !IrisCompatibility.shaderPackActive()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null && Config.dimensionEnabled(mc.level)
-                    && !(volume(false) && Config.fogged(mc.level, mc.gameRenderer.getMainCamera().getPosition().y))) {
+                    && !(volume(false) && Config.fogged(mc.level, mc.gameRenderer.getMainCamera().getPosition()))) {
                 SceneDepth.SCENE.capture();
                 depthTakenEarly = SceneDepth.SCENE.depthAvailable();
             }
@@ -127,7 +127,7 @@ public final class MurkComposite {
         }
         boolean volume = volume(pack);
         Camera camera = mc.gameRenderer.getMainCamera();
-        boolean inside = Config.fogged(mc.level, camera.getPosition().y);
+        boolean inside = Config.fogged(mc.level, camera.getPosition());
         // The dim is the surface's shadow on the world beneath it, pixel by pixel in the shader, from
         // either side; the value here is only how deep it gets.
         float darkness = (float) (double) Config.MURK_DARKNESS.get();

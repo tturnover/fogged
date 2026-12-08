@@ -114,7 +114,7 @@ final class DhFarPass {
     }
 
     private static boolean inMurk(Minecraft mc, Camera camera) {
-        return Config.fogged(mc.level, camera.getPosition().y);
+        return Config.fogged(mc.level, camera.getPosition());
     }
 
     private static void fail(String what, Throwable e) {

@@ -75,6 +75,7 @@ uniform mat4 ShipLocal; // camera-relative world to a ship's grid, and back (Fog
 uniform mat4 ShipWorld;
 in vec3 relPos;
 
+
 out vec4 fragColor;
 
 // --- shader-side 3D value noise (fogged_fbm3 etc., shared with fog_vapor.fsh -- see fogged_noise.glsl).
@@ -128,6 +129,28 @@ float localEdgeDist(vec2 f, int bits) {
     if ((bits & 32) != 0) d = min(d, length(f - vec2(1.0, 1.0)));
     if ((bits & 64) != 0) d = min(d, length(f - vec2(0.0, 1.0)));
     if ((bits & 128) != 0) d = min(d, length(f));
+    return d;
+}
+
+// How far p (its place in its block) is from the nearest wall round a ship room's face, from the 24 bits
+// of the 5x5 blocks round it in the vertex colour (FogPlaneRenderer.shipFaces); 8 where none is.
+float shipWallDist(vec2 p) {
+    int walls = int(vertexColor.r * 255.0 + 0.5) | (int(vertexColor.g * 255.0 + 0.5) << 8)
+            | (int(vertexColor.a * 255.0 + 0.5) << 16);
+    float d = 8.0;
+    int bit = 0;
+    for (int dz = -2; dz <= 2; dz++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            if (dx == 0 && dz == 0) {
+                continue;
+            }
+            if ((walls & (1 << bit)) != 0) {
+                vec2 lo = vec2(float(dx), float(dz));
+                d = min(d, length(p - clamp(p, lo, lo + 1.0)));
+            }
+            bit++;
+        }
+    }
     return d;
 }
 
@@ -194,8 +217,11 @@ void main() {
     bool lod = FarInner > 0.0 && fogged_lodAt(lodPos);
 
     // No surface where a sealed room's air runs up through it: that column holds no murk. Whole block
-    // columns, so the cut keeps to the block grid.
-    if (fogged_columnDepth(worldXZ) > 0.0 || LocalSurface < 0.5 && (fogged_shipAirUnderSurface(relPos, relPos.y)
+    // columns, so the cut keeps to the block grid. Nor in a ship room's air -- the open surface, and
+    // every surface under it too (a room's, a pocket's, a well's floor), since a ship can float down
+    // to any of them. Not a ship room's own surface (2): that is the air's line, drawn in it.
+    bool shipRoomSurface = LocalSurface > 1.5 && LocalSurface < 2.5;
+    if (fogged_columnDepth(worldXZ) > 0.0 || !shipRoomSurface && (fogged_shipAirUnderSurface(relPos, relPos.y)
             || inShipPeel())) {
         discard;
     }
@@ -217,35 +243,47 @@ void main() {
     // FoamWidth. World-space, so it never flickers with view angle (see fogged_foam.glsl for the
     // pixel snap and how the two rings combine).
     vec3 wl; // R = crossing dist, G = plant dist, B = near-surface dist; also DebugView 5
-    // What the soft edge below dissolves against: something crossing the surface. A room's, a well's or a
-    // ship room's surface ends at its own walls, and there is nothing to soften -- the foam rings them
-    // whole -- so only what crosses it further in than its own edge counts.
+    // What the soft edge below dissolves against: something crossing the surface -- for a room's, a well's
+    // or a ship room's surface its own walls too, as the open surface dissolves against a block.
     float crossing;
     if (LocalSurface > 1.5) {
         // A ship room's face: its place in its own block rides in the vertex colour (the face is turned
         // with the ship, so the world's grid is not its own), and its colour in ColorModulator.
         vec2 f = min(floor(vertexColor.rg * FoamPixelsPerBlock) + 0.5, FoamPixelsPerBlock - 0.5) / FoamPixelsPerBlock;
-        wl = vec3(localEdgeDist(f, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
-        crossing = 0.0;
+        if (LocalSurface < 2.5 && vertexColor.b < 0.5) {
+            // A ship's face: its place in its block from the ship's grid, and the walls round it in the
+            // 24 bits of red, green and alpha (FogPlaneRenderer.shipFaces) -- the true distance to the
+            // nearest, two blocks out.
+            vec2 cell = (floor(fract(localXZ) * FoamPixelsPerBlock) + 0.5) / FoamPixelsPerBlock;
+            wl = vec3(shipWallDist(cell) / WaterlineMaxDist, 1.0, 1.0);
+        } else {
+            wl = vec3(localEdgeDist(f, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
+        }
         if (vertexColor.b < 0.5) {
             // The foam map was taken at this surface's height over each column (WaterlineMap,
             // MurkSurfaces): it rings what crosses it, and dithers the edge, as the open surface's.
-            // Read at the middle of this pixel on the ship's grid, so the map's foam pixelates on the
-            // ship's blocks, turned with it, and not on the world's.
-            vec3 lp = (ShipLocal * vec4(relPos, 1.0)).xyz;
-            vec2 snapped = (floor(lp.xz * FoamPixelsPerBlock) + 0.5) / FoamPixelsPerBlock;
-            vec3 rel = (ShipWorld * vec4(snapped.x, lp.y, snapped.y, 1.0)).xyz;
-            vec3 map = fogged_waterline(rel.xz + (worldXZ - relPos.xz));
-            crossing = map.r < wl.r - 0.5 / WaterlineMaxDist ? fogged_nearCrossing(map) : 0.0;
+            // A ship room's is read at the middle of this pixel on the ship's grid, so the map's foam
+            // pixelates on the ship's blocks, turned with it. A well's floor (3) is on the world's grid,
+            // as the open surface: ShipLocal is not set for it, and holds whatever the last ship room
+            // left there -- or nothing, which put its foam on a grid that moved with the camera.
+            vec2 at = worldXZ;
+            if (LocalSurface < 2.5) {
+                vec3 lp = (ShipLocal * vec4(relPos, 1.0)).xyz;
+                vec2 snapped = (floor(lp.xz * FoamPixelsPerBlock) + 0.5) / FoamPixelsPerBlock;
+                vec3 rel = (ShipWorld * vec4(snapped.x, lp.y, snapped.y, 1.0)).xyz;
+                at = rel.xz + (worldXZ - relPos.xz);
+            }
+            vec3 map = fogged_waterline(at);
             wl = min(wl, map);
         }
+        crossing = fogged_nearCrossing(wl);
         color = ColorModulator;
     } else if (LocalSurface > 0.5) {
         vec2 p = fogged_pixelSnap(worldXZ) + 0.5 / FoamPixelsPerBlock;
         wl = vec3(localEdgeDist(p - floor(p), int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
         vec3 map = fogged_waterline(worldXZ); // the foam map, taken at its height (MurkSurfaces)
-        crossing = map.r < wl.r - 0.5 / WaterlineMaxDist ? fogged_nearCrossing(map) : 0.0;
         wl = min(wl, map);
+        crossing = fogged_nearCrossing(wl);
         color.a = ColorModulator.a;
     } else {
         wl = fogged_waterline(worldXZ);
@@ -254,7 +292,7 @@ void main() {
         // room's surface is at its walls. Only near one is it looked for (fogged_nearHole).
         wl = fogged_withHoles(wl, worldXZ);
     }
-    float edge = fogged_foamEdge(wl);
+    float edge = fogged_foamEdge(fogged_foamWave(wl, localXZ, NoiseTime));
     if (lod) {
         edge = max(edge, fogged_lodFoam(lodPos, relPos));
     }

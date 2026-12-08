@@ -71,6 +71,21 @@ float fogged_foamEdge(vec3 wl) {
     return max(solidEdge, plantEdge);
 }
 
+// The foam's ring wavering along the edge it follows, as a wake's foam does: the distances it is drawn
+// from (R, B) pushed in and out by a few slow waves running along the surface, on its pixel grid, so
+// the ring's outline rolls and never lies still or straight. p: where on the surface, on its own grid
+// (the world's, or a ship's); time: seconds. The dissolve keeps the true distance (fogged_nearCrossing).
+const float FOGGED_FOAM_WAVE = 0.35; // blocks the ring's edge moves in and out
+
+vec3 fogged_foamWave(vec3 wl, vec2 p, float time) {
+    vec2 q = (floor(p * FoamPixelsPerBlock) + 0.5) / FoamPixelsPerBlock;
+    float w = sin(dot(q, vec2(1.7, 0.9)) + time * 1.3) * 0.45
+            + sin(dot(q, vec2(-0.8, 2.3)) - time * 1.9) * 0.35
+            + sin(dot(q, vec2(3.1, -1.4)) + time * 2.7) * 0.20;
+    float shift = w * FOGGED_FOAM_WAVE / WaterlineMaxDist;
+    return vec3(max(wl.r + shift, 0.0), wl.g, max(wl.b + shift, 0.0));
+}
+
 // How close this point is to something that actually CROSSES the surface (1 at it, 0 beyond reach),
 // from the same map: only the row at the boundary is seeded, so what merely lies beneath the surface
 // does not register. The soft occlusion is gated by this so it softens the silhouette of a crossing

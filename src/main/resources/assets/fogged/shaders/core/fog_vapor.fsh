@@ -171,7 +171,8 @@ void main() {
         gridXZ = cell + inBlock;
     } else if (vertexColor.g > 0.5 && vertexColor.g < 0.625) {
         float row = floor(blockUV.x / 64.0);
-        gridXZ = vec2(blockUV.x - row * 64.0, row + 1.0 - blockUV.y);
+        // Less the one FogVapor adds to keep it over 0: on the same lines as the side under it (fog_plane.fsh).
+        gridXZ = vec2(blockUV.x - row * 64.0 - 1.0, row + 1.0 - blockUV.y);
     }
     float alpha = vertexColor.a * ColorModulator.a;
     if (room && roomWallCut(inBlock)) {
@@ -205,7 +206,15 @@ void main() {
         if (vertexColor.g < 0.625) {
             down = clamp(blockUV.y, 0.0, 1.0);
         }
-        float flow = fogged_flowLines(at + vec2(floor(stepThreshold * 7.0) / PixelsPerBlock, 0.0), down, PixelsPerBlock, NoiseTime);
+        // Each sheet its own: its lines from somewhere else along the side and up it, falling at its own
+        // speed, and thinned in slow clumps along the side -- so the sheets behind one another never line up
+        // and no stretch of the side repeats the next.
+        float sheet = floor(stepThreshold * 7.0);
+        float h = fogged_flowHash(sheet + 3.0);
+        vec2 shifted = at + vec2(floor(h * 97.0) / PixelsPerBlock + sheet * 5.3, fogged_flowHash(sheet + 9.0) * 3.0);
+        float flow = fogged_flowLines(shifted, down, PixelsPerBlock, NoiseTime * (0.75 + 0.5 * h));
+        float clump = fogged_flowNoise(floor(shifted.x * PixelsPerBlock) / (PixelsPerBlock * 1.7) + sheet * 11.0);
+        flow *= clump > 0.35 ? 1.0 : 0.5;
         cov = ceil(flow * (1.0 - 0.7 * down) * 4.0) / 4.0;
     }
     if (cov <= 0.0) {
@@ -237,11 +246,27 @@ void main() {
     // The map is taken at whichever surface stands over each column (MurkSurfaces), so every sheet lying
     // over one thins and dissolves as the open surface's does; one standing off a side has no column.
     if (!(vertexColor.g > 0.5 && vertexColor.g < 0.7)) {
-        vec3 wl = fogged_waterline(worldXZ);
+        // A ship room's lying sheet reads the map at the middle of its pixel on the ship's grid, and
+        // waves the ring on that grid, as the plane under it does (fog_plane.fsh, LocalSurface 2) -- or
+        // the mist thins on the world's pixels while the foam under it lies on the ship's. The sheet is
+        // flat, so the ship's grid maps onto the world's linearly across it: the screen derivatives of
+        // the two give the world offset of that pixel's middle.
+        vec2 mapAt = worldXZ;
+        vec2 waveAt = worldXZ;
+        if (vertexColor.g > 0.7 && vertexColor.g < 0.78) {
+            vec2 snapped = (floor(gridXZ * FoamPixelsPerBlock) + 0.5) / FoamPixelsPerBlock;
+            mat2 gridToScreen = mat2(dFdx(gridXZ), dFdy(gridXZ));
+            mat2 worldToScreen = mat2(dFdx(worldXZ), dFdy(worldXZ));
+            if (abs(determinant(gridToScreen)) > 1.0e-12) {
+                mapAt = worldXZ + worldToScreen * inverse(gridToScreen) * (snapped - gridXZ);
+            }
+            waveAt = gridXZ;
+        }
+        vec3 wl = fogged_waterline(mapAt);
         if (!room) {
             wl = fogged_withHoles(wl, worldXZ); // and thins where the plane rings a hole in it
         }
-        a *= 1.0 - fogged_foamEdge(wl) * FOAM_THINNING;
+        a *= 1.0 - fogged_foamEdge(fogged_foamWave(wl, waveAt, NoiseTime)) * FOAM_THINNING;
 
         // Soft occlusion edge against terrain (see fogged_softOcclusion), so vapour grazing a block
         // dissolves -- only near something crossing the surface (see fogged_nearCrossing), as the plane does.
