@@ -290,12 +290,19 @@ void main() {
         // A well's standing sheet: down from its top, blocks below it in UV x.
         fromEnd = (floor(blockUV.x * PixelsPerBlock) + 0.5) / PixelsPerBlock;
     }
-    // A ship's hull pushes the open murk's mist back as far as each sheet is lifted, so the stack slopes
-    // away from the hull, as it does over a well's rim, instead of lying across its waterline.
-    if (!room && relPos.y > SurfaceRelY) {
-        float hull = fogged_hullDist(px);
-        if (hull < WaterlineMaxDist - 0.5) {
-            fromEnd = min(fromEnd, hull - lift);
+    // None of the murk's mist over a ship -- its hull or the hole its rooms hold open -- and thinner across
+    // a band about it as wide as the ship is big (WaterlineMap.shipBand): the open murk's sheets, and a
+    // well's or a room's over whatever surface the ship floats on; only the ship's own room mist is left.
+    // A higher sheet starts thinning further out, so the stack slopes down to the ship, not square.
+    bool shipOwn = (vertexColor.g > 0.55 && vertexColor.g < 0.62) || (vertexColor.g > 0.7 && vertexColor.g < 0.78);
+    if (!shipOwn && (room || relPos.y > SurfaceRelY)) {
+        float away = fogged_shipClear(px);
+        if (away < 0.999) {
+            float start = 0.15 + 0.35 * stepThreshold;
+            a *= smoothstep(0.0, 1.0, clamp((away - start) / (1.0 - start), 0.0, 1.0));
+            if (away <= start) {
+                discard;
+            }
         }
     }
     if (fromEnd < 1.0e2) {

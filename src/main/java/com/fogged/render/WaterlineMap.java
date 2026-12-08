@@ -125,9 +125,12 @@ public final class WaterlineMap {
     // plane above it like something standing through it, and the world showed through the hole.
     private static float[] targetN = new float[0];
     private static float[] shownN = new float[0];    // eased version of targetN (B channel)
-    // Distance to the nearest Sable hull crossing the surface, this tick, not eased (A channel): the
-    // vapour steps back from a ship's hull by it, and it must keep up with a moving one.
+    // How far out of the nearest ship's footprint on the surface (its hull crossing it and the hole its
+    // rooms hold open), as a share of that ship's clearing band (shipBand): 0 on it, 1 at the band's end
+    // or further (A channel). The vapour clears over a ship and thins across the band, so a bigger ship
+    // opens a wider, softer edge. This tick's, not eased, to keep up with a moving ship.
     private static float[] targetH = new float[0];
+    private static float[] shipDist = new float[0]; // one ship's distance to its footprint, in cells
     private static float[] scratch = new float[0];
     // Distance to the nearest solid BLOCK only, chamfered, kept between rescans. Entities and Sable
     // sub-levels are stamped onto a copy of it every tick (see restampDynamic), so what moves is
@@ -841,7 +844,7 @@ public final class WaterlineMap {
 
         System.arraycopy(blockDist, 0, target, 0, target.length);
         System.arraycopy(blockDistN, 0, targetN, 0, targetN.length);
-        java.util.Arrays.fill(targetH, MAX_DIST * cellsPerBlock);
+        java.util.Arrays.fill(targetH, 1.0F);
         stampBoxCount = 0;
         stampOverflow = false;
 
@@ -872,7 +875,48 @@ public final class WaterlineMap {
             float ringWidth = foamWidth * cellsPerBlock;
             SableCompatibility.stampSubLevels(level, surfaceY, low,
                     (wx, wz) -> MurkSurfaces.at(wx, wz, surfaceY, surfaceY), band, originX, originZ, size, C,
-                    (cellX, cellZ, weight) -> {
+                    new SableCompatibility.CellStamper() {
+                    int[] box;
+                    int footprint;
+
+                    @Override
+                    public void beginShip(int x0, int z0, int x1, int z1) {
+                        box = new int[] { x0, z0, x1, z1 };
+                        footprint = 0;
+                        int m = Mth.ceil(MAX_DIST) * C + 2;
+                        fillBox(shipDist, x0 - m, z0 - m, x1 + m, z1 + m, Float.MAX_VALUE / 4.0F);
+                    }
+
+                    @Override
+                    public void endShip() {
+                        // The hole its rooms hold open in the murk is part of what it clears.
+                        for (int cz = box[1]; cz <= box[3]; cz++) {
+                            for (int cx = box[0]; cx <= box[2]; cx++) {
+                                int i = cz * cells + cx;
+                                if (shipDist[i] > 0.0F && MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cx, C),
+                                        originZ + Math.floorDiv(cz, C))) {
+                                    shipDist[i] = 0.0F;
+                                    footprint++;
+                                }
+                            }
+                        }
+                        if (footprint == 0) {
+                            return;
+                        }
+                        float bandCells = shipBand(footprint / (float) (C * C)) * C;
+                        int m = Mth.ceil(bandCells) + 1;
+                        chamferRegion(shipDist, box[0] - m, box[1] - m, box[2] + m, box[3] + m);
+                        for (int cz = Math.max(0, box[1] - m); cz <= Math.min(cells - 1, box[3] + m); cz++) {
+                            for (int cx = Math.max(0, box[0] - m); cx <= Math.min(cells - 1, box[2] + m); cx++) {
+                                int i = cz * cells + cx;
+                                targetH[i] = Math.min(targetH[i], Math.min(1.0F, shipDist[i] / bandCells));
+                            }
+                        }
+                        addStampBox(box[0] - m, box[1] - m, box[2] + m, box[3] + m);
+                    }
+
+                    @Override
+                    public void stamp(int cellX, int cellZ, float weight) {
                         if (MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cellX, C), originZ + Math.floorDiv(cellZ, C))) {
                             return; // its room's air meets the murk here, not its hull (MurkSurfaces)
                         }
@@ -885,13 +929,15 @@ public final class WaterlineMap {
                         if (seed < field[i]) {
                             field[i] = seed;
                         }
-                        if (weight >= 1.0F) {
-                            targetH[i] = 0.0F;
+                        if (weight >= 1.0F && shipDist[i] > 0.0F) {
+                            shipDist[i] = 0.0F;
+                            footprint++;
                         }
                         u[0] = Math.min(u[0], cellX);
                         u[1] = Math.min(u[1], cellZ);
                         u[2] = Math.max(u[2], cellX);
                         u[3] = Math.max(u[3], cellZ);
+                    }
                     });
             if (u[0] <= u[2]) {
                 addStampBox(u[0], u[1], u[2], u[3]);
@@ -904,7 +950,6 @@ public final class WaterlineMap {
         if (stampOverflow) {
             chamferDistance(target);
             chamferDistance(targetN);
-            chamferDistance(targetH);
         } else {
             int reach = Mth.ceil(MAX_DIST) * C;
             for (int i = 0; i < stampBoxCount; i++) {
@@ -913,13 +958,29 @@ public final class WaterlineMap {
                         stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
                 chamferRegion(targetN, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
                         stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
-                chamferRegion(targetH, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
-                        stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
             }
         }
         boolean changed = stamped || lastStamped; // the tick the last one leaves still has to be redrawn
         lastStamped = stamped;
         return changed;
+    }
+
+    /**
+     * How wide the band the vapour thins across about a ship is, in blocks, for a footprint of
+     * {@code areaBlocks} square blocks: half the side of a square that size, from a block and a half for
+     * a rowing boat to MAX_DIST less half a block for anything big.
+     */
+    static float shipBand(float areaBlocks) {
+        return Mth.clamp(0.5F * (float) Math.sqrt(areaBlocks), 1.5F, MAX_DIST - 0.5F);
+    }
+
+    private static void fillBox(float[] field, int x0, int z0, int x1, int z1, float v) {
+        for (int z = Math.max(0, z0); z <= Math.min(cells - 1, z1); z++) {
+            int from = z * cells + Math.max(0, x0), to = z * cells + Math.min(cells - 1, x1) + 1;
+            if (from < to) {
+                java.util.Arrays.fill(field, from, to, v);
+            }
+        }
     }
 
     // Remember one stamped box, or give up on tracking them and chamfer the whole field instead.
@@ -1236,9 +1297,9 @@ public final class WaterlineMap {
                 int v = (int) (d / maxCells * 255.0F + 0.5F) & 0xFF;
                 int g = (int) (dp / maxCells * 255.0F + 0.5F) & 0xFF;
                 int bl = (int) (dn / maxCells * 255.0F + 0.5F) & 0xFF;
-                int h = (int) (Math.min(targetH[i], maxCells) / maxCells * 255.0F + 0.5F) & 0xFF;
+                int h = (int) (Mth.clamp(targetH[i], 0.0F, 1.0F) * 255.0F + 0.5F) & 0xFF;
                 // ABGR: R = crossing solid/entity dist, G = plant dist, B = near-surface (band) dist,
-                // A = crossing ship hull dist
+                // A = how far out of a ship's footprint, as a share of its clearing band
                 img.setPixelRGBA(x, z, (h << 24) | (bl << 16) | (g << 8) | v);
                 if (foamImg != null) {
                     float rx = x - halfCells + 0.5F;
@@ -1499,7 +1560,8 @@ public final class WaterlineMap {
         targetN = new float[cells * cells];
         shownN = new float[cells * cells];
         targetH = new float[cells * cells];
-        java.util.Arrays.fill(targetH, maxCells);
+        java.util.Arrays.fill(targetH, 1.0F);
+        shipDist = new float[cells * cells];
         scratch = new float[cells * cells];
         blockDist = new float[cells * cells];
         blockDistN = new float[cells * cells];

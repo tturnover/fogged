@@ -31,6 +31,12 @@ public final class SableCompatibility {
     public interface CellStamper {
         /** {@code weight} is 1 where the hull meets the surface, easing to 0 at the band's edge. */
         void stamp(int cellX, int cellZ, float weight);
+
+        /** Before a sub-level's cells: the box of map cells they fall in. */
+        default void beginShip(int x0, int z0, int x1, int z1) {}
+
+        /** After a sub-level's cells. */
+        default void endShip() {}
     }
 
     /** Receives each non-air sub-level block (in its own level + local coords) that sits under the plane. */
@@ -698,6 +704,7 @@ public final class SableCompatibility {
             // The whole contact is stamped, not just its outline: the painted ring is a distance field,
             // and a hull lying in the murk should read as murk all the way across what it touches. The
             // spray is the one that goes on the outline alone (see sampleWakes).
+            stamper.beginShip(x0, z0, x1, z1);
             for (int cz = z0; cz <= z1; cz++) {
                 double wz = originZ + (cz + 0.5) / cellsPerBlock;
                 for (int cx = x0; cx <= x1; cx++) {
@@ -710,6 +717,7 @@ public final class SableCompatibility {
                     }
                 }
             }
+            stamper.endShip();
         }
     }
 }
