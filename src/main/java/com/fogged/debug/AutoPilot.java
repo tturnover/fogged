@@ -193,7 +193,6 @@ public final class AutoPilot {
                     LOGGER.info("[autopilot] ship faces (x,y,z from {} {} {}):{}", sh.ox(), sh.oy(), sh.oz(), fb);
                     LOGGER.info("[autopilot] ship cells:{}", cb);
                     var lv = mc.level;
-                    Matrix4d m2 = SableClientCompat.plotToWorld(lv, sh.anchor(), 1.0F);
                     StringBuilder below = new StringBuilder();
                     for (int i = 0; i < sh.faces().size(); i += 4) {
                         BlockPos u = new BlockPos(sh.faces().getInt(i), sh.faces().getInt(i + 1) - 1, sh.faces().getInt(i + 2));

@@ -25,6 +25,10 @@ public class ModItemModelProvider extends ItemModelProvider {
             if (holder.get() instanceof BlockItem) {
                 return; // handled by the block state provider
             }
+            if (holder.get() instanceof com.fogged.item.ZoneWandItem) {
+                handheldItem(holder.get()); // held like a tool
+                return;
+            }
             basicItem(holder.get());
         });
     }

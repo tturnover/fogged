@@ -749,7 +749,6 @@ public final class AirCompressorCore {
      * full it is, what comes in, the filters. Client side.
      */
     public void goggleLines(List<net.minecraft.network.chat.Component> tooltip) {
-        net.minecraft.ChatFormatting gray = net.minecraft.ChatFormatting.GRAY;
         net.minecraft.ChatFormatting aqua = net.minecraft.ChatFormatting.AQUA;
         net.minecraft.ChatFormatting gold = net.minecraft.ChatFormatting.GOLD;
         net.minecraft.ChatFormatting red = net.minecraft.ChatFormatting.RED;

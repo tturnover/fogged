@@ -169,11 +169,6 @@ public final class SableCompatibility {
         return new Vec3(dst.x, dst.y, dst.z);
     }
 
-    // Whether a and b lie in the same frame: both in the world, or both in one sub-level's plot.
-    static boolean sameFrame(Level level, BlockPos a, BlockPos b) {
-        return subLevelAt(level, a) == subLevelAt(level, b);
-    }
-
     /**
      * The other frames about an air fill whose seeds are {@code seeds}: everything but the frame the
      * seeds are in (see {@link AirFill.Others}). Null when there is nothing else -- a fill in the world

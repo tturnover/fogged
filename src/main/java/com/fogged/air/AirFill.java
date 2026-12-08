@@ -699,11 +699,6 @@ public final class AirFill {
         return airFloor;
     }
 
-    /** The cell the air came from on its way into {@code cell}; a seed is its own parent. */
-    public long parentOf(long cell) {
-        return parent.get(cell);
-    }
-
     /**
      * For a {@link Result#LEAK}, or a room that {@link #spilled()}: the cells from an outlet seed to the
      * hole, ending with the last cell still inside followed by the first cell outside. Empty for any
