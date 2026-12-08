@@ -72,10 +72,7 @@ public final class MurkAirMask {
         double reach = Math.max(Config.synced(Config.FOG_DISTANCE) + 16.0,
                 net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
         java.util.List<double[]> found = new java.util.ArrayList<>();
-        BreatheSpheres.forEachClient(level, (center, radius, column, floor) -> {
-            if (column) {
-                return; // a fog_clearing well: the murk pass reads those from ClearWells
-            }
+        BreatheSpheres.forEachClient(level, (center, radius) -> {
             double d = center.distanceTo(cam) - radius;
             if (d <= reach) {
                 found.add(new double[] { center.x, center.y, center.z, radius, d });

@@ -1,9 +1,10 @@
 package com.fogged.air;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.SableCompatibility;
-import com.fogged.murk.FogBand;
 import com.fogged.murk.PlaneSensor;
 
 import java.util.ArrayDeque;
@@ -261,7 +262,7 @@ public final class AirPockets {
          * shut there, under the body's air, shuts the body in, and it is measured again at once.
          */
         final Long2ObjectOpenHashMap<Pocket> ways = new Long2ObjectOpenHashMap<>();
-        /** {@link BreatheSpheres#version} as the bodies were last measured against it. */
+        /** {@link com.fogged.zone.MurkZones#version} as the bodies were last measured against it. */
         int lastWells = Integer.MIN_VALUE;
         int nextId = 1;
         Saved saved;
@@ -309,7 +310,7 @@ public final class AirPockets {
 
     /**
      * The murk's top pressing on {@code p}, in its own frame, or NaN where nothing does: no murk here.
-     * Always the world's ({@link Config#murkTop}) over where the body is -- down a well its floor, and a
+     * Always the world's ({@link MurkField#surface}) over where the body is -- down a well its floor, and a
      * ship's body by how deep the ship sits now: the murk's top over its anchor cell, as a height in the
      * ship's plot.
      */
@@ -322,7 +323,7 @@ public final class AirPockets {
         if (w == null) {
             return Double.NaN;
         }
-        return cellY + (Config.murkTop(level, w.x, w.z) - w.y);
+        return cellY + (MurkField.surface(level, w.x, w.z) - w.y);
     }
 
     // ================================================================================================
@@ -616,9 +617,9 @@ public final class AirPockets {
         if (dim == null) {
             return;
         }
-        // A well opened, closed or moved: what it holds open is open air now, or murk again, so every
-        // body is measured again by it (AirFill: the well's floor is the murk's top over it).
-        int wells = BreatheSpheres.version();
+        // A zone came, went or moved: what it holds open is open air now, or murk again, so every body is
+        // measured again by it (AirFill: a zone's floor is the murk's top over it).
+        int wells = com.fogged.zone.MurkZones.version(level);
         if (wells != dim.lastWells) {
             dim.lastWells = wells;
             for (int id : dim.byId.keySet()) {
@@ -633,7 +634,7 @@ public final class AirPockets {
         refill(level, dim);
         if (on(level)) {
             sweep(level, dim);
-            search(level, dim, FogBand.surfaceY(level));
+            search(level, dim, MurkField.openSurface(level));
         }
     }
 
@@ -914,11 +915,11 @@ public final class AirPockets {
      */
     public static String probe(ServerLevel level, BlockPos pos) {
         Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
-        double surface = FogBand.surfaceY(level);
+        double surface = MurkField.openSurface(level);
         LevelChunk chunk = level.getChunkAt(pos);
         StringBuilder out = new StringBuilder();
         out.append(String.format(java.util.Locale.ROOT, "at %s: surface %.2f, band top %d, chunk last seen at %d, %d searches queued, %d cells walked; ",
-                pos.toShortString(), surface, FogBand.bandTopY(level), chunk.getData(ModAttachments.POCKET_TOP),
+                pos.toShortString(), surface, MurkField.openTopBlock(level), chunk.getData(ModAttachments.POCKET_TOP),
                 dim.searches.size() + (dim.current == null ? 0 : 1), dim.walked.size()));
         out.append("on ").append(on(level)).append(", open ").append(open(level, pos))
                 .append(", under the heightmap ").append(pos.getY() < chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() & 15, pos.getZ() & 15))
@@ -994,7 +995,7 @@ public final class AirPockets {
     // at is queued for a search through the layers it rose through; one it fell in is noted as such, so
     // the next rise is searched from where the surface then stood.
     private static void sweep(ServerLevel level, Dim dim) {
-        int top = FogBand.bandTopY(level);
+        int top = MurkField.openTopBlock(level);
         int phase = (int) (level.getGameTime() % SWEEP_PERIOD);
         // As far as the player sees, not only as far as the world ticks: a pocket is drawn wherever its
         // chunk is in view, and a server set to a small simulation distance would leave those beyond it
@@ -1115,7 +1116,7 @@ public final class AirPockets {
         if (pos.getY() + 0.5 >= surface || pos.getY() < level.getMinBuildHeight()) {
             return false;
         }
-        if (pos.getY() + 0.5 >= Config.murkTop(level, pos.getX() + 0.5, pos.getZ() + 0.5)) {
+        if (pos.getY() + 0.5 >= MurkField.surface(level, pos.getX() + 0.5, pos.getZ() + 0.5)) {
             return false; // down a well: open air, which the murk traps nothing in
         }
         long key = pos.asLong();

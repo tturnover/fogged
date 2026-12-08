@@ -1,5 +1,7 @@
 package com.fogged.client;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.render.MurkSurfaces;
@@ -117,7 +119,7 @@ public class FoamParticle extends TextureSheetParticle {
     private boolean absorbed() {
         // The surface it was thrown off, whichever one that is (MurkSurfaces): a well's floor, a room's
         // or a pocket's surface as much as the open one.
-        double open = Config.breathHeight(this.level) + Config.PLANE_SURFACE_OFFSET;
+        double open = MurkField.openSurface(this.level);
         if (this.y < MurkSurfaces.at(this.x, this.z, this.y, open) - SINK_DEPTH) {
             return true;
         }

@@ -1,9 +1,10 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.SableCompatibility;
-import com.fogged.murk.FogBand;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -408,7 +409,7 @@ public final class WaterlineMap {
     public static void update(Level level, Vec3 camPos, int boundaryY, int mapBlocks, boolean wantFoamColor) {
         // The surface's own fractional height: the block row alone is up to a block away from it, and
         // the foam band is measured in half blocks (see bandSeedCells).
-        double surfaceY = Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET;
+        double surfaceY = MurkField.openSurface(level);
         int want = Mth.clamp(mapBlocks, MIN_SIZE, MAX_SIZE);
         int wantC = Mth.clamp(Config.WATERLINE_CELLS_PER_BLOCK.getAsInt(), 1, 4);
         if (texture == null || want != size || wantC != cellsPerBlock) {
@@ -1289,7 +1290,7 @@ public final class WaterlineMap {
     // crossing it.
     private static void emitFoamParticles(Level level, Vec3 camPos, int boundaryY) {
         // Match the rendered plane height exactly (boundaryY is its floored block row, not the surface).
-        double surfaceY = Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET;
+        double surfaceY = MurkField.openSurface(level);
         double low = MurkSurfaces.lowestNear(camPos.x, camPos.z, particleRadius(), surfaceY);
         if (camPos.y > surfaceY + 32.0 || camPos.y < low - 32.0) {
             return; // only when the camera is near the surface
@@ -1457,7 +1458,7 @@ public final class WaterlineMap {
                                   double outX, double outZ, double push, Vec3 motion) {
         // On the open surface, a sealed room's air over it throws no murk; on a room's own surface the air
         // is where the spray goes.
-        if (surfaceY == FogBand.surfaceY(level) && (AirtightView.inRoom(net.minecraft.core.BlockPos.containing(x, surfaceY + 0.05, z))
+        if (surfaceY == MurkField.openSurface(level) && (AirtightView.inRoom(net.minecraft.core.BlockPos.containing(x, surfaceY + 0.05, z))
                 || AirtightView.surfaceOverRoom(level, x, z))) {
             return;
         }
@@ -1557,7 +1558,7 @@ public final class WaterlineMap {
         for (char[] row : hull) {
             java.util.Arrays.fill(row, ' ');
         }
-        double surfaceY = FogBand.surfaceY(level);
+        double surfaceY = MurkField.openSurface(level);
         if (SABLE) {
             SableCompatibility.stampSubLevels(level, surfaceY, MurkSurfaces.lowestNear(wx, wz, 64, surfaceY),
                     (x, z) -> MurkSurfaces.at(x, z, surfaceY, surfaceY), foamBand(), originX, originZ, size, C,

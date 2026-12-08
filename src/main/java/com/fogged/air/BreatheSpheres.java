@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -33,24 +32,12 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class BreatheSpheres {
 
-    /**
-     * A sphere about {@code center}, or with {@code column} the well of air a {@code fog_clearing} block
-     * holds open in the murk: every block column whose middle is within {@code radius} of the clearer's,
-     * on the block grid, from {@code floor} up through the whole height of the world.
-     */
-    private record Sphere(Vec3 center, double radius, boolean column, double floor) {
+    /** A sphere of clean air about {@code center}. */
+    private record Sphere(Vec3 center, double radius) {
 
         boolean contains(Vec3 p) {
-            if (column) {
-                return p.y >= floor && inWell(Mth.floor(p.x) - Mth.floor(center.x), Mth.floor(p.z) - Mth.floor(center.z), radius);
-            }
             return p.distanceToSqr(center) <= radius * radius;
         }
-    }
-
-    /** Whether the block column {@code dx}, {@code dz} off a well's middle one is in a well of {@code radius}. */
-    public static boolean inWell(int dx, int dz, double radius) {
-        return dx * dx + dz * dz <= radius * radius;
     }
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, Sphere>> SERVER = new ConcurrentHashMap<>();
@@ -62,52 +49,19 @@ public final class BreatheSpheres {
 
     /** Publish/refresh a sphere at a world-space {@code center}. A radius {@code <= 0} removes it. */
     public static void set(Level level, BlockPos pos, Vec3 center, double radius) {
-        put(level, pos, center, radius, false, 0.0);
-    }
-
-    /**
-     * Publish/refresh the well a {@code fog_clearing} block at {@code pos} holds open: {@code radius}
-     * across about its block column, from {@code floor} (world Y; negative infinity for no floor) up. A
-     * radius {@code <= 0} removes it.
-     */
-    public static void setWell(Level level, BlockPos pos, double radius, double floor) {
-        put(level, pos, Vec3.atCenterOf(pos), radius, true, floor);
-    }
-
-    private static void put(Level level, BlockPos pos, Vec3 center, double radius, boolean column, double floor) {
         if (radius <= 0.0 || center == null) {
             remove(level, pos);
             return;
         }
         Map<BlockPos, Sphere> dim = side(level).computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
-        Sphere next = new Sphere(center, radius, column, floor);
+        Sphere next = new Sphere(center, radius);
         Sphere was = dim.put(pos.immutable(), next);
         if (!next.equals(was)) {
             version++;
         }
     }
 
-    /**
-     * The floor of the lowest well a {@code fog_clearing} block holds open over the world column at
-     * {@code x}, {@code z} -- the murk's top there -- or NaN where no well is.
-     */
-    public static double wellFloorAt(Level level, double x, double z) {
-        Map<BlockPos, Sphere> dim = side(level).get(level.dimension());
-        if (dim == null || dim.isEmpty()) {
-            return Double.NaN;
-        }
-        double low = Double.NaN;
-        int bx = Mth.floor(x), bz = Mth.floor(z);
-        for (Sphere s : dim.values()) {
-            if (s.column() && inWell(bx - Mth.floor(s.center().x), bz - Mth.floor(s.center().z), s.radius())
-                    && !(s.floor() >= low)) {
-                low = s.floor();
-            }
-        }
-        return low;
-    }
-
-    /** Goes up whenever a sphere or column comes, goes or changes, on either side. */
+    /** Goes up whenever a sphere comes, goes or changes, on either side. */
     private static volatile int version;
 
     public static int version() {
@@ -166,8 +120,7 @@ public final class BreatheSpheres {
         Vec3 best = null;
         double bestSqr = maxDist * maxDist;
         for (Sphere s : dim.values()) {
-            // A column's middle at the mob's own height: it runs for the column, not for the block.
-            Vec3 c = s.column() ? new Vec3(s.center().x, point.y, s.center().z) : s.center();
+            Vec3 c = s.center();
             double distSqr = point.distanceToSqr(c);
             if (distSqr <= bestSqr) {
                 bestSqr = distSqr;
@@ -199,9 +152,9 @@ public final class BreatheSpheres {
         return false;
     }
 
-    /** What the client is told of a sphere or well (column; floor as {@link #setWell}). */
+    /** What the client is told of a sphere. */
     public interface ClientSphere {
-        void accept(Vec3 center, double radius, boolean column, double floor);
+        void accept(Vec3 center, double radius);
     }
 
     /** Every sphere and column the client knows of in {@code level}: its world-space centre and radius. */
@@ -211,7 +164,7 @@ public final class BreatheSpheres {
             return;
         }
         for (Sphere s : dim.values()) {
-            out.accept(s.center(), s.radius(), s.column(), s.floor());
+            out.accept(s.center(), s.radius());
         }
     }
 

@@ -229,7 +229,7 @@ public final class ScourRules {
 
     static boolean deepEnough(Level level, int minDepth, double y) {
         return minDepth <= 0
-                || Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET - y >= minDepth;
+                || MurkField.openSurface(level) - y >= minDepth;
     }
 
     /**

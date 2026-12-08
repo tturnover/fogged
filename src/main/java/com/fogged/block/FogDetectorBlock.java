@@ -1,5 +1,7 @@
 package com.fogged.block;
 
+import com.fogged.murk.MurkField;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -300,7 +302,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
             length++;
             // World-space height (handles Sable contraptions, whose blocks sit in a far-off plot).
             net.minecraft.world.phys.Vec3 at = PlaneSensor.worldCenter(level, p);
-            if (at.y < Config.murkTop(level, at.x, at.z)) { // segment under the murk's top there -> in contact
+            if (at.y < MurkField.surface(level, at.x, at.z)) { // segment under the murk's top there -> in contact
                 submerged++;
             }
             p = p.relative(stackDir);

@@ -1,5 +1,7 @@
 package com.fogged.block;
 
+import com.fogged.murk.MurkField;
+
 
 import com.fogged.air.AirFill;
 import com.fogged.Config;
@@ -133,7 +135,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         if (state.getValue(FILTERED) && state.getValue(POLLUTION) >= CLOGGED) {
             return Supply.CLOGGED; // a spent filter stops the air, murk or not
         }
-        if (!Config.fogged(level, mouth)) {
+        if (!MurkField.fogged(level, mouth)) {
             return Supply.CLEAN;
         }
         return state.getValue(FILTERED) ? Supply.FILTERED : Supply.MURK;
@@ -304,7 +306,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         }
         double rate = Config.FILTER_CLEAN_RATE.get();
         BlockPos mouth = mouth(pos, state);
-        if (rate <= 0.0 || !level.isLoaded(mouth) || Config.fogged(level, mouth)) {
+        if (rate <= 0.0 || !level.isLoaded(mouth) || MurkField.fogged(level, mouth)) {
             return;
         }
         be.wear(-rate);

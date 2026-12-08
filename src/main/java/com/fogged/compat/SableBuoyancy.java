@@ -1,9 +1,10 @@
 package com.fogged.compat;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.air.AirPockets;
-import com.fogged.murk.FogBand;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -205,7 +206,7 @@ public final class SableBuoyancy {
         if (floatBlocks.isEmpty() && floatTags.isEmpty()) {
             return; // nothing is buoyant, so nothing to work out
         }
-        double surfaceY = FogBand.surfaceY(level);
+        double surfaceY = MurkField.openSurface(level);
         Double last = LAST_SURFACE.put(level, surfaceY);
         // Rapier sleeps a hull once it settles, and Sable only wakes one when a force group jumps past
         // its own threshold -- which a quarter-block step of the boundary does not reliably do. Left
@@ -263,7 +264,7 @@ public final class SableBuoyancy {
             pose.transformPosition(point, world);
             // Down a well a fog_clearing block holds open the murk's top is the well's floor: the air in
             // it holds nothing up.
-            double depth = Math.min(surfaceY, Config.murkTop(sub.getLevel(), world.x, world.z)) - world.y;
+            double depth = Math.min(surfaceY, MurkField.surface(sub.getLevel(), world.x, world.z)) - world.y;
             if (depth <= 0.0) {
                 continue;
             }

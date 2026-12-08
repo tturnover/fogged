@@ -1,8 +1,11 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
-import com.fogged.air.BreatheSpheres;
-import com.fogged.murk.FogBand;
+import com.fogged.zone.MurkZone;
+import com.fogged.zone.MurkZones;
+import com.fogged.zone.ZoneShape;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,14 +33,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The wells of air {@code fog_clearing} blocks hold open in the murk (BreatheSpheres#setWell), as the
+ * The murk lowered or cleared by {@link MurkZone}s (fog_clearing wells, worldgen, the zone tools), as the
  * client draws them: the murk's surface stepping down into each, a floor of surface at the well's bottom
  * with standing sides of it all round from there up to the open surface -- as a ship room's surface
  * steps (ShipRooms) -- and a hole in the open surface, its mist and the murk over the frame where the
  * well runs up through it ({@link #apply}).
  *
- * <p>Wells are cut on the block grid, as {@link BreatheSpheres#inWell} has it. A well can be 257 blocks
- * across, so only its rim is kept a block at a time; its middle, where nothing meets a wall, goes as
+ * <p>Wells are cut on the block grid, as {@link ZoneShape#contains} has it. A well can be thousands of
+ * blocks across, so only its rim is kept a block at a time; its middle, where nothing meets a wall, goes as
  * runs of blocks along X.
  *
  * <p>There is no limit on how many: the shaders read the wells' floors from a texture about the camera,
@@ -76,8 +79,8 @@ public final class ClearWells {
     static final int OPEN = Integer.MAX_VALUE;
     private static final int NONE = Integer.MIN_VALUE;
 
-    /** One well as the client knows it: its middle column, radius and floor. */
-    private record Raw(int x, int z, double radius, int floor) {}
+    /** One zone as the client draws it: its shape and floor (a clear zone's, the bottom of the world). */
+    private record Raw(ZoneShape shape, int floor) {}
 
     /** A group of wells run together: one floor per column, and its floors' pieces. */
     private record Group(long key, Long2IntOpenHashMap floors, List<Well> pieces, int minX, int minZ, int maxX,
@@ -117,28 +120,26 @@ public final class ClearWells {
             setGroups(List.of());
             return;
         }
-        surface = FogBand.surfaceY(level);
+        surface = MurkField.openSurface(level);
         // As far as the surface can be seen: the render distance, with a margin, and as far as the texture
         // reaches from the camera however far it is off the texture's middle.
         int view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 64;
         int wantSize = Math.min(MAX_SIZE, Mth.smallestEncompassingPowerOfTwo(view * 8 / 3));
         double reach = Math.min(view, wantSize * 3 / 8);
         List<Raw> raw = new ArrayList<>();
-        BreatheSpheres.forEachClient(level, (center, radius, column, floor) -> {
-            if (!column) {
-                return;
-            }
-            int f = Double.isInfinite(floor) ? level.getMinBuildHeight() : (int) Math.floor(floor);
+        for (MurkZone zone : MurkZones.all(level)) {
+            int f = zone.clear() ? level.getMinBuildHeight() : Math.max(zone.floor(), level.getMinBuildHeight());
             if (f >= surface) {
-                return; // its floor up out of the murk: nothing to hold back
+                continue; // its floor up out of the murk: nothing to hold back
             }
-            int x = Mth.floor(center.x);
-            int z = Mth.floor(center.z);
-            if (Math.hypot(x + 0.5 - cam.x, z + 0.5 - cam.z) - radius > reach) {
-                return;
+            ZoneShape sh = zone.shape();
+            double ex = Math.max(0.0, Math.max(sh.minX() - cam.x, cam.x - sh.maxX() - 1.0));
+            double ez = Math.max(0.0, Math.max(sh.minZ() - cam.z, cam.z - sh.maxZ() - 1.0));
+            if (Math.hypot(ex, ez) > reach) {
+                continue;
             }
-            raw.add(new Raw(x, z, radius, f));
-        });
+            raw.add(new Raw(sh, f));
+        }
         List<Group> now = new ArrayList<>();
         for (List<Raw> members : cluster(raw)) {
             now.add(group(members));
@@ -227,8 +228,8 @@ public final class ClearWells {
         }
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
-                Raw a = raw.get(i), b = raw.get(j);
-                if (Math.hypot(a.x() - b.x(), a.z() - b.z()) <= a.radius() + b.radius() + 2.0) {
+                ZoneShape a = raw.get(i).shape(), b = raw.get(j).shape();
+                if (a.minX() <= b.maxX() + 2 && b.minX() <= a.maxX() + 2 && a.minZ() <= b.maxZ() + 2 && b.minZ() <= a.maxZ() + 2) {
                     parent[find(parent, i)] = find(parent, j);
                 }
             }
@@ -249,11 +250,11 @@ public final class ClearWells {
     }
 
     private static Group group(List<Raw> members) {
-        members.sort(java.util.Comparator.comparingInt(Raw::x).thenComparingInt(Raw::z).thenComparingDouble(Raw::radius)
-                .thenComparingInt(Raw::floor));
+        members.sort(java.util.Comparator.comparingInt((Raw r) -> r.shape().minX()).thenComparingInt(r -> r.shape().minZ())
+                .thenComparingInt(r -> r.shape().hashCode()).thenComparingInt(Raw::floor));
         long key = 17;
         for (Raw r : members) {
-            key = ((((key * 31 + r.x()) * 31 + r.z()) * 31 + Double.hashCode(r.radius())) * 31) + r.floor();
+            key = (key * 31 + r.shape().hashCode()) * 31 + r.floor();
         }
         Group cached = CACHE.get(key);
         if (cached != null) {
@@ -265,23 +266,23 @@ public final class ClearWells {
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         int lowest = Integer.MAX_VALUE;
         for (Raw w : members) {
-            int r = (int) Math.floor(w.radius());
-            for (int dz = -r; dz <= r; dz++) {
-                for (int dx = -r; dx <= r; dx++) {
-                    if (!BreatheSpheres.inWell(dx, dz, w.radius())) {
+            ZoneShape sh = w.shape();
+            for (int z = sh.minZ(); z <= sh.maxZ(); z++) {
+                for (int x = sh.minX(); x <= sh.maxX(); x++) {
+                    if (!sh.contains(x, z)) {
                         continue;
                     }
-                    long k = BlockPos.asLong(w.x() + dx, 0, w.z() + dz);
+                    long k = BlockPos.asLong(x, 0, z);
                     int was = floors.get(k);
                     if (was == NONE || w.floor() < was) {
                         floors.put(k, w.floor());
                     }
                 }
             }
-            minX = Math.min(minX, w.x() - r);
-            minZ = Math.min(minZ, w.z() - r);
-            maxX = Math.max(maxX, w.x() + r);
-            maxZ = Math.max(maxZ, w.z() + r);
+            minX = Math.min(minX, sh.minX());
+            minZ = Math.min(minZ, sh.minZ());
+            maxX = Math.max(maxX, sh.maxX());
+            maxZ = Math.max(maxZ, sh.maxZ());
             lowest = Math.min(lowest, w.floor());
         }
         // Each floor height a piece of its own: its rim, its runs and the sides rising from it.

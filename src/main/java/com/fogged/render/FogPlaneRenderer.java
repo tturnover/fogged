@@ -1,5 +1,7 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.DhFarPass;
@@ -8,7 +10,6 @@ import com.fogged.compat.IrisCompatibility;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.debug.AutoPilot;
 import com.fogged.debug.GpuTimer;
-import com.fogged.murk.FogBand;
 
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -171,7 +172,7 @@ public class FogPlaneRenderer {
         mc.renderBuffers().bufferSource().endBatch();
 
         Vec3 cam = event.getCamera().getPosition();
-        double surfaceY = Config.breathHeight(mc.level) + Config.PLANE_SURFACE_OFFSET;
+        double surfaceY = MurkField.openSurface(mc.level);
         // Camera-relative so the pose matrix maps straight to clip space.
         float relY = (float) (surfaceY - cam.y);
         // On the fogged side of the boundary the camera is in the thick murk fog; the plane (and its
@@ -437,8 +438,8 @@ public class FogPlaneRenderer {
             if (toWorld == null) {
                 continue;
             }
-            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, FogBand.surfaceY(mc.level));
-            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, FogBand.surfaceY(mc.level));
+            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level));
+            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level));
             if (f.isEmpty() && sd.isEmpty()) {
                 continue;
             }
@@ -703,7 +704,7 @@ public class FogPlaneRenderer {
         shader.safeGetUniform("HolesActive").set(holesActive);
         shader.safeGetUniform("FoamFog").set(foamFog);
         RoomColumns.apply(shader, ax, az);
-        ClearWells.apply(shader, ax, 0.0, az, FogBand.bandTopY(mc.level) + 1, true);
+        ClearWells.apply(shader, ax, 0.0, az, MurkField.openTopBlock(mc.level) + 1, true);
         ShipRooms.applyCells(shader);
         ShipPeel.apply(shader);
         DistantHorizonsCompatibility.applyUniforms(shader);
@@ -718,7 +719,7 @@ public class FogPlaneRenderer {
         if (shader == null) {
             return;
         }
-        double surfaceY = Config.breathHeight(mc.level) + Config.PLANE_SURFACE_OFFSET;
+        double surfaceY = MurkField.openSurface(mc.level);
         float[] plane = Config.planeColor();
 
         RenderSystem.disableBlend();
@@ -1028,8 +1029,8 @@ public class FogPlaneRenderer {
             if (toWorld == null) {
                 continue;
             }
-            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, FogBand.surfaceY(mc.level));
-            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, FogBand.surfaceY(mc.level));
+            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level));
+            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level));
             if (f.isEmpty() && sd.isEmpty()) {
                 continue;
             }

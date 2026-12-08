@@ -1,5 +1,8 @@
 package com.fogged.air;
 
+import com.fogged.murk.MurkField;
+import com.fogged.murk.PlaneSensor;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +20,8 @@ public final class Shelter {
 
     /** True when the world-space {@code point} is in breathable air. */
     public static boolean isBreathable(Level level, Vec3 point) {
-        return BreatheSpheres.isBreathable(level, point) || AirPockets.isBreathable(level, point);
+        return BreatheSpheres.isBreathable(level, point) || MurkField.inZone(level, point)
+                || AirPockets.isBreathable(level, point);
     }
 
     /**
@@ -26,7 +30,8 @@ public final class Shelter {
      * doorway or a door swinging shut does not flicker their air bar. Anything else is asked as a point.
      */
     public static boolean breathes(Entity entity) {
-        if (BreatheSpheres.isBreathable(entity.level(), entity.getEyePosition())) {
+        if (BreatheSpheres.isBreathable(entity.level(), entity.getEyePosition())
+                || MurkField.inZone(entity.level(), entity.getEyePosition())) {
             return true;
         }
         return entity instanceof Player player
@@ -36,7 +41,8 @@ public final class Shelter {
 
     /** True when the block at {@code pos} stands in breathable air, and so is none of the murk's business. */
     public static boolean shelters(Level level, BlockPos pos) {
-        return BreatheSpheres.shelters(level, pos) || AirPockets.shelters(level, pos);
+        return BreatheSpheres.shelters(level, pos) || MurkField.inZone(level, PlaneSensor.worldCenter(level, pos))
+                || AirPockets.shelters(level, pos);
     }
 
     private Shelter() {}

@@ -1,5 +1,7 @@
 package com.fogged.mixin.compat;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.air.Shelter;
 import com.fogged.Config;
 
@@ -26,7 +28,7 @@ public abstract class ThirstExhaustionMixin {
 
     @ModifyVariable(method = "addExhaustion", at = @At("HEAD"), argsOnly = true, remap = false)
     private float fogged$murkThirst(float amount, Player player) {
-        if (!Config.eyesUnderSurface(player)
+        if (!MurkField.eyesUnder(player)
                 || Shelter.breathes(player)) {
             return amount; // a filter's air is as dry as the air above the boundary
         }

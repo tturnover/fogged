@@ -1,8 +1,9 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.compat.IrisCompatibility;
-import com.fogged.murk.FogBand;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -23,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * Where a sealed room's air runs up through the murk's surface -- a shaft pumped clear, a room built
  * across the surface -- so the surface is not drawn there: there is no murk in that column to have a
  * surface. A small texture around the camera, one texel per block column, holding how many blocks of
- * room air run down from the murk's top layer ({@link FogBand#bandTopY}) in that column; 0 where the
+ * room air run down from the murk's top layer ({@link MurkField}) in that column; 0 where the
  * column holds none. The plane and the mist leave out every column above 0, and the murk pass over the
  * frame starts the murk that much lower there, so the shaft seen from above is clear down to where its
  * air ends.
@@ -55,7 +56,7 @@ public final class RoomColumns {
         boolean on = Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
         LongOpenHashSet cells = on ? RoomAir.cells() : new LongOpenHashSet();
         int version = RoomAir.version();
-        int band = FogBand.bandTopY(level);
+        int band = MurkField.openTopBlock(level);
         int cx = Mth.floor(cam.x);
         int cz = Mth.floor(cam.z);
         boolean centred = Math.abs(cx - (originX + SIZE / 2)) < SIZE / 4 && Math.abs(cz - (originZ + SIZE / 2)) < SIZE / 4;

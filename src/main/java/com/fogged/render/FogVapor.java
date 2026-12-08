@@ -1,11 +1,12 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.DistantHorizonsCompatibility;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.debug.GpuTimer;
-import com.fogged.murk.FogBand;
 
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -88,7 +89,7 @@ public final class FogVapor {
         }
 
         Vec3 cam = event.getCamera().getPosition();
-        double surfaceY = Config.breathHeight(mc.level) + Config.PLANE_SURFACE_OFFSET;
+        double surfaceY = MurkField.openSurface(mc.level);
         float relY = (float) (surfaceY - cam.y);
         boolean below = (cam.y < surfaceY) != Config.synced(Config.FLIP_FOG);
         // Same fade range the plane uses (see FogPlaneRenderer#visibleReach).
@@ -164,7 +165,7 @@ public final class FogVapor {
         if (Config.VAPOR_SHEETS.getAsInt() <= 0) {
             return;
         }
-        double surfaceY = Config.breathHeight(mc.level) + Config.PLANE_SURFACE_OFFSET;
+        double surfaceY = MurkField.openSurface(mc.level);
         float bandEnd = lodStart * DistantHorizonsCompatibility.HANDOFF_BAND;
         Far[] copies = {
                 new Far(lodStart - 0.05F, lodStart, lodStart, bandEnd, bandEnd, false),
@@ -265,7 +266,7 @@ public final class FogVapor {
         // per-sheet data instead (see the sheet loop), so the tint now travels as a uniform.
         shader.safeGetUniform("VaporColor").set(vr, vg, vb);
         RoomColumns.apply(shader, ax, az);
-        ClearWells.apply(shader, ax, 0.0, az, FogBand.bandTopY(mc.level) + 1, true);
+        ClearWells.apply(shader, ax, 0.0, az, MurkField.openTopBlock(mc.level) + 1, true);
         ShipRooms.applyCells(shader);
         if (far == null) {
             ShipPeel.apply(shader); // the ship rooms' air exactly, as the plane cuts it, where it can
@@ -393,7 +394,7 @@ public final class FogVapor {
                 }
             }
         }
-        double surfaceY = FogBand.surfaceY(mc.level);
+        double surfaceY = MurkField.openSurface(mc.level);
         org.joml.Vector3d w = new org.joml.Vector3d();
         for (ShipRooms.Ship ship : ShipRooms.ships()) {
             if (ship.faces().isEmpty() && ship.sides().isEmpty()) {

@@ -1,8 +1,9 @@
 package com.fogged.gametest;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.air.AirPockets;
 import com.fogged.Config;
-import com.fogged.murk.FogBand;
 import com.fogged.Fogged;
 import com.fogged.block.AirCompressorBlock;
 import com.fogged.block.AirCompressorBlockEntity;
@@ -47,7 +48,7 @@ public final class AirBodyTests {
             return;
         }
         level.setDayTime(NOON);
-        double surface = FogBand.surfaceY(level);
+        double surface = MurkField.openSurface(level);
         BlockPos base = helper.absolutePos(BlockPos.ZERO);
         int roof = Mth.floor(surface) - 1; // the roof just under the surface, the intake's mouth over it
         BlockPos o = new BlockPos(base.getX() + 4, roof - 4, base.getZ() + 4); // the shell's corner

@@ -54,7 +54,7 @@ public final class ItemScour {
         // already counting down lets go the moment the air reaches it.
         boolean sheltered = Shelter.isBreathable(level, item.position());
         if (data.contains(PENDING)) {
-            if (sheltered || !Config.fogged(level, item.position())) {
+            if (sheltered || !MurkField.fogged(level, item.position())) {
                 data.remove(PENDING);
                 return;
             }
@@ -68,7 +68,7 @@ public final class ItemScour {
             convert(level, item);
             return;
         }
-        if (item.tickCount % CHECK_INTERVAL != 0 || sheltered || !Config.fogged(level, item.position())) {
+        if (item.tickCount % CHECK_INTERVAL != 0 || sheltered || !MurkField.fogged(level, item.position())) {
             return;
         }
         if (ScourRules.convert(level, item.getItem(), item.getY()) == null) {

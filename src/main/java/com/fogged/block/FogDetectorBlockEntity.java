@@ -1,5 +1,7 @@
 package com.fogged.block;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.registry.ModBlockEntities;
 
 import net.minecraft.core.BlockPos;
@@ -114,7 +116,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
         BlockPos scan = pos;
         while (level.getBlockState(scan).getBlock() instanceof FogDetectorBlock) {
             net.minecraft.world.phys.Vec3 at = com.fogged.murk.PlaneSensor.worldCenter(level, scan);
-            if (murk && at.y < com.fogged.Config.murkTop(level, at.x, at.z)) {
+            if (murk && at.y < MurkField.surface(level, at.x, at.z)) {
                 waterline = scan; // keeps rising to the topmost submerged segment
             }
             scan = scan.relative(up);

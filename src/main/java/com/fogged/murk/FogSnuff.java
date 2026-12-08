@@ -289,7 +289,7 @@ public final class FogSnuff {
             return false; // a filter's air keeps a device lit, and its redstone with it
         }
         // World-space height, so a device riding a Sable sub-level is judged where it actually floats.
-        double activeSurfaceY = FogBand.surfaceY(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
+        double activeSurfaceY = MurkField.openSurface(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
         return PlaneSensor.worldY(level, pos) < activeSurfaceY;
     }
 

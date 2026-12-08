@@ -1,6 +1,5 @@
 package com.fogged.registry;
 
-import com.fogged.murk.FogBand;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,7 +31,7 @@ public final class ModAttachments {
                     .build());
 
     /**
-     * On a chunk: the murk's top layer ({@code FogBand.bandTopY}) as it stood when the chunk was last
+     * On a chunk: the murk's top layer ({@code MurkField.openTopBlock}) as it stood when the chunk was last
      * searched for air the rising surface traps (AirPockets), or {@code Integer.MIN_VALUE} for a chunk
      * never searched. A surface that rose while the chunk was away is caught up on when it is next
      * near a player. Saved with the chunk.

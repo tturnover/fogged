@@ -1,9 +1,10 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.air.BreatheSpheres;
-import com.fogged.murk.FogBand;
 
 import com.fogged.registry.ModParticles;
 
@@ -55,7 +56,7 @@ public final class MurkMotes {
             return;
         }
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-        if (!Config.fogged(level, cam)) {
+        if (!MurkField.fogged(level, cam)) {
             return; // the camera is on the dry side: the murk is a surface over there, not a place
         }
 
@@ -82,7 +83,7 @@ public final class MurkMotes {
             double z = cam.z + dz;
             // The box reaches past the boundary near it, so each speck is checked rather than the
             // camera alone: none of them hangs in clear air above the surface.
-            if (!Config.fogged(level, x, y, z)) {
+            if (!MurkField.fogged(level, x, y, z)) {
                 continue;
             }
             at.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
@@ -92,7 +93,7 @@ public final class MurkMotes {
             if (AirtightView.inRoom(at) || BreatheSpheres.isBreathable(level, new Vec3(x, y, z))) {
                 continue; // a sealed room's air is clean, and so is a well's or a breathing sphere's
             }
-            if (at.getY() > FogBand.bandTopY(level) && AirtightView.surfaceOverRoom(level, x, z)) {
+            if (at.getY() > MurkField.openTopBlock(level) && AirtightView.surfaceOverRoom(level, x, z)) {
                 continue; // over a room's air up through the surface, where the murk is not either
             }
             // Mostly sideways, sinking a little: the murk settles rather than boils (the vapour layer

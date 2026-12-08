@@ -62,6 +62,7 @@ public class FoggedClient {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             Config.acceptServerValues(null);
             AirtightSync.nearbyPockets = java.util.List.of(); // the next world tells its own
+            com.fogged.zone.MurkZones.clearClient();
         });
         DistantHorizonsCompatibility.register();
         if (RigAssets.live()) {

@@ -1,9 +1,10 @@
 package com.fogged.air;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.SableCompatibility;
-import com.fogged.murk.FogBand;
 
 import java.util.Collection;
 
@@ -52,7 +53,7 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
  * exact fill instead of molecules bouncing in a box, so an L-shaped room is as tight as a square one.
  *
  * <h2>The murk is heavier than air</h2>
- * The murk lies under its surface ({@link FogBand#surfaceY}) like a heavy liquid, and the air sits on
+ * The murk lies under its surface ({@link MurkField}) like a heavy liquid, and the air sits on
  * it the way air sits in a diving bell. So the fill goes highest cell first: the air collects under the
  * ceiling and works its way down, and what it can hold follows from where it would get out.
  * <ul>
@@ -247,12 +248,12 @@ public final class AirFill {
         Walk(Level level, Others others) {
             this.level = level;
             this.others = others;
-            this.surface = Config.dimensionEnabled(level) ? FogBand.surfaceY(level) : Double.POSITIVE_INFINITY;
+            this.surface = Config.dimensionEnabled(level) ? MurkField.openSurface(level) : Double.POSITIVE_INFINITY;
             parent.defaultReturnValue(Long.MIN_VALUE);
             surfaceCells.defaultReturnValue((byte) -1);
         }
 
-        // The murk's top over `pos` in the world (Config.murkTop): down a well a fog_clearing block holds
+        // The murk's top over `pos` in the world (MurkField.surface): down a well a fog_clearing block holds
         // open, the well's floor -- the air in it is open air, as over the surface -- else the surface. A
         // ship's cells where the ship floats.
         double surfaceAt(BlockPos pos) {
@@ -260,10 +261,10 @@ public final class AirFill {
                 return surface;
             }
             if (others == null) {
-                return Math.min(surface, Config.murkTop(level, pos.getX() + 0.5, pos.getZ() + 0.5));
+                return Math.min(surface, MurkField.surface(level, pos.getX() + 0.5, pos.getZ() + 0.5));
             }
             net.minecraft.world.phys.Vec3 c = others.worldCenter(pos); // a ship's cell: where it floats
-            return Math.min(surface, Config.murkTop(level, c.x, c.z));
+            return Math.min(surface, MurkField.surface(level, c.x, c.z));
         }
 
         double worldY(BlockPos pos) {

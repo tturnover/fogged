@@ -51,6 +51,7 @@ public class Fogged {
         FoggedDatapacks.register(modEventBus);
         modEventBus.addListener(AirtightDebug::registerPayloads);
         modEventBus.addListener(AirtightSync::registerPayloads);
+        modEventBus.addListener(com.fogged.zone.MurkZones::registerPayloads);
         modEventBus.addListener(FilterPollution::registerPayloads);
         ModFeatures.register(modEventBus);
         ModStructures.register(modEventBus);

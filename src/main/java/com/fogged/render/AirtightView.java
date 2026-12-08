@@ -1,12 +1,13 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.air.AirPockets;
 import com.fogged.air.AirtightSync;
 import com.fogged.air.BreatheSpheres;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.compat.SableClientCompat;
-import com.fogged.murk.FogBand;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -57,7 +58,7 @@ public final class AirtightView {
      * shaft, the sky; out of a window, murk.
      */
     public static boolean viewInMurk(net.minecraft.world.level.Level level, Vec3 cam) {
-        if (!Config.fogged(level, cam)) {
+        if (!MurkField.fogged(level, cam)) {
             return false; // over the murk's top here: the surface, or down a well its floor
         }
         if (!MurkComposite.volume(IrisCompatibility.shaderPackActive())) {
@@ -66,7 +67,7 @@ public final class AirtightView {
         BlockPos at = BlockPos.containing(cam);
         // A room keeps no air over the surface, but the block the surface runs through is over it by
         // its middle while its lower part is still under: there the room's air is the block below.
-        boolean straddles = at.getY() > FogBand.bandTopY(level);
+        boolean straddles = at.getY() > MurkField.openTopBlock(level);
         return !(inRoom(at) || straddles && inRoom(at.below()) || BreatheSpheres.isBreathable(level, cam)
                 || RoomAir.pocketAirAt(at, cam.y) != null);
     }
@@ -82,12 +83,12 @@ public final class AirtightView {
 
     /**
      * Whether the murk's surface at world column {@code x}, {@code z} lies over a sealed room's air: the
-     * room holds the murk's top layer there ({@link FogBand#bandTopY}), so there is no surface in that
+     * room holds the murk's top layer there ({@link MurkField}), so there is no surface in that
      * column to throw foam -- a shaft pumped clear, a room built across the surface. Asked of the top
      * layer because a room keeps no cells above the surface, where its air is clean anyway.
      */
     public static boolean surfaceOverRoom(net.minecraft.world.level.Level level, double x, double z) {
-        return inRoom(BlockPos.containing(x, FogBand.bandTopY(level) + 0.5, z));
+        return inRoom(BlockPos.containing(x, MurkField.openTopBlock(level) + 0.5, z));
     }
 
     // A world point in the room's own coordinates: itself for a room in the world, mapped through the

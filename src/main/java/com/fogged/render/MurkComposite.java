@@ -1,10 +1,11 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.debug.GpuTimer;
-import com.fogged.murk.FogBand;
 
 import org.joml.Matrix4f;
 
@@ -78,7 +79,7 @@ public final class MurkComposite {
                 && !IrisCompatibility.shaderPackActive()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null && Config.dimensionEnabled(mc.level)
-                    && !(volume(false) && Config.fogged(mc.level, mc.gameRenderer.getMainCamera().getPosition()))) {
+                    && !(volume(false) && MurkField.fogged(mc.level, mc.gameRenderer.getMainCamera().getPosition()))) {
                 SceneDepth.SCENE.capture();
                 depthTakenEarly = SceneDepth.SCENE.depthAvailable();
             }
@@ -133,7 +134,7 @@ public final class MurkComposite {
         }
         boolean volume = volume(pack);
         Camera camera = mc.gameRenderer.getMainCamera();
-        boolean inside = Config.fogged(mc.level, camera.getPosition());
+        boolean inside = MurkField.fogged(mc.level, camera.getPosition());
         // The dim is the surface's shadow on the world beneath it, pixel by pixel in the shader, from
         // either side; the value here is only how deep it gets.
         float darkness = (float) (double) Config.MURK_DARKNESS.get();
@@ -172,7 +173,7 @@ public final class MurkComposite {
         // Under a pack, the matrices Iris captured for it: exactly what its depth was written through.
         Matrix4f invProj = (pack ? IrisCompatibility.gbufferProjection() : new Matrix4f(RenderSystem.getProjectionMatrix())).invert();
         Matrix4f invView = pack ? IrisCompatibility.gbufferModelView().invert() : new Matrix4f().rotation(camera.rotation());
-        float relY = (float) (Config.breathHeight(mc.level) + Config.PLANE_SURFACE_OFFSET - camera.getPosition().y);
+        float relY = (float) (MurkField.openSurface(mc.level) - camera.getPosition().y);
         float[] c = Config.planeColor();
         // Any debug view paints this pass magenta, so what it touches can be told from the pack's own fog.
         if (Config.DEBUG_VIEW.get() != Config.DebugView.OFF) {
@@ -213,7 +214,7 @@ public final class MurkComposite {
         // Where sealed rooms' air runs up through the surface: the murk starts under that air.
         Vec3 cam = camera.getPosition();
         RoomColumns.apply(shader, cam.x, cam.z);
-        ClearWells.apply(shader, cam.x, cam.y, cam.z, FogBand.bandTopY(mc.level) + 1, true);
+        ClearWells.apply(shader, cam.x, cam.y, cam.z, MurkField.openTopBlock(mc.level) + 1, true);
         ShipRooms.applyCells(shader);
         ShipPeel.apply(shader); // this frame's, from the plane's stage
         shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
@@ -229,7 +230,7 @@ public final class MurkComposite {
             shader.safeGetUniform("AirInfo").set(0.0F, 0.0F, 0.0F, 0.0F);
             shader.safeGetUniform("SphereCount").set(0);
         }
-        shader.safeGetUniform("ColumnTop").set((float) (FogBand.bandTopY(mc.level) + 1 - cam.y));
+        shader.safeGetUniform("ColumnTop").set((float) (MurkField.openTopBlock(mc.level) + 1 - cam.y));
 
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);

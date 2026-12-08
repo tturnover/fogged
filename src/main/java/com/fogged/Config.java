@@ -1234,58 +1234,7 @@ public class Config {
         if (!dimensionEnabled(level) || !RENDER_PLANE.getAsBoolean() || synced(FLIP_FOG)) {
             return Integer.MIN_VALUE;
         }
-        return (int) Math.ceil(breathHeight(level) + PLANE_SURFACE_OFFSET);
-    }
-
-    /**
-     * The murk's top over the world column at {@code x}, {@code z}, as world Y: the surface, or down a
-     * well a {@code fog_clearing} block holds open, the well's floor -- the air in a well is open air, as
-     * over the surface. Everything that asks "is this in the murk" asks this, through {@link #fogged} and
-     * {@link #eyesUnderSurface}, so a well is the open air to all of it alike. Both sides.
-     */
-    public static double murkTop(Level level, double x, double z) {
-        double surface = breathHeight(level) + PLANE_SURFACE_OFFSET;
-        if (synced(FLIP_FOG)) {
-            return surface; // the murk overhead: a well opens nothing in it
-        }
-        double floor = BreatheSpheres.wellFloorAt(level, x, z);
-        return floor < surface ? floor : surface;
-    }
-
-    /**
-     * True when a player whose eyes are at {@code x}, {@code eyeY}, {@code z} is breathing the murk:
-     * EFFECTS_DIP under its top there ({@link #murkTop}), as {@link BreathHandler} judges it. Gameplay's
-     * side of the line, without the visual fogStartRaise that {@link #fogged} folds in for the camera.
-     */
-    public static boolean eyesUnderSurface(Level level, double x, double eyeY, double z) {
-        return dimensionEnabled(level) && eyeY < murkTop(level, x, z) - EFFECTS_DIP;
-    }
-
-    /** {@link #eyesUnderSurface} at an entity's eyes. */
-    public static boolean eyesUnderSurface(net.minecraft.world.entity.Entity entity) {
-        return eyesUnderSurface(entity.level(), entity.getX(), entity.getEyeY(), entity.getZ());
-    }
-
-    // True when a camera (or anything) at world x, y, z is on the fogged side of the boundary (the thick
-    // murk side): under the murk's top over its column (murkTop: down a well, the well's floor). Normally
-    // that is below; flipFog moves it to the side above. Shared by the fog override, the separation plane,
-    // the weather, the mobs and the rest, so they all agree on the murk side.
-    public static boolean fogged(Level level, double x, double y, double z) {
-        if (!dimensionEnabled(level)) {
-            return false;
-        }
-        double fogLine = murkTop(level, x, z) + synced(FOG_START_RAISE);
-        return (y < fogLine) != synced(FLIP_FOG);
-    }
-
-    /** {@link #fogged} at a point. */
-    public static boolean fogged(Level level, net.minecraft.world.phys.Vec3 p) {
-        return fogged(level, p.x, p.y, p.z);
-    }
-
-    /** {@link #fogged} at the world-space centre of a block (a ship's, where the ship floats). */
-    public static boolean fogged(Level level, net.minecraft.core.BlockPos pos) {
-        return fogged(level, PlaneSensor.worldCenter(level, pos));
+        return (int) Math.ceil(com.fogged.murk.MurkField.openSurface(level));
     }
 
     // --- depth scaling ---

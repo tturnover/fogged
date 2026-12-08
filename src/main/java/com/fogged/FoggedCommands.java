@@ -1,9 +1,10 @@
 package com.fogged;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.air.AirPockets;
 import com.fogged.debug.AirtightDebug;
 import com.fogged.debug.PocketTestMap;
-import com.fogged.murk.FogBand;
 import com.fogged.worldgen.KarstPillarsFeature;
 
 import com.mojang.brigadier.Command;
@@ -78,6 +79,7 @@ public final class FoggedCommands {
                                     return 1;
                                 })))
                 .then(PocketTestMap.command())
+                .then(com.fogged.zone.ZoneCommand.command())
                 .then(Commands.literal("locate")
                         .then(Commands.literal("pillars")
                                 .executes(ctx -> locatePillars(ctx, KarstPillarsFeature.Layout.ANY)))
@@ -99,7 +101,7 @@ public final class FoggedCommands {
                     "No fog in this dimension (not listed in the 'dimensions' config)."), false);
             return Command.SINGLE_SUCCESS;
         }
-        double surface = Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET;
+        double surface = MurkField.openSurface(level);
         double boundary = Config.breathHeight(level);
         src.sendSuccess(() -> Component.literal(String.format(
                 "Fog surface Y = %.2f (breathing boundary %.2f)", surface, boundary)), false);
@@ -124,7 +126,7 @@ public final class FoggedCommands {
             src.sendSuccess(() -> Component.literal("No air pockets within 64 blocks."), false);
             return Command.SINGLE_SUCCESS;
         }
-        double surface = FogBand.surfaceY(level);
+        double surface = MurkField.openSurface(level);
         src.sendSuccess(() -> Component.literal(String.format("%d air pocket(s) near you; surface Y = %.2f",
                 near.size(), surface)), false);
         for (AirPockets.Pocket p : near) {
@@ -146,7 +148,7 @@ public final class FoggedCommands {
                     player.getName().getString())), false);
             return Command.SINGLE_SUCCESS;
         }
-        double surface = Config.breathHeight(player.level()) + Config.PLANE_SURFACE_OFFSET;
+        double surface = MurkField.openSurface(player.level());
         double depth = surface - player.getEyeY();
         String where = depth >= 0.0
                 ? String.format("%.2f blocks under the fog", depth)

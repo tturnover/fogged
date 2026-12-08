@@ -1,5 +1,7 @@
 package com.fogged.client;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.air.Shelter;
@@ -109,7 +111,7 @@ public final class CreateAirHud {
         return player != null
                 && !player.isCreative()
                 && player.getEyeInFluidType().isAir()
-                && Config.eyesUnderSurface(player)
+                && MurkField.eyesUnder(player)
                 && !Shelter.breathes(player);
     }
 

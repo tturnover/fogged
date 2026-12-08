@@ -1,8 +1,9 @@
 package com.fogged.gametest;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.air.AirPockets;
 import com.fogged.Config;
-import com.fogged.murk.FogBand;
 import com.fogged.Fogged;
 
 import net.minecraft.core.BlockPos;
@@ -42,7 +43,7 @@ public final class AirPocketTests {
             return;
         }
         level.setDayTime(NOON);
-        double noonSurface = FogBand.surfaceY(level);
+        double noonSurface = MurkField.openSurface(level);
         BlockPos base = helper.absolutePos(BlockPos.ZERO);
         // Interiors start just over the noon surface, so nothing is under it yet.
         int yb = Mth.floor(noonSurface) + 1;
@@ -89,7 +90,7 @@ public final class AirPocketTests {
                     level.setDayTime(MIDNIGHT);
                 })
                 .thenExecuteAfter(160, () -> {
-                    double surface = FogBand.surfaceY(level);
+                    double surface = MurkField.openSurface(level);
                     check(surface > yb + 4, "the midnight surface (" + surface + ") is not over the bell");
 
                     AirPockets.Pocket p = AirPockets.at(level, bellTop);
@@ -127,7 +128,7 @@ public final class AirPocketTests {
                     level.setDayTime(LATE_EVENING);
                 })
                 .thenExecuteAfter(20, () -> {
-                    double surface = FogBand.surfaceY(level);
+                    double surface = MurkField.openSurface(level);
                     check(surface > yb && surface < bellLine[0] + 6.0,
                             "the evening surface (" + surface + ") is not between the bell's lip and its midnight depth");
                     AirPockets.Pocket p = AirPockets.at(level, bellTop);
@@ -153,7 +154,7 @@ public final class AirPocketTests {
     public static void testMapBuildingsDoWhatTheirSignsSay(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         level.setDayTime(NOON);
-        int yb = Mth.floor(FogBand.surfaceY(level)) + 1;
+        int yb = Mth.floor(MurkField.openSurface(level)) + 1;
         double high = Config.breathHeightAt(MIDNIGHT) + Config.PLANE_SURFACE_OFFSET;
         BlockPos feet = helper.absolutePos(BlockPos.ZERO);
         // The fill tells the murk outside from a shaft's by spreading along the surface up to 1024

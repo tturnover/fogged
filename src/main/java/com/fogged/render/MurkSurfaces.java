@@ -1,7 +1,8 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
-import com.fogged.murk.FogBand;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -72,7 +73,7 @@ public final class MurkSurfaces {
             }
             low = Math.min(low, y);
         }
-        double open = FogBand.surfaceY(level);
+        double open = MurkField.openSurface(level);
         it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap ships = new it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap();
         ships.defaultReturnValue(Float.NEGATIVE_INFINITY);
         for (ShipRooms.Ship ship : ShipRooms.ships()) {
@@ -213,7 +214,7 @@ public final class MurkSurfaces {
         if (plane == Integer.MIN_VALUE) {
             return plane;
         }
-        double open = FogBand.surfaceY(level);
+        double open = MurkField.openSurface(level);
         double y = rainSurface(level, x, z);
         return (int) Math.ceil(y == open ? y : y - 2.0 * LIFT); // a lower surface: the block it lies on
     }
@@ -224,7 +225,7 @@ public final class MurkSurfaces {
      * surface under the cut.
      */
     public static double rainSurface(net.minecraft.world.level.Level level, int x, int z) {
-        double open = FogBand.surfaceY(level);
+        double open = MurkField.openSurface(level);
         double y = at(x + 0.5, z + 0.5, open, open);
         if (y == open && cutAt(level, x, z)) {
             float[] here = index.get(BlockPos.asLong(x, 0, z));
@@ -250,7 +251,7 @@ public final class MurkSurfaces {
         if (shipRoomOver(x, z)) {
             return true;
         }
-        return level.isClientSide() && RoomAir.cells().contains(BlockPos.asLong(x, FogBand.bandTopY(level), z));
+        return level.isClientSide() && RoomAir.cells().contains(BlockPos.asLong(x, MurkField.openTopBlock(level), z));
     }
 
     /** The lowest surface within {@code reach} of {@code x}, {@code z} -- or anywhere, for the rooms -- or {@code open}. */

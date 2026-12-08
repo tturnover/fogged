@@ -65,7 +65,12 @@ public class FogEscapeGoal extends Goal {
         if (!drowning() || mob.tickCount < nextSearchTick) {
             return false;
         }
-        Vec3 sphere = BreatheSpheres.nearestCenter(mob.level(), mob.getEyePosition(), SPHERE_SEARCH);
+        Vec3 eyes = mob.getEyePosition();
+        Vec3 sphere = BreatheSpheres.nearestCenter(mob.level(), eyes, SPHERE_SEARCH);
+        Vec3 zone = com.fogged.zone.MurkZones.nearestOpen(mob.level(), eyes, SPHERE_SEARCH);
+        if (zone != null && (sphere == null || eyes.distanceToSqr(zone) < eyes.distanceToSqr(sphere))) {
+            sphere = zone;
+        }
         boolean found = (sphere != null && aimAt(sphere)) || towardsBoundary();
         nextSearchTick = mob.tickCount + (found ? LEG_INTERVAL : STUCK_INTERVAL);
         return found;
@@ -93,7 +98,7 @@ public class FogEscapeGoal extends Goal {
         Level level = mob.level();
         return Config.MOB_SUFFOCATION.get()
                 && Config.MOB_ESCAPE.get()
-                && Config.fogged(level, mob.getEyePosition())
+                && MurkField.fogged(level, mob.getEyePosition())
                 && !Config.mobAllowedUnderFog(mob.getType())
                 && !Shelter.breathes(mob);
     }

@@ -1,5 +1,7 @@
 package com.fogged.compat;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.render.FogPlaneRenderer;
@@ -119,7 +121,7 @@ public final class DhFarPass {
     }
 
     private static boolean inMurk(Minecraft mc, Camera camera) {
-        return Config.fogged(mc.level, camera.getPosition());
+        return MurkField.fogged(mc.level, camera.getPosition());
     }
 
     private static void fail(String what, Throwable e) {

@@ -1,10 +1,11 @@
 package com.fogged.render;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.air.AirFill;
 import com.fogged.air.AirPockets;
 import com.fogged.air.AirtightSync;
-import com.fogged.murk.FogBand;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +69,7 @@ public final class RoomSurfaces {
             return surfaces;
         }
         int version = RoomAir.version();
-        int band = FogBand.bandTopY(level);
+        int band = MurkField.openTopBlock(level);
         long time = level.getGameTime();
         if (version == builtVersion && band == builtBand && level == builtLevel
                 && time - builtTime < REBUILD_TICKS && time >= builtTime) {

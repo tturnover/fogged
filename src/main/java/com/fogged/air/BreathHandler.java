@@ -1,5 +1,7 @@
 package com.fogged.air;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.client.FogWalkerHud;
@@ -75,7 +77,7 @@ public class BreathHandler {
                 && !player.canBreatheUnderwater()
                 && !MobEffectUtil.hasWaterBreathing(player)
                 && !player.isEyeInFluid(FluidTags.WATER)
-                && Config.eyesUnderSurface(player)
+                && MurkField.eyesUnder(player)
                 && !Shelter.breathes(player); // filter sphere or sealed room
     }
 
@@ -91,7 +93,7 @@ public class BreathHandler {
                 && !player.canBreatheUnderwater()
                 && !MobEffectUtil.hasWaterBreathing(player)
                 && player.isEyeInFluid(FluidTags.WATER)
-                && Config.eyesUnderSurface(player);
+                && MurkField.eyesUnder(player);
     }
 
     // Air is spent in whole units while the depth factor is continuous, so the leftover fraction is
@@ -127,7 +129,7 @@ public class BreathHandler {
             player.hurt(ModDamageTypes.cloggedFilter(level), event.getAmount());
             return;
         }
-        if (player.isEyeInFluid(FluidTags.WATER) || !Config.eyesUnderSurface(player)) {
+        if (player.isEyeInFluid(FluidTags.WATER) || !MurkField.eyesUnder(player)) {
             return; // real water, or above the boundary -> leave vanilla drowning alone
         }
         event.setCanceled(true);

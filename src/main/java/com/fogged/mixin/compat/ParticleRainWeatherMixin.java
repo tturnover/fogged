@@ -1,5 +1,7 @@
 package com.fogged.mixin.compat;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -43,7 +45,7 @@ public abstract class ParticleRainWeatherMixin extends Particle {
         }
         // Under the surface it meets there: down a well, or through the cut over a room's air or a ship room,
         // that is lower than the open surface (MurkSurfaces.rainSurface).
-        if (Config.fogged(this.level, this.x, this.y, this.z) && this.y < com.fogged.render.MurkSurfaces.rainSurface(this.level,
+        if (MurkField.fogged(this.level, this.x, this.y, this.z) && this.y < com.fogged.render.MurkSurfaces.rainSurface(this.level,
                 net.minecraft.util.Mth.floor(this.x), net.minecraft.util.Mth.floor(this.z))) {
             remove();
             ci.cancel();

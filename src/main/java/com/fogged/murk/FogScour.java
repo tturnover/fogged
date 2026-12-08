@@ -49,7 +49,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 /**
  * Drives the under-fog "drowned world" scour: below the fog plane the murk snuffs fire, freezes lava,
  * drowns torches and unmakes farmland, as if the world were underwater. Server-side only, gated by
- * {@link Config#ENABLE_WORLD_CHANGES}. The block-Y range it acts on comes from {@link FogBand}.
+ * {@link Config#ENABLE_WORLD_CHANGES}. The block-Y range it acts on comes from {@link MurkField}.
  *
  * <p>What happens to the vegetation, and to the ground it grows in, is config: the leaves, flowers,
  * grasses and berry bushes are {@link Config#SCOURED_BLOCKS} defaults, and grass block going back to
@@ -111,7 +111,7 @@ public final class FogScour {
         tickPending(level);
 
         int phase = (int) (level.getGameTime() % SCAN_PERIOD);
-        int top = FogBand.activeTopY(level);
+        int top = MurkField.activeTopBlock(level);
         int radius = level.getServer().getPlayerList().getSimulationDistance();
         int side = 2 * radius + 1;
         sweptThisTick.clear();
@@ -130,7 +130,7 @@ public final class FogScour {
         // Same scour for blocks riding Sable sub-levels (ships / contraptions) under the plane. Run once
         // per sweep to keep it cheap.
         if (SABLE && phase == 0) {
-            double activeSurfaceY = FogBand.surfaceY(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
+            double activeSurfaceY = MurkField.openSurface(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
             SableCompatibility.rotSubLevels(level, activeSurfaceY, FogScour::rot);
         }
     }
@@ -150,7 +150,7 @@ public final class FogScour {
         if (!Config.dimensionEnabled(level)) {
             return;
         }
-        scanChunk(level, event.getPos().x, event.getPos().z, FogBand.activeTopY(level), true);
+        scanChunk(level, event.getPos().x, event.getPos().z, MurkField.activeTopBlock(level), true);
     }
 
     // Something set down under the murk is noticed on the spot rather than on the sweep's next pass.
@@ -169,7 +169,7 @@ public final class FogScour {
                 || !Config.dimensionEnabled(level)) {
             return;
         }
-        if (pos.getY() > FogBand.activeTopY(level)) {
+        if (pos.getY() > MurkField.activeTopBlock(level)) {
             return;
         }
         if (Config.ENABLE_EXTINGUISH.get() && extinguishable(state)) {
@@ -242,7 +242,7 @@ public final class FogScour {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
-            if (pos.getY() > FogBand.activeTopY(level) || !wantsSlow(level, pos, state)
+            if (pos.getY() > MurkField.activeTopBlock(level) || !wantsSlow(level, pos, state)
                     || Shelter.shelters(level, pos)) {
                 it.remove();
                 continue;

@@ -1,10 +1,11 @@
 package com.fogged.debug;
 
+import com.fogged.murk.MurkField;
+
 import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.air.AirtightSync;
 import com.fogged.compat.SableClientCompat;
-import com.fogged.murk.FogBand;
 import com.fogged.render.ShipPeel;
 import com.fogged.render.ShipRooms;
 import com.fogged.render.WaterlineMap;
@@ -205,7 +206,7 @@ public final class AutoPilot {
             case "state" -> {
                 var cam = mc.gameRenderer.getMainCamera().getPosition();
                 LOGGER.info(String.format(Locale.ROOT, "[autopilot] camera %.2f %.2f %.2f yaw %.1f pitch %.1f; surface %.2f; peel rooms %d inside %s",
-                        cam.x, cam.y, cam.z, mc.player.getYRot(), mc.player.getXRot(), FogBand.surfaceY(mc.level),
+                        cam.x, cam.y, cam.z, mc.player.getYRot(), mc.player.getXRot(), MurkField.openSurface(mc.level),
                         ShipPeel.lastRooms, ShipPeel.lastInside));
                 for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips) {
                     Matrix4d m = SableClientCompat.plotToWorld(mc.level, r.anchor(), 1.0F);
