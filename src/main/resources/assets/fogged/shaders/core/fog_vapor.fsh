@@ -290,6 +290,14 @@ void main() {
         // A well's standing sheet: down from its top, blocks below it in UV x.
         fromEnd = (floor(blockUV.x * PixelsPerBlock) + 0.5) / PixelsPerBlock;
     }
+    // A ship's hull pushes the open murk's mist back as far as each sheet is lifted, so the stack slopes
+    // away from the hull, as it does over a well's rim, instead of lying across its waterline.
+    if (!room && relPos.y > SurfaceRelY) {
+        float hull = fogged_hullDist(px);
+        if (hull < WaterlineMaxDist - 0.5) {
+            fromEnd = min(fromEnd, hull - lift);
+        }
+    }
     if (fromEnd < 1.0e2) {
         a *= 1.0 - fogged_foamEdge(vec3(max(fromEnd, 0.0) / WaterlineMaxDist, 1.0, 1.0));
     }

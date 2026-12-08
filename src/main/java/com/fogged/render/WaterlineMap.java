@@ -125,6 +125,9 @@ public final class WaterlineMap {
     // plane above it like something standing through it, and the world showed through the hole.
     private static float[] targetN = new float[0];
     private static float[] shownN = new float[0];    // eased version of targetN (B channel)
+    // Distance to the nearest Sable hull crossing the surface, this tick, not eased (A channel): the
+    // vapour steps back from a ship's hull by it, and it must keep up with a moving one.
+    private static float[] targetH = new float[0];
     private static float[] scratch = new float[0];
     // Distance to the nearest solid BLOCK only, chamfered, kept between rescans. Entities and Sable
     // sub-levels are stamped onto a copy of it every tick (see restampDynamic), so what moves is
@@ -436,6 +439,7 @@ public final class WaterlineMap {
             shiftField(target, dx, dz);
             shiftField(targetP, dx, dz);
             shiftField(targetN, dx, dz);
+            shiftField(targetH, dx, dz);
             shiftField(blockDist, dx, dz);
             shiftField(blockDistN, dx, dz);
             rowsShift(seedMin, seedMax, dx, dz);
@@ -837,6 +841,7 @@ public final class WaterlineMap {
 
         System.arraycopy(blockDist, 0, target, 0, target.length);
         System.arraycopy(blockDistN, 0, targetN, 0, targetN.length);
+        java.util.Arrays.fill(targetH, MAX_DIST * cellsPerBlock);
         stampBoxCount = 0;
         stampOverflow = false;
 
@@ -880,6 +885,9 @@ public final class WaterlineMap {
                         if (seed < field[i]) {
                             field[i] = seed;
                         }
+                        if (weight >= 1.0F) {
+                            targetH[i] = 0.0F;
+                        }
                         u[0] = Math.min(u[0], cellX);
                         u[1] = Math.min(u[1], cellZ);
                         u[2] = Math.max(u[2], cellX);
@@ -896,6 +904,7 @@ public final class WaterlineMap {
         if (stampOverflow) {
             chamferDistance(target);
             chamferDistance(targetN);
+            chamferDistance(targetH);
         } else {
             int reach = Mth.ceil(MAX_DIST) * C;
             for (int i = 0; i < stampBoxCount; i++) {
@@ -903,6 +912,8 @@ public final class WaterlineMap {
                 chamferRegion(target, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
                         stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
                 chamferRegion(targetN, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
+                        stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
+                chamferRegion(targetH, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
                         stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
             }
         }
@@ -1225,8 +1236,10 @@ public final class WaterlineMap {
                 int v = (int) (d / maxCells * 255.0F + 0.5F) & 0xFF;
                 int g = (int) (dp / maxCells * 255.0F + 0.5F) & 0xFF;
                 int bl = (int) (dn / maxCells * 255.0F + 0.5F) & 0xFF;
-                // ABGR: R = crossing solid/entity dist, G = plant dist, B = near-surface (band) dist
-                img.setPixelRGBA(x, z, 0xFF000000 | (bl << 16) | (g << 8) | v);
+                int h = (int) (Math.min(targetH[i], maxCells) / maxCells * 255.0F + 0.5F) & 0xFF;
+                // ABGR: R = crossing solid/entity dist, G = plant dist, B = near-surface (band) dist,
+                // A = crossing ship hull dist
+                img.setPixelRGBA(x, z, (h << 24) | (bl << 16) | (g << 8) | v);
                 if (foamImg != null) {
                     float rx = x - halfCells + 0.5F;
                     float rz = z - halfCells + 0.5F;
@@ -1485,6 +1498,8 @@ public final class WaterlineMap {
         shownP = new float[cells * cells];
         targetN = new float[cells * cells];
         shownN = new float[cells * cells];
+        targetH = new float[cells * cells];
+        java.util.Arrays.fill(targetH, maxCells);
         scratch = new float[cells * cells];
         blockDist = new float[cells * cells];
         blockDistN = new float[cells * cells];

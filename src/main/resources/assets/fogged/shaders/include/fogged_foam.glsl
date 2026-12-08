@@ -58,6 +58,19 @@ vec3 fogged_waterline(vec2 worldXZ) {
     return mix(vec3(1.0), texture(Sampler0, luv).rgb, reach);
 }
 
+// Distance in blocks to the nearest Sable ship hull crossing the surface (the map's A channel), read as
+// fogged_waterline reads the rest: WaterlineMaxDist where none is near or off the map.
+float fogged_hullDist(vec2 worldXZ) {
+    vec2 pworld = fogged_pixelSnap(worldXZ);
+    vec2 luv = (pworld - WaterlineOrigin) / WaterlineSize + 0.5 / (WaterlineSize * FoamPixelsPerBlock);
+    if (luv.x < 0.0 || luv.x > 1.0 || luv.y < 0.0 || luv.y > 1.0) {
+        return WaterlineMaxDist;
+    }
+    float halfSize = WaterlineSize * 0.5;
+    float reach = fogged_mapReach(length(pworld - (WaterlineOrigin + halfSize)), halfSize);
+    return mix(1.0, texture(Sampler0, luv).a, reach) * WaterlineMaxDist;
+}
+
 // How strongly foam rings this spot, 0 well clear of anything to 1 hard against it.
 float fogged_foamEdge(vec3 wl) {
     if (FoamWidth <= 0.0) {
