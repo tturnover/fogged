@@ -17,7 +17,7 @@
   "entity.fogged.snap_dog": "Snap Dog",
   "entity.fogged.trudger": "Trudger",
   "fogged.configuration.airLeakRate": "Air Lost Through A Hole",
-  "fogged.configuration.airLeakRate.tooltip": "Blocks of air per second that go out of a room or pocket through a hole below its air line, until the line is up at the hole -- or, open in its roof, until all of it has gone.",
+  "fogged.configuration.airLeakRate.tooltip": "Blocks of air per second that go out of a room or pocket through each open face of a hole below its air line, so a bigger hole empties it faster. It goes until the line is up at the hole -- or, open in its roof, until all of it has gone.",
   "fogged.configuration.airLossPerTick": "Air Loss Per Tick",
   "fogged.configuration.airLossPerTick.tooltip": "Air a player loses per tick, out of 300. Higher = drown faster.",
   "fogged.configuration.airtightGraceSeconds": "Air Carried Out Of A Room",

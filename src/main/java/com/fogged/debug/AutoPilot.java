@@ -227,6 +227,17 @@ public final class AutoPilot {
                             p.x, p.y, p.z, r.cells().contains(c.asLong()), layer));
                 }
             }
+            case "floats" -> {
+                var server = mc.getSingleplayerServer();
+                if (server != null) {
+                    var dimKey = mc.level.dimension();
+                    server.execute(() -> {
+                        for (String fl : com.fogged.compat.SableBuoyancy.describeFloats(server.getLevel(dimKey))) {
+                            LOGGER.info("[autopilot] " + fl);
+                        }
+                    });
+                }
+            }
             case "hulls" -> {
                 var container = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(mc.level);
                 if (container != null) {

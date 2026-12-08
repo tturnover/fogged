@@ -431,6 +431,17 @@ public final class AirCompressorCore {
     // --- Readings, server side, for Create's Display Link (com.fogged.create.AirCompressorDisplaySources) ---
 
     /** What the unit's air is doing. */
+    /** Debug: the cells its air takes to the hole, the last two the last inside and first outside. */
+    public long[] debugLeakPath() {
+        AirPockets.Pocket body = body();
+        return body != null ? body.leakPath() : last != null ? last.leakPath() : new long[0];
+    }
+
+    /** Debug: what its last measure found. */
+    public String debugLast() {
+        return last == null ? "none" : last.result() + " vented " + last.vented() + " capped " + last.capped();
+    }
+
     public State state() {
         return state;
     }
@@ -710,7 +721,7 @@ public final class AirCompressorCore {
         tag.putDouble("Flow", supplyFlow);
         tag.putInt("Need", Config.COMPRESSOR_FILL_RATE.getAsInt());
         tag.putDouble("Pumped", pumped);
-        tag.putDouble("Loss", b != null && b.leaking() ? Config.AIR_LEAK_RATE.get() : 0.0);
+        tag.putDouble("Loss", b != null && level() != null ? AirPockets.leakRate(level(), b) : 0.0);
         Level level = level();
         if (level != null) {
             List<BlockPos> roomIntakes = roomIntakes();

@@ -422,6 +422,74 @@ public final class SableBuoyancy {
     // One hull's float blocks, in the sub-level's own plot coordinates, with the lift each one carries
     // (its displaced volume times its listed strength). Cheap to walk every substep; rebuilt only when
     // the sub-level changes.
+    /**
+     * Debug: every float block on every ship in {@code level}, a line each: where it is on the plot,
+     * how deep under the murk, whether it lifts, and its neighbours (A: the body's air, S: solid, M: other).
+     */
+    public static List<String> describeFloats(net.minecraft.server.level.ServerLevel level) {
+        List<String> out = new java.util.ArrayList<>();
+        SubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return out;
+        }
+        ensureFloatBlocks();
+        out.addAll(AirPockets.describe(level));
+        double surfaceY = MurkField.openSurface(level);
+        for (SubLevel sub : container.getAllSubLevels()) {
+            if (!(sub instanceof ServerSubLevel server) || server.isRemoved()) {
+                continue;
+            }
+            MassData mass = server.getMassTracker();
+            Hull hull = mass == null ? null : hull(server, mass.getMass());
+            if (hull == null) {
+                out.add("sub-level: no hull");
+                continue;
+            }
+            Pose3dc pose = server.logicalPose();
+            Vector3d world = new Vector3d();
+            BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+            out.add("sub-level " + hull.size + " float blocks, level " + server.getLevel().dimension().location()
+                    + " same as server level " + (server.getLevel() == level));
+            int lx = Integer.MAX_VALUE, ly = Integer.MAX_VALUE, lz = Integer.MAX_VALUE, hx = Integer.MIN_VALUE, hy = Integer.MIN_VALUE, hz = Integer.MIN_VALUE;
+            for (int i = 0; i < hull.size; i++) {
+                lx = Math.min(lx, hull.x[i]); hx = Math.max(hx, hull.x[i]);
+                ly = Math.min(ly, hull.y[i]); hy = Math.max(hy, hull.y[i]);
+                lz = Math.min(lz, hull.z[i]); hz = Math.max(hz, hull.z[i]);
+            }
+            for (BlockPos b : BlockPos.betweenClosed(lx - 3, ly - 3, lz - 3, hx + 3, hy + 3, hz + 3)) {
+                if (server.getLevel().getBlockEntity(b) instanceof com.fogged.block.CompressorHost host) {
+                    long[] path = host.core().debugLeakPath();
+                    StringBuilder ps = new StringBuilder();
+                    for (long c : path) {
+                        BlockPos q = BlockPos.of(c);
+                        ps.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ())
+                                .append('=').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                                        server.getLevel().getBlockState(q).getBlock()).getPath());
+                    }
+                    out.add("  compressor at " + b.toShortString() + " state " + host.core().state()
+                            + " last " + host.core().debugLast() + " leak path" + ps);
+                }
+            }
+            for (int i = 0; i < hull.size; i++) {
+                pose.transformPosition(new Vector3d(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5), world);
+                double depth = Math.min(surfaceY, MurkField.surface(server.getLevel(), world.x, world.z)) - world.y;
+                cell.set(hull.x[i], hull.y[i], hull.z[i]);
+                boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell);
+                StringBuilder faces = new StringBuilder();
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                    BlockPos n = cell.relative(d);
+                    AirPockets.Pocket p = AirPockets.at(server.getLevel(), n);
+                    faces.append(d.getName().charAt(0)).append(p != null ? (p.airAt(n.getY() + 0.5) ? 'A' : 'a')
+                            : server.getLevel().getBlockState(n).blocksMotion() ? 'S' : 'M');
+                }
+                out.add(String.format(java.util.Locale.ROOT, "  %d %d %d %s depth %.2f %s faces %s",
+                        hull.x[i], hull.y[i], hull.z[i], server.getLevel().getBlockState(cell).getBlock(),
+                        depth, depth <= 0 ? "dry" : kept ? "KEPT" : "LIFTS", faces));
+            }
+        }
+        return out;
+    }
+
     private static final class Hull {
         final int[] x;
         final int[] y;

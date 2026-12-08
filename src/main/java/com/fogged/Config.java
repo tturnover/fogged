@@ -615,9 +615,11 @@ public class Config {
             .defineInRange("compressorFillRate", 80, 1, 100_000);
 
     public static final ModConfigSpec.DoubleValue AIR_LEAK_RATE = COMMON
-            .comment("Blocks of air per second that go out of a room or pocket through a hole below its air",
-                    "line, until the line is up at the hole -- or, with a hole in its roof or open to the",
-                    "air, until all of it has gone. A compressor cannot hold air below a hole.")
+            .comment("Blocks of air per second that go out of a room or pocket through each open block face",
+                    "of a hole below its air line, so a bigger hole lets the air out faster: a one-block hole",
+                    "in a wall at this rate, a hole four faces wide four times as fast. It goes until the line",
+                    "is up at the hole -- or, with a hole in its roof or open to the air, until all of it has",
+                    "gone. A compressor cannot hold air below a hole.")
             .defineInRange("airLeakRate", 4.0, 0.01, 100_000.0);
 
     public static final ModConfigSpec.DoubleValue INTAKE_DUCT_LOSS = COMMON

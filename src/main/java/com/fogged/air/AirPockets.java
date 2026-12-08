@@ -122,6 +122,9 @@ public final class AirPockets {
         double line;
         /** The murk's top over it, in its own frame, as it was last squeezed by (NaN: not yet). */
         double pressedBy = Double.NaN;
+        /** Every open face of its space onto what is not its space, as pairs: the height of its cell and of the one it opens onto. Null until it leaks. */
+        int[] holeY;
+        final it.unimi.dsi.fastutil.longs.LongArrayList holeTo = new it.unimi.dsi.fastutil.longs.LongArrayList();
 
         Pocket(int id, LongOpenHashSet cells, double lip, double air, boolean plot, boolean foreign, long[] leakPath) {
             this.id = id;
@@ -233,7 +236,7 @@ public final class AirPockets {
         }
 
         /** Whether the height {@code y} in one of its cells is in its air. */
-        boolean airAt(double y) {
+        public boolean airAt(double y) {
             return y > line;
         }
     }
@@ -329,6 +332,32 @@ public final class AirPockets {
     // ================================================================================================
     // Questions
     // ================================================================================================
+
+    /** Debug: a line per body in {@code level}'s dimension: id, frame, extent, cells, air line and lip. */
+    public static List<String> describe(Level level) {
+        List<String> out = new ArrayList<>();
+        Dim dim = DIMS.get(level.dimension());
+        if (dim == null) {
+            return out;
+        }
+        for (Pocket p : dim.byId.values()) {
+            int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+            for (long c : p.cells) {
+                x0 = Math.min(x0, BlockPos.getX(c));
+                x1 = Math.max(x1, BlockPos.getX(c));
+                z0 = Math.min(z0, BlockPos.getZ(c));
+                z1 = Math.max(z1, BlockPos.getZ(c));
+            }
+            String holes = "";
+            if (p.leaking()) {
+                holeFaces(level, p);
+                holes = " leak " + leakRate(level, p) + "/s, surface " + surfaceFor(level, p) + ", open faces " + p.holeY.length;
+            }
+            out.add(String.format(java.util.Locale.ROOT, "body %d plot %s foreign %s cells %d x %d..%d y %d..%d z %d..%d line %.2f lip %.2f air %.1f%s",
+                    p.id, p.plot, p.foreign, p.cells.size(), x0, x1, p.bottom, p.top, z0, z1, p.line, p.lip, p.air, holes));
+        }
+        return out;
+    }
 
     /** The body the cell {@code pos} (in its own frame) belongs to, or null. Server only. */
     public static Pocket at(Level level, BlockPos pos) {
@@ -683,11 +712,70 @@ public final class AirPockets {
         }
     }
 
+    // How many of the open faces of p's space onto the murk its air reaches: from a cell over its air
+    // line, onto one under the murk's top over it (one over the top is clean air, as AirFill takes it:
+    // the room's shape, never a way out). A face is open where neither block across it closes it
+    // (AirFill.closes), as the fill measures. Found once a body leaks, its space being fixed for its
+    // life; only its line and the surface move.
+    /** Blocks of air a second {@code p} is losing through its holes now; 0 when it is not leaking. */
+    public static double leakRate(Level level, Pocket p) {
+        return p.leaking() ? Config.AIR_LEAK_RATE.get() * Math.max(1, holeFaces(level, p)) : 0.0;
+    }
+
+    private static int holeFaces(Level level, Pocket p) {
+        if (p.holeY == null) {
+            it.unimi.dsi.fastutil.ints.IntArrayList ys = new it.unimi.dsi.fastutil.ints.IntArrayList();
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+            // The other frames that help wall it in -- a ship's room roofed by another ship, a room in the
+            // world closed by a hull -- as the fill asks them (AirFill.Others.blocks).
+            AirFill.Others others = p.foreign && SABLE
+                    ? com.fogged.compat.SableCompatibility.frames(level, List.of(new AirFill.Seed(p.anchor, Direction.UP)), p.cells.size())
+                    : null;
+            for (long c : p.cells) {
+                at.set(c);
+                for (Direction d : Direction.values()) {
+                    n.setWithOffset(at, d);
+                    if (p.cells.contains(n.asLong())) {
+                        continue;
+                    }
+                    if (!level.isLoaded(n) || AirFill.closes(level, n, level.getBlockState(n), d.getOpposite())
+                            || AirFill.closes(level, at, level.getBlockState(at), d)
+                            || others != null && others.blocks(at, n)) {
+                        continue;
+                    }
+                    ys.add(at.getY());
+                    p.holeTo.add(n.asLong());
+                }
+            }
+            p.holeY = ys.toIntArray(); // the height of each face's own cell; holeTo, the cell it opens onto
+        }
+        if (!fogged(level)) {
+            return 0;
+        }
+        int line = Mth.floor(p.line);
+        int count = 0;
+        BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < p.holeY.length; i++) {
+            if (p.holeY[i] < line) {
+                continue; // under the air line: murk on both sides already
+            }
+            // Under the murk's top there, as AirFill asks it of each cell's centre: above it is clean air,
+            // the room's shape, never a way out.
+            n.set(p.holeTo.getLong(i));
+            Vec3 c = p.plot ? PlaneSensor.worldCenter(level, n) : Vec3.atCenterOf(n);
+            if (c != null && c.y < MurkField.surface(level, c.x, c.z)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     // Air going out of every body whose air reaches below its way out, a little each tick, until its
     // line is up at the hole -- or, open in its roof, until it has all gone. What it reached under the
     // hole is no longer its space once the line is over it.
     private static void leak(ServerLevel level, Dim dim) {
-        double rate = Config.AIR_LEAK_RATE.get() / 20.0;
+        double perFace = Config.AIR_LEAK_RATE.get() / 20.0;
         List<Pocket> gone = null;
         List<Pocket> trim = null;
         for (Pocket p : dim.byId.values()) {
@@ -698,6 +786,8 @@ public final class AirPockets {
             double least = least(p, s);
             double floor = p.drains() ? least : Math.max(least, airFor(p, p.lip, s));
             double was = p.line;
+            // The bigger the hole, the faster it goes: as much again for every open face its air reaches.
+            double rate = perFace * Math.max(1, holeFaces(level, p));
             p.air = Math.max(floor, p.air - rate);
             settle(p, s);
             if (was != p.line) {

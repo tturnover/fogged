@@ -234,7 +234,7 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("intakeFilterCleanRate", "Filter Cleaning In Clean Air",
                 "Blocks of murk a filter sheds per second out of the murk, in an intake or set down as a block. A clogged filter clears again. 0 = never.");
         cfg("airLeakRate", "Air Lost Through A Hole",
-                "Blocks of air per second that go out of a room or pocket through a hole below its air line, until the line is up at the hole -- or, open in its roof, until all of it has gone.");
+                "Blocks of air per second that go out of a room or pocket through each open face of a hole below its air line, so a bigger hole empties it faster. It goes until the line is up at the hole -- or, open in its roof, until all of it has gone.");
         cfg("intakeDuctLossPercent", "Flow Lost Per Duct",
                 "Percent of an intake's flow lost for each duct between it and its compressor. Compounds.");
         cfg("compressorFilterFePerBlock", "FE To Filter, Per Block",
