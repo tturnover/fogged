@@ -115,15 +115,19 @@ public final class MurkZones {
      * where one clears the murk away, {@link #NONE} where no zone covers it.
      */
     public static int floorAt(Level level, int x, int z) {
+        int low = NONE;
+        MurkZone wild = Clearings.at(level, x, z);
+        if (wild != null && wild.shape().contains(x, z)) {
+            low = wild.floor();
+        }
         Dim dim = side(level).dims.get(level.dimension());
         if (dim == null) {
-            return NONE;
+            return low;
         }
         MurkZone[] near = dim.index.cells().get(key(x >> CELL, z >> CELL));
         if (near == null) {
-            return NONE;
+            return low;
         }
-        int low = NONE;
         for (MurkZone zone : near) {
             if (zone.floor() < low && zone.shape().contains(x, z)) {
                 low = zone.floor();
@@ -132,7 +136,30 @@ public final class MurkZones {
         return low;
     }
 
-    /** Every zone in {@code level}'s dimension on its side, saved and owned. */
+    /**
+     * Every zone whose bounds meet the columns {@code minX}..{@code maxX}, {@code minZ}..{@code maxZ}:
+     * saved, owned and the world's own clearings ({@link Clearings}).
+     */
+    public static List<MurkZone> near(Level level, int minX, int minZ, int maxX, int maxZ) {
+        List<MurkZone> out = new ArrayList<>();
+        for (MurkZone z : Clearings.near(level, minX, minZ, maxX, maxZ)) {
+            if (overlaps(z.shape(), minX, minZ, maxX, maxZ)) {
+                out.add(z);
+            }
+        }
+        for (MurkZone z : all(level)) {
+            if (overlaps(z.shape(), minX, minZ, maxX, maxZ)) {
+                out.add(z);
+            }
+        }
+        return out;
+    }
+
+    private static boolean overlaps(ZoneShape s, int minX, int minZ, int maxX, int maxZ) {
+        return s.minX() <= maxX && s.maxX() >= minX && s.minZ() <= maxZ && s.maxZ() >= minZ;
+    }
+
+    /** Every saved and owned zone in {@code level}'s dimension on its side (not the clearings: see {@link #near}). */
     public static List<MurkZone> all(Level level) {
         Dim dim = side(level).dims.get(level.dimension());
         return dim == null ? List.of() : dim.index.all();
@@ -145,7 +172,9 @@ public final class MurkZones {
     public static net.minecraft.world.phys.Vec3 nearestOpen(Level level, net.minecraft.world.phys.Vec3 point, double maxDist) {
         net.minecraft.world.phys.Vec3 best = null;
         double bestSqr = maxDist * maxDist;
-        for (MurkZone zone : all(level)) {
+        int r = (int) Math.ceil(maxDist);
+        int px = net.minecraft.util.Mth.floor(point.x), pz = net.minecraft.util.Mth.floor(point.z);
+        for (MurkZone zone : near(level, px - r, pz - r, px + r, pz + r)) {
             if (zone.floor() > point.y) {
                 continue;
             }
@@ -230,7 +259,7 @@ public final class MurkZones {
             dim.saved = List.copyOf(data.zones);
         }
         reindex(SERVER, dim);
-        Sync sync = new Sync(level.dimension().location(), dim.saved);
+        Sync sync = new Sync(level.dimension().location(), Clearings.salt(level), dim.saved);
         level.getServer().execute(() -> {
             for (ServerPlayer p : level.players()) {
                 send(p, sync);
@@ -302,7 +331,7 @@ public final class MurkZones {
 
     private static void sendDim(ServerPlayer p) {
         Dim dim = SERVER.dims.get(p.level().dimension());
-        send(p, new Sync(p.level().dimension().location(), dim == null ? List.of() : dim.saved));
+        send(p, new Sync(p.level().dimension().location(), Clearings.salt(p.level()), dim == null ? List.of() : dim.saved));
     }
 
     private static void send(ServerPlayer p, Sync sync) {
@@ -314,14 +343,19 @@ public final class MurkZones {
     /** Called by the client when it leaves a world: what it was told of that one no longer holds. */
     public static void clearClient() {
         CLIENT.dims.clear();
+        Clearings.clearClient();
         CLIENT.version.incrementAndGet();
     }
 
-    /** Every saved zone of one dimension, sent whole whenever any of them changes. */
-    public record Sync(ResourceLocation dim, List<MurkZone> zones) implements CustomPacketPayload {
+    /**
+     * Every saved zone of one dimension, sent whole whenever any of them changes, and the number its
+     * clearings are laid out from ({@link Clearings#salt}).
+     */
+    public record Sync(ResourceLocation dim, long clearingSalt, List<MurkZone> zones) implements CustomPacketPayload {
         public static final Type<Sync> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "murk_zones"));
         public static final StreamCodec<io.netty.buffer.ByteBuf, Sync> CODEC = StreamCodec.composite(
                 ResourceLocation.STREAM_CODEC, Sync::dim,
+                ByteBufCodecs.VAR_LONG, Sync::clearingSalt,
                 ByteBufCodecs.fromCodec(MurkZone.CODEC.listOf()), Sync::zones,
                 Sync::new);
 
@@ -333,7 +367,9 @@ public final class MurkZones {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar("1").optional().playToClient(Sync.TYPE, Sync.CODEC, (sync, ctx) -> ctx.enqueueWork(() -> {
-            Dim dim = CLIENT.dim(ResourceKey.create(Registries.DIMENSION, sync.dim()));
+            ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, sync.dim());
+            Clearings.setClientSalt(key, sync.clearingSalt());
+            Dim dim = CLIENT.dim(key);
             dim.saved = List.copyOf(sync.zones());
             reindex(CLIENT, dim);
         }));

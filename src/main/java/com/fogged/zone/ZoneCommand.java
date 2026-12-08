@@ -28,7 +28,8 @@ import net.minecraft.server.level.ServerLevel;
  *   <li>{@code box <from> <to> [floor]} -- the columns between two corners;</li>
  *   <li>{@code point} -- add the column you stand in to your spline; {@code spline <radius> [floor]} makes
  *       it, {@code points clear} starts again;</li>
- *   <li>{@code list}, {@code remove <id>}.</li>
+ *   <li>{@code list}, {@code remove <id>};</li>
+ *   <li>{@code locate} -- the nearest of the world's own clearings ({@link Clearings}).</li>
  * </ul>
  */
 public final class ZoneCommand {
@@ -83,6 +84,7 @@ public final class ZoneCommand {
                             return new ZoneShape.Spline(xs, zs, DoubleArgumentType.getDouble(ctx, "radius"));
                         })))
                 .then(Commands.literal("list").executes(ZoneCommand::list))
+                .then(Commands.literal("locate").executes(ZoneCommand::locate))
                 .then(Commands.literal("remove").then(Commands.argument("id", IntegerArgumentType.integer(1)).executes(ctx -> {
                     int id = IntegerArgumentType.getInteger(ctx, "id");
                     if (!MurkZones.remove(ctx.getSource().getLevel(), id)) {
@@ -120,6 +122,44 @@ public final class ZoneCommand {
                     + (z.clear() ? " clear" : " floor " + z.floor())), false);
         }
         return zones.size();
+    }
+
+    // The nearest of the world's own clearings (Clearings), searched outwards a ring of cells at a time.
+    private static int locate(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        net.minecraft.world.phys.Vec3 at = ctx.getSource().getPosition();
+        int spacing = Clearings.spacing();
+        MurkZone best = null;
+        double bestD = Double.MAX_VALUE;
+        double[] bestAt = null;
+        for (int ring = 0; ring <= 24 && best == null || ring <= 1; ring++) {
+            int r = ring * spacing;
+            int px = net.minecraft.util.Mth.floor(at.x), pz = net.minecraft.util.Mth.floor(at.z);
+            for (MurkZone z : Clearings.near(level, px - r, pz - r, px + r, pz + r)) {
+                double[] c = z.shape().nearest(at.x, at.z);
+                double d = Math.hypot(c[0] - at.x, c[1] - at.z);
+                if (d < bestD) {
+                    bestD = d;
+                    best = z;
+                    bestAt = c;
+                }
+            }
+        }
+        if (best == null) {
+            ctx.getSource().sendFailure(Component.literal("No clearing near (are clearings on in the config?)."));
+            return 0;
+        }
+        int x = (int) Math.floor(bestAt[0]), z = (int) Math.floor(bestAt[1]);
+        MurkZone found = best;
+        Component pos = net.minecraft.network.chat.ComponentUtils.wrapInSquareBrackets(Component.literal(x + " ~ " + z))
+                .withStyle(st -> st.withColor(net.minecraft.ChatFormatting.GREEN)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + x + " ~ " + z)));
+        int dist = (int) Math.round(bestD);
+        ctx.getSource().sendSuccess(() -> Component.literal("Nearest clearing (" + describe(found.shape())
+                + (found.clear() ? ", open" : ", murk down to y " + found.floor()) + "): ").append(pos)
+                .append(" (" + dist + " blocks away)"), false);
+        return dist;
     }
 
     private static String describe(ZoneShape s) {

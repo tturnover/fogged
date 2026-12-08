@@ -101,7 +101,9 @@ public final class ClearWells {
         // As far as the surface can be seen: the render distance, with a margin.
         double reach = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 64;
         List<Raw> raw = new ArrayList<>();
-        for (MurkZone zone : MurkZones.all(level)) {
+        int r = (int) Math.ceil(reach);
+        int camX = Mth.floor(cam.x), camZ = Mth.floor(cam.z);
+        for (MurkZone zone : MurkZones.near(level, camX - r, camZ - r, camX + r, camZ + r)) {
             int f = zone.clear() ? level.getMinBuildHeight() : Math.max(zone.floor(), level.getMinBuildHeight());
             if (f >= surface) {
                 continue; // its floor up out of the murk: nothing to hold back

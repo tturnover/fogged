@@ -764,6 +764,53 @@ public class Config {
 
     static { COMMON.pop(); }   // [pockets]
 
+    // ==== common [clearings] : stretches of the world the murk stays out of ====
+    static {
+        COMMON.comment("Clearings: rare stretches of the world where the murk stands lower or not at all -- a",
+                "round crater, or a winding gorge -- found as the world is explored. Each is a pure function of",
+                "the world seed, so it is there before anyone gets near it, and changing any of this moves",
+                "or removes every clearing at once (they hold no blocks). The world is cut into square",
+                "cells; each holds at most one clearing, kept inside it.");
+        COMMON.push("clearings");
+    }
+
+    public static final ModConfigSpec.BooleanValue CLEARINGS = COMMON
+            .comment("Put clearings in the world at all.")
+            .define("enableClearings", true);
+
+    public static final ModConfigSpec.IntValue CLEARING_SPACING = COMMON
+            .comment("Edge of a clearing's cell, in blocks: on average a clearing per this many blocks square,",
+                    "times clearingChance.")
+            .defineInRange("clearingSpacing", 1024, 128, 16_384);
+
+    public static final ModConfigSpec.DoubleValue CLEARING_CHANCE = COMMON
+            .comment("Share of the cells that hold a clearing.")
+            .defineInRange("clearingChance", 0.35, 0.0, 1.0);
+
+    public static final ModConfigSpec.IntValue CLEARING_MIN_RADIUS = COMMON
+            .comment("Smallest radius of a clearing, in blocks: a crater's, or how far a gorge reaches each way",
+                    "from its line.")
+            .defineInRange("clearingMinRadius", 8, 1, 512);
+
+    public static final ModConfigSpec.IntValue CLEARING_MAX_RADIUS = COMMON
+            .comment("Largest radius of a clearing, in blocks (at most a quarter of clearingSpacing is used).")
+            .defineInRange("clearingMaxRadius", 32, 1, 2048);
+
+    public static final ModConfigSpec.DoubleValue CLEARING_GORGE_CHANCE = COMMON
+            .comment("Share of the clearings that are winding gorges rather than round craters.")
+            .defineInRange("clearingGorgeChance", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue CLEARING_OPEN_CHANCE = COMMON
+            .comment("Share of the clearings with no murk in them at all. The rest hold the murk down to",
+                    "clearingFloor.")
+            .defineInRange("clearingOpenChance", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.IntValue CLEARING_FLOOR = COMMON
+            .comment("World Y the murk is held down to in a clearing that is not open all the way down.")
+            .defineInRange("clearingFloor", 62, -2048, 4096);
+
+    static { COMMON.pop(); }   // [clearings]
+
     // ==== common [pillars] : karst towers standing out of the murk ====
     static {
         COMMON.comment("Stone karst towers -- the Ha Long Bay kind -- raised from bedrock up to around the",
@@ -1874,7 +1921,9 @@ public class Config {
             OVERDAY_OFFSET_NOON, OVERDAY_OFFSET_MIDNIGHT,
             FOG_DISTANCE, FOG_START_RAISE, FLIP_FOG,
             PLAYER_SUFFOCATION, AIR_LOSS_PER_TICK, FOG_WALKER_FILTER_BLACKLIST,
-            DEPTH_SCALING, DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT);
+            DEPTH_SCALING, DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT,
+            CLEARINGS, CLEARING_SPACING, CLEARING_CHANCE, CLEARING_MIN_RADIUS, CLEARING_MAX_RADIUS,
+            CLEARING_GORGE_CHANCE, CLEARING_OPEN_CHANCE, CLEARING_FLOOR);
 
     private static volatile Map<ModConfigSpec.ConfigValue<?>, Object> serverValues;
 
