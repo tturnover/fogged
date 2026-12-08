@@ -238,6 +238,9 @@ public final class AirFill {
         // The cells the air holds as walked so far, with the height of each.
         final LongArrayList airCells = new LongArrayList();
         final IntArrayList airLevels = new IntArrayList();
+        // The air cells the walk climbed back up to after coming down: past a trap, which the air from
+        // the top of the space only gets over once its line is down at the trap (see run).
+        final it.unimi.dsi.fastutil.longs.LongOpenHashSet pastTrap = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         // Per cell of the murk's top layer the shaft test has seen: 1 open murk, 0 walled in.
         final Long2ByteOpenHashMap surfaceCells = new Long2ByteOpenHashMap();
         boolean foreign;
@@ -301,6 +304,20 @@ public final class AirFill {
             }
             return out;
         }
+
+        // The air cells over `level` this side of every trap: what a space holds whose way out is past
+        // a trap at `level` -- a bell over its mouth, whatever the murk beyond the mouth opens into.
+        LongArrayList airAboveTrap(int level) {
+            keptAbove = level;
+            LongArrayList out = new LongArrayList();
+            for (int i = 0; i < airCells.size(); i++) {
+                long c = airCells.getLong(i);
+                if (airLevels.getInt(i) > level && !pastTrap.contains(c)) {
+                    out.add(c);
+                }
+            }
+            return out;
+        }
     }
 
     /** Flood the air in from {@code seeds}, holding up to {@code capacity} cells of it. */
@@ -351,9 +368,26 @@ public final class AirFill {
             return new AirFill(Result.BLOCKED, w, new LongArrayList(), 0L, 0L);
         }
 
+        // Highest first, the walk rises from the seeds to the top of the space and then comes down it a
+        // level at a time, as the air's line would. A cell it climbs back up to after coming down is past
+        // a trap at the lowest level it came down to: under a bell's rim and up again outside, the air
+        // only gets there once its line is down at the rim, so a way out past the trap holds the air
+        // above the trap, not above the way out.
+        int peak = Integer.MIN_VALUE;
+        int low = Integer.MAX_VALUE;
         while (!queue.isEmpty()) {
             long cur = queue.take();
             int lv = queue.level;
+            if (low == Integer.MAX_VALUE) {
+                if (lv < peak) {
+                    low = lv; // coming down from the top
+                } else {
+                    peak = lv;
+                }
+            } else {
+                low = Math.min(low, lv);
+            }
+            boolean pastTrap = lv > low;
             at.set(cur);
             w.order.add(cur);
             boolean open = escapes(level, others, at);
@@ -379,10 +413,11 @@ public final class AirFill {
                         return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, cur);
                     }
                     if (murk > 0) {
-                        // Out into the murk: the air holds above here, if anything does.
+                        // Out into the murk: the air holds above here, if anything does -- or above the
+                        // trap it had to get past to come here.
                         long up = BlockPos.offset(cur, Direction.UP);
                         // Open to the clean air as well, the same: a bell holds its air over its mouth.
-                        LongArrayList kept = w.airAbove(lv);
+                        LongArrayList kept = pastTrap ? w.airAboveTrap(low) : w.airAbove(lv);
                         if (kept.isEmpty()) {
                             return new AirFill(Result.LEAK, w, kept, cur, up);
                         }
@@ -408,6 +443,9 @@ public final class AirFill {
                 }
                 w.airCells.add(cur);
                 w.airLevels.add(lv);
+                if (pastTrap) {
+                    w.pastTrap.add(cur);
+                }
             }
             BlockState here = stateAt(level, others, at);
             for (Direction d : ways) {
