@@ -213,24 +213,14 @@ public final class MurkComposite {
         shader.safeGetUniform("PlaneFade").set(reach * 0.8F, reach);
         // Where sealed rooms' air runs up through the surface: the murk starts under that air.
         Vec3 cam = camera.getPosition();
-        RoomColumns.apply(shader, cam.x, cam.z);
-        ClearWells.apply(shader, cam.x, cam.y, cam.z, MurkField.openTopBlock(mc.level) + 1, true);
-        ShipRooms.applyCells(shader);
-        ShipPeel.apply(shader); // this frame's, from the plane's stage
+        MurkFrame.bind(shader, cam.x, cam.y, cam.z, true);
         shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
         shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
+        MurkFrame.bindAir(shader, mc.level, cam, volume);
         if (volume) {
-            MurkAirMask.update(mc.level, cam);
-            MurkAirMask.apply(shader, cam);
             shader.safeGetUniform("MarchSteps").set(Config.MURK_MARCH_STEPS.getAsInt());
             shader.safeGetUniform("LightDepth").set((float) (double) Config.MURK_LIGHT_DEPTH.get());
-            shader.safeGetUniform("WorldTexel").set((float) (cam.x - Math.floor(cam.x)), (float) (cam.y - Math.floor(cam.y)),
-                    (float) (cam.z - Math.floor(cam.z)));
-        } else {
-            shader.safeGetUniform("AirInfo").set(0.0F, 0.0F, 0.0F, 0.0F);
-            shader.safeGetUniform("SphereCount").set(0);
         }
-        shader.safeGetUniform("ColumnTop").set((float) (MurkField.openTopBlock(mc.level) + 1 - cam.y));
 
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);

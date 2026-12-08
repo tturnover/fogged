@@ -18,7 +18,7 @@ import net.minecraft.util.Mth;
  * <p>Two sets. {@link #roomCells} is the rooms' air alone, whose air lines run along block faces: what
  * {@link RoomSurfaces} draws the murk's surface under. {@link #cells} adds every pocket cell its air
  * reaches into, the layer its line runs through included: what the renderers that leave clear air
- * clear read ({@link RoomColumns}, {@link MurkAirMask}). A pocket's own surface sits at its line, part of
+ * clear read ({@link MurkColumns}, {@link MurkAirMask}). A pocket's own surface sits at its line, part of
  * the way up a block, and is drawn from the pockets themselves ({@link #pockets}).
  */
 public final class RoomAir {

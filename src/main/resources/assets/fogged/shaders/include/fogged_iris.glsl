@@ -28,7 +28,7 @@ uniform sampler2D fogged_Waterline;   // the waterline map (WaterlineMap), on a 
 uniform vec4 fogged_WaterlineInfo;    // its world XZ origin (anchored as WorldOffset), edge length, and the distance its 1.0 means
 uniform int fogged_DebugView;         // == Config.DebugView's ordinal; see fogged_apply
 uniform sampler2D fogged_Noise;       // the baked noise fields (NoiseField), on a unit of its own
-uniform sampler2D fogged_Columns;     // where sealed rooms' air runs up through the surface (RoomColumns), on a unit of its own
+uniform sampler2D fogged_Columns;     // where the murk's top is cut down (MurkColumns: zones, rooms' air), on a unit of its own
 uniform vec3 fogged_ColumnInfo;       // its corner (anchored as WorldOffset) and edge, 0 when nothing is cut
 uniform sampler2D fogged_ShipCols;    // where sealed rooms on Sable ships hold air (ShipRooms), on a unit of its own
 uniform int fogged_ShipCount;
@@ -180,7 +180,7 @@ void fogged_apply() {
     if (fogged_ColumnInfo.z > 0.0) {
         vec2 col = floor(rel.xz + fogged_WorldOffset.xz - fogged_ColumnInfo.xy);
         if (col.x >= 0.0 && col.y >= 0.0 && col.x < fogged_ColumnInfo.z && col.y < fogged_ColumnInfo.z
-                && texelFetch(fogged_Columns, ivec2(col), 0).r > 0.5 / 255.0) {
+                && dot(texelFetch(fogged_Columns, ivec2(col), 0).rg, vec2(1.0)) > 0.5 / 255.0) {
             discard;
         }
     }

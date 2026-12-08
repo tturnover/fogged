@@ -31,7 +31,7 @@ import net.neoforged.fml.ModList;
 /**
  * The sealed rooms on Sable ships near the local player, for the renderers: the murk's surface is left
  * out where a ship's room holds air through it, and drawn where a ship room's air meets the murk from
- * below -- the same as {@link RoomColumns} and {@link RoomSurfaces} do for rooms in the world, but in
+ * below -- the same as {@link MurkColumns} and {@link RoomSurfaces} do for rooms in the world, but in
  * the ship's own frame, so both keep to the ship's block grid however it is turned.
  *
  * <p>The cells come from the server ({@link AirtightSync.NearbyShipRooms}, and the room the player

@@ -19,12 +19,8 @@
 // the reason depth_copy.fsh gives.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
-uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
-uniform vec3 ColumnInfo;    // their corner, camera-relative, and edge (0 when none)
-uniform sampler2D Sampler10; // the wells' floors, a block column to a texel (ClearWells)
-uniform vec4 WellInfo;       // its corner (camera-relative), edge (0: none), and the Y a floor of 0 stands for
-uniform float WellTop;       // the murk's top layer's top, in the same Y frame
-uniform float ColumnTop;    // camera-relative height of the top of the murk's top layer of blocks
+uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
+uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this shader's XZ frame, and the murk top layer's top in its Y frame
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform int ShipCount;      // how many of them, up to 4
 uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
@@ -68,8 +64,8 @@ uniform sampler2D Sampler11; // the coarser clear air (FarAir)
 uniform float FarAir[12];   // its three boxes: corner (camera-relative), and 1 when it holds any air
 uniform vec3 FarBoxMin;     // the box all of it lies in, camera-relative (empty: min > max)
 uniform vec3 FarBoxMax;
-uniform vec3 WellBoxMin;    // the box all the wells lie in, camera-relative (empty: min > max)
-uniform vec3 WellBoxMax;
+uniform vec3 ColumnBoxMin;    // the box every cut column lies in, camera-relative (empty: min > max)
+uniform vec3 ColumnBoxMax;
 uniform float ShipBoxes[24]; // the same for each ship room, in the world: min xyz, max xyz
 uniform float ShipPeel;      // 1: the ship rooms' air is in Sampler8 and Sampler9 (ShipPeel), not ShipCount's lookup
 uniform sampler2D Sampler8;  // per pixel, the depth its line of sight goes into a ship room's air
@@ -278,7 +274,7 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
         }
     }
     {
-        vec2 r = rayBox(dir, WellBoxMin, WellBoxMax);
+        vec2 r = rayBox(dir, ColumnBoxMin, ColumnBoxMax);
         if (r.x < r.y) {
             ea = min(ea, r.x);
             eb = max(eb, r.y);
@@ -410,7 +406,7 @@ void main() {
             // in that column, as it does looking down a shaft.
             float air = MurkSide > 0.0 ? fogged_columnDepth((rel * t).xz) : 0.0;
             if (air > 0.0) {
-                float floorY = ColumnTop - air;
+                float floorY = ColumnInfo.w - air;
                 float d1 = rel.y - floorY;
                 t = d1 >= 0.0 ? 1.0 : (0.0 - floorY) / (0.0 - floorY - d1);
             }

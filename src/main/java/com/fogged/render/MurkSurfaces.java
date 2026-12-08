@@ -246,7 +246,7 @@ public final class MurkSurfaces {
     }
 
     // Whether the open surface is cut away over the column: a room's or a pocket's air runs up through its
-    // top layer there (RoomColumns), or a ship room's surface is drawn over it.
+    // top layer there (MurkColumns), or a ship room's surface is drawn over it.
     private static boolean cutAt(net.minecraft.world.level.Level level, int x, int z) {
         if (shipRoomOver(x, z)) {
             return true;

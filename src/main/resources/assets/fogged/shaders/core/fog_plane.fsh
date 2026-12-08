@@ -4,11 +4,8 @@
 
 uniform sampler2D Sampler0; // world-space waterline map (R = solid/entity dist, G = plant dist)
 uniform sampler2D Sampler1; // the baked noise fields (NoiseField); see fogged_field_sample.glsl
-uniform sampler2D Sampler2; // the columns a sealed room's air runs up through the surface in (RoomColumns)
-uniform vec3 ColumnInfo;    // their corner (anchored as WorldOffset) and edge, 0 when none
-uniform sampler2D Sampler10; // the wells' floors, a block column to a texel (ClearWells)
-uniform vec4 WellInfo;       // its corner (anchored as WorldOffset), edge (0: none), and the Y a floor of 0 stands for
-uniform float WellTop;       // the murk's top layer's top, in the same Y frame
+uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
+uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this shader's XZ frame, and the murk top layer's top in its Y frame
 // 1 while drawing the murk's surface at a sealed room's air line (RoomSurfaces) rather than the plane:
 // each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
 uniform float LocalSurface;

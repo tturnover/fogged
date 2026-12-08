@@ -184,22 +184,11 @@ public class FogPlaneRenderer {
         // Keep the world-space waterline foam map up to date around the camera. Its radius follows the
         // render distance so the foam covers the part of the plane that is actually visible.
         int mapBlocks = mc.options.getEffectiveRenderDistance() * 16;
-        // The pack path draws the foam as a texture, so it asks the map for its baked colour copy too.
-        // The wells fog_clearing blocks hold open, which run up through the surface.
-        ClearWells.update(mc.level, cam, event.getFrustum());
-        // And the rooms on Sable ships, which move: their poses are taken afresh every frame.
-        ShipRooms.update(mc.level, cam, event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        // Everything the murk's shaders share this frame: zones, rooms, ships, the foam map (MurkFrame).
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        // Every surface the murk stands at, for the foam map below to take each column at its own.
-        MurkSurfaces.update(mc.level, cam, partial);
-        long t0 = System.nanoTime();
-        WaterlineMap.update(mc.level, cam, Mth.floor(surfaceY), mapBlocks, pack);
-        lastMapMs = (System.nanoTime() - t0) / 1.0e6;
-        // Where sealed rooms' air runs up through the surface, which is then left out there.
-        RoomColumns.update(mc.level, cam);
-        // And where each line of sight runs through their air, to the pixel, through the pose Sable drew
-        // each ship with (ShipPeel). Read by the plane here and by the volumetric murk after the level.
-        ShipPeel.render(mc.level, cam, event.getModelViewMatrix(), event.getProjectionMatrix(), partial);
+        MurkFrame.update(mc.level, cam, event.getFrustum(), partial, event.getModelViewMatrix(),
+                event.getProjectionMatrix(), surfaceY, mapBlocks, pack);
+        lastMapMs = MurkFrame.mapMs;
 
         // Snapshot the scene depth BEFORE drawing the plane, so the plane and the vapour can soft-fade
         // against occluding geometry (the plane writes depth, so sampling the live depth buffer would
@@ -216,7 +205,7 @@ public class FogPlaneRenderer {
             SceneDepth.OPAQUE.capture(); // for MurkComposite (see SceneDepth.OPAQUE)
         }
         if (softEdges) {
-            t0 = System.nanoTime();
+            long t0 = System.nanoTime();
             SceneDepth.SCENE.capture();
             long t1 = System.nanoTime();
             waterDepthProxies(mc, event.getModelViewMatrix(), cam, Mth.floor(surfaceY));
@@ -418,8 +407,7 @@ public class FogPlaneRenderer {
             double y = surface.y();
             boolean under = cam.y < y;
             setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
-            shader.safeGetUniform("ColumnInfo").set(0.0F, 0.0F, 0.0F); // these are the air's own edge
-            ClearWells.apply(shader, 0.0, 0.0, 0.0, 0.0, false);
+            MurkColumns.unbind(shader); // these are the air's own edge
             shader.safeGetUniform("LocalSurface").set(1.0F);
             int holes = softEdges ? gatherEntityHoles(mc.level, cam, y) : 0;
             shader.safeGetUniform("EntityHoleCount").set(holes);
@@ -447,8 +435,7 @@ public class FogPlaneRenderer {
                     : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
             boolean under = cam.y < faceY;
             setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
-            shader.safeGetUniform("ColumnInfo").set(0.0F, 0.0F, 0.0F);
-            ClearWells.apply(shader, 0.0, 0.0, 0.0, 0.0, false);
+            MurkColumns.unbind(shader);
             shader.safeGetUniform("LocalSurface").set(2.0F);
             org.joml.Matrix4f local = shipLocal(toWorld, cam, f.isEmpty() ? sd : f);
             shader.safeGetUniform("ShipLocal").set(local);
@@ -478,8 +465,7 @@ public class FogPlaneRenderer {
         for (ClearWells.Well well : AutoPilot.skip("rooms") ? java.util.List.<ClearWells.Well>of() : ClearWells.wells()) {
             boolean under = cam.y < well.floor();
             setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
-            shader.safeGetUniform("ColumnInfo").set(0.0F, 0.0F, 0.0F);
-            ClearWells.apply(shader, 0.0, 0.0, 0.0, 0.0, false);
+            MurkColumns.unbind(shader);
             // 3: a ship room's kind of surface, but on the world's grid, so it takes the foam map too.
             shader.safeGetUniform("LocalSurface").set(3.0F);
             int holes = softEdges ? gatherEntityHoles(mc.level, cam, well.floor()) : 0;
@@ -703,10 +689,7 @@ public class FogPlaneRenderer {
         // through the murk. On the fogged side the revealed content is hidden by the murk fog.
         shader.safeGetUniform("HolesActive").set(holesActive);
         shader.safeGetUniform("FoamFog").set(foamFog);
-        RoomColumns.apply(shader, ax, az);
-        ClearWells.apply(shader, ax, 0.0, az, MurkField.openTopBlock(mc.level) + 1, true);
-        ShipRooms.applyCells(shader);
-        ShipPeel.apply(shader);
+        MurkFrame.bind(shader, ax, 0.0, az, true);
         DistantHorizonsCompatibility.applyUniforms(shader);
     }
 
@@ -732,8 +715,8 @@ public class FogPlaneRenderer {
 
         // Its rim only matters with DH's own fade off, where it keeps the sheet from ending in a line.
         setSurfaceUniforms(shader, mc, cam, outer * 0.9F, outer, 0.0F, 0.0F, 0.0F);
-        // DH's depth is not the world's: the ship rooms' depths say nothing here, so the lookup stands in.
-        ShipRooms.applyCells(shader);
+        // DH's depth is not the world's: the ship rooms' depths say nothing here, so the cells stand in
+        // (setSurfaceUniforms has bound the rest, MurkFrame).
         shader.safeGetUniform("ShipPeel").set(0.0F);
         shader.safeGetUniform("EntityHoleCount").set(0);
         shader.safeGetUniform("NearDither").set(0.0F, 1.0F, 0.0F, 0.0F);
@@ -1058,7 +1041,7 @@ public class FogPlaneRenderer {
     }
 
     // The uniforms this mod's code spliced into the pack's program reads for the surface. `columns`
-    // leaves out where sealed rooms' air runs up through the surface (RoomColumns); a room's own air
+    // leaves out where sealed rooms' air runs up through the surface (MurkColumns); a room's own air
     // line is drawn without it.
     private static void packUniforms(int program, Vec3 cam, double ax, double az, float fadeStart, float fadeEnd,
             float[] nd, float pixelSize, boolean below, int holes, float depthValid, boolean columns) {
@@ -1075,13 +1058,7 @@ public class FogPlaneRenderer {
         IrisCompatibility.uniform4fv(program, "fogged_Holes", entityHoleBuf);
         IrisCompatibility.uniform1f(program, "fogged_DepthValid", depthValid);
         IrisCompatibility.sampler(program, "fogged_SceneDepth", SceneDepth.SCENE.depthTextureId(), 0);
-        if (columns) {
-            RoomColumns.applyToPack(program, ax, az);
-            ShipRooms.applyToPack(program);
-        } else {
-            IrisCompatibility.uniform3f(program, "fogged_ColumnInfo", 0.0F, 0.0F, 0.0F);
-            IrisCompatibility.uniform1i(program, "fogged_ShipCount", 0);
-        }
+        MurkFrame.bindToPack(program, ax, az, columns);
     }
 
     // Distance at which the world fades away on the camera's side, i.e. how far the plane (and the

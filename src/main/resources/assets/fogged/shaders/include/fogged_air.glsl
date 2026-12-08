@@ -1,6 +1,6 @@
 // The clear air the volumetric murk is marched around (murk_composite.fsh): sealed rooms' air in the
-// world (MurkAirMask), on Sable ships (ShipRooms), nozzle filters' breathing spheres, and the wells
-// fog_clearing blocks hold open (fogged_columns.glsl, included before this); and, coarser, what of
+// world (MurkAirMask), on Sable ships (ShipRooms), nozzle filters' breathing spheres, and the columns
+// the murk's top is cut down in (fogged_columns.glsl, included before this); and, coarser, what of
 // those the exact paths leave out (FarAir: Sampler11, FarAir[12]). Needs, declared
 // by the includer: Sampler3 and AirInfo (the world's rooms), PocketCount and Pockets (the air pockets'
 // lines), SphereCount and Spheres, WorldTexel (see fogged_airSphere), and peelIn and peelOut (the ship
@@ -95,6 +95,6 @@ bool fogged_peelAir(vec3 p) {
 
 bool fogged_air(vec3 p) {
     return fogged_worldAir(p) || fogged_shipCell(p) || fogged_peelAir(p) || fogged_airSphere(p)
-            || p.y >= fogged_wellFloor(p.xz) // a fog_clearing well (fogged_columns.glsl)
+            || p.y >= fogged_columnFloor(p.xz) // where the murk's top is cut down (fogged_columns.glsl)
             || fogged_farAir(p);
 }

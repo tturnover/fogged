@@ -9,13 +9,10 @@
 
 uniform sampler2D Sampler0;     // waterline map, for thinning the mist where the foam is strong
 uniform sampler2D Sampler1;     // the baked noise fields (NoiseField); see fogged_field_sample.glsl
-uniform sampler2D Sampler2;     // the columns a sealed room's air runs up through the surface in (RoomColumns)
-uniform vec3 ColumnInfo;        // their corner (anchored as WorldOffset) and edge, 0 when none
+uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
+uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this shader's XZ frame, and the murk top layer's top in its Y frame
 uniform vec3 WorldOffset;  // the camera, less the noise anchor in X and Z (FogVapor)
 uniform vec2 SheetLift;      // a sheet's lift off its surface: x + its threshold * y (FogVapor)
-uniform sampler2D Sampler10; // the wells' floors, a block column to a texel (ClearWells)
-uniform vec4 WellInfo;       // its corner (anchored as WorldOffset), edge (0: none), and the Y a floor of 0 stands for
-uniform float WellTop;       // the murk's top layer's top, in the same Y frame
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform sampler2D Sampler7; // every block of the ship rooms' air (ShipRooms, fogged_shipcells.glsl)
 uniform float SurfaceRelY;  // camera-relative height of the murk's surface
@@ -153,10 +150,10 @@ void main() {
     // sheets as far under it as they stand off its side: the stack ends on a slope down over the edge.
     float lift = SheetLift.x + stepThreshold * SheetLift.y;
     bool cutForWell = relPos.y > SurfaceRelY
-            ? (fogged_nearHole(worldXZ) || fogged_wellDepth(worldXZ) > 0.0)
+            ? (fogged_nearHole(worldXZ) || fogged_columnDepth(worldXZ) > 0.0)
                     && fogged_dropDist((floor(worldXZ * PixelsPerBlock) + 0.5) / PixelsPerBlock, 1.0e9) < lift
-            : fogged_wellDepth(worldXZ) > 0.0;
-    if (!room && (fogged_roomColumnDepth(worldXZ) > 0.0 || cutForWell
+            : fogged_columnDepth(worldXZ) > 0.0;
+    if (!room && (cutForWell
             || fogged_shipAirUnderSurface(relPos, SurfaceRelY))) {
         discard;
     }

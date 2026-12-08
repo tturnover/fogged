@@ -12,11 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
@@ -24,9 +20,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
@@ -37,16 +31,14 @@ import net.minecraft.world.phys.Vec3;
  * client draws them: the murk's surface stepping down into each, a floor of surface at the well's bottom
  * with standing sides of it all round from there up to the open surface -- as a ship room's surface
  * steps (ShipRooms) -- and a hole in the open surface, its mist and the murk over the frame where the
- * well runs up through it ({@link #apply}).
+ * well runs up through it (the floors feed {@link MurkColumns}, which every shader reads).
  *
  * <p>Wells are cut on the block grid, as {@link ZoneShape#contains} has it. A well can be thousands of
  * blocks across, so only its rim is kept a block at a time; its middle, where nothing meets a wall, goes as
  * runs of blocks along X.
  *
- * <p>There is no limit on how many: the shaders read the wells' floors from a texture about the camera,
- * a block column to a texel (one fetch, whatever their number), rebuilt only when the wells change or
- * the camera wanders off its middle; and a well's surface is built once and drawn only when it is on
- * screen and within the surface's reach.
+ * <p>There is no limit on how many: a well's surface is built once and drawn only when it is on screen and
+ * within the surface's reach.
  *
  * <p>Client only.
  */
@@ -54,8 +46,6 @@ public final class ClearWells {
 
     private ClearWells() {}
 
-    /** Largest edge of the floors' texture, in blocks. */
-    static final int MAX_SIZE = 2048;
     /** How many blocks in from its wall a block of the well's floor counts as rim. */
     static final int RIM = 4;
 
@@ -96,18 +86,6 @@ public final class ClearWells {
     private static int version;
     private static long groupsKey = Long.MIN_VALUE;
 
-    // The floors' texture: its edge and corner in world blocks, the Y a stored floor of 0 stands for,
-    // and what it was built from.
-    private static DynamicTexture texture;
-    private static int size;
-    private static int originX;
-    private static int originZ;
-    private static int floorBase;
-    private static long builtKey;
-    private static boolean any;
-    // The box every well lies in, in world blocks.
-    private static double boxMinX, boxMinY, boxMinZ, boxMaxX, boxMaxZ;
-
     /**
      * Bring the wells up to date for a camera at {@code cam}, culling their surfaces to {@code frustum}
      * (null: none culled). Render thread, once a frame.
@@ -116,16 +94,12 @@ public final class ClearWells {
         ALL.clear();
         VISIBLE.clear();
         if (level == null || !Config.dimensionEnabled(level) || Config.synced(Config.FLIP_FOG)) {
-            any = false;
             setGroups(List.of());
             return;
         }
         surface = MurkField.openSurface(level);
-        // As far as the surface can be seen: the render distance, with a margin, and as far as the texture
-        // reaches from the camera however far it is off the texture's middle.
-        int view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 64;
-        int wantSize = Math.min(MAX_SIZE, Mth.smallestEncompassingPowerOfTwo(view * 8 / 3));
-        double reach = Math.min(view, wantSize * 3 / 8);
+        // As far as the surface can be seen: the render distance, with a margin.
+        double reach = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 64;
         List<Raw> raw = new ArrayList<>();
         for (MurkZone zone : MurkZones.all(level)) {
             int f = zone.clear() ? level.getMinBuildHeight() : Math.max(zone.floor(), level.getMinBuildHeight());
@@ -170,7 +144,6 @@ public final class ClearWells {
                 VISIBLE.add(w);
             }
         }
-        updateTexture(level, cam, wantSize);
     }
 
     private static void setGroups(List<Group> now) {
@@ -385,101 +358,23 @@ public final class ClearWells {
         b[3] = Math.max(b[3], z);
     }
 
-    private static void updateTexture(ClientLevel level, Vec3 cam, int wantSize) {
-        any = !groups.isEmpty();
-        if (!any) {
-            return;
-        }
-        long key = wantSize * 31L + groupsKey;
-        int cx = Mth.floor(cam.x);
-        int cz = Mth.floor(cam.z);
-        boolean centred = Math.abs(cx - (originX + size / 2)) < size / 8 && Math.abs(cz - (originZ + size / 2)) < size / 8;
-        if (texture != null && key == builtKey && size == wantSize && centred) {
-            return;
-        }
-        builtKey = key;
-        if (texture == null || size != wantSize) {
-            if (texture != null) {
-                texture.close();
-            }
-            size = wantSize;
-            texture = new DynamicTexture(new NativeImage(NativeImage.Format.RGBA, size, size, false));
-            texture.setFilter(false, false);
-            RenderSystem.bindTexture(texture.getId());
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        }
-        originX = cx - size / 2;
-        originZ = cz - size / 2;
-        floorBase = level.getMinBuildHeight() - 1;
-        NativeImage img = texture.getPixels();
-        img.fillRect(0, 0, size, size, 0);
-        boxMinX = boxMinY = boxMinZ = Double.MAX_VALUE;
-        boxMaxX = boxMaxZ = -Double.MAX_VALUE;
-        int reach = 3; // FOGGED_HOLE_REACH (fogged_columns.glsl)
-        for (Group g : groups) {
-            for (Long2IntMap.Entry e : g.floors().long2IntEntrySet()) {
-                long k = e.getLongKey();
-                int x = BlockPos.getX(k), z = BlockPos.getZ(k);
-                int tx = x - originX, tz = z - originZ;
-                if (tx >= 0 && tz >= 0 && tx < size && tz < size) {
-                    img.setPixelRGBA(tx, tz, 0xFF000000 | Math.min(e.getIntValue() - floorBase, 0xFFFF));
-                }
-            }
-            // Blue beside the columns of the open surface near a well's edge, so the shader rings it with
-            // foam there and looks nowhere else (fogged_nearHole). From the rim only: a column out of the
-            // well next to one in it.
-            for (Long2IntMap.Entry e : g.floors().long2IntEntrySet()) {
-                long k = e.getLongKey();
-                int x = BlockPos.getX(k), z = BlockPos.getZ(k);
-                if (g.floors().containsKey(BlockPos.asLong(x + 1, 0, z)) && g.floors().containsKey(BlockPos.asLong(x - 1, 0, z))
-                        && g.floors().containsKey(BlockPos.asLong(x, 0, z + 1)) && g.floors().containsKey(BlockPos.asLong(x, 0, z - 1))) {
-                    continue;
-                }
-                for (int dz = -reach; dz <= reach; dz++) {
-                    for (int dx = -reach; dx <= reach; dx++) {
-                        int nx = x + dx - originX, nz = z + dz - originZ;
-                        if (nx < 0 || nz < 0 || nx >= size || nz >= size
-                                || g.floors().containsKey(BlockPos.asLong(x + dx, 0, z + dz))) {
-                            continue;
-                        }
-                        img.setPixelRGBA(nx, nz, img.getPixelRGBA(nx, nz) | 0xFFFF0000);
-                    }
-                }
-            }
-            boxMinX = Math.min(boxMinX, g.minX());
-            boxMinY = Math.min(boxMinY, g.lowest());
-            boxMinZ = Math.min(boxMinZ, g.minZ());
-            boxMaxX = Math.max(boxMaxX, g.maxX() + 1);
-            boxMaxZ = Math.max(boxMaxZ, g.maxZ() + 1);
-        }
-        texture.upload();
-    }
-
     /** The open surface's height, as the wells were taken against it. */
     static double surface() {
         return surface;
     }
 
-    /**
-     * Bind the wells' floors to Sampler10 and set WellInfo and WellTop: the texture's corner in the
-     * shader's frame (the world less {@code offX}, {@code offY}, {@code offZ}), its edge, the Y a stored
-     * floor of 0 stands for, and {@code top} -- the murk's top layer's top, as the murk pass takes
-     * columns from it (fogged_columns.glsl). With {@code on} false, none: a surface drawn in the well
-     * itself. The murk pass also takes WellBoxMin and WellBoxMax, the box they all lie in.
-     */
-    static void apply(ShaderInstance shader, double offX, double offY, double offZ, double top, boolean on) {
-        boolean live = on && any && texture != null;
-        RenderSystem.setShaderTexture(10, live ? texture.getId() : 0);
-        shader.safeGetUniform("WellInfo").set((float) (originX - offX), (float) (originZ - offZ),
-                live ? (float) size : 0.0F, (float) (floorBase - offY));
-        shader.safeGetUniform("WellTop").set((float) (top - offY));
-        if (live) {
-            shader.safeGetUniform("WellBoxMin").set((float) (boxMinX - offX), (float) (boxMinY - offY), (float) (boxMinZ - offZ));
-            shader.safeGetUniform("WellBoxMax").set((float) (boxMaxX - offX), 1.0e5F, (float) (boxMaxZ - offZ));
-        } else {
-            shader.safeGetUniform("WellBoxMin").set(1.0F, 1.0F, 1.0F);
-            shader.safeGetUniform("WellBoxMax").set(0.0F, 0.0F, 0.0F);
+    /** Receives a column's floor. */
+    interface FloorSink {
+        void accept(int x, int z, int floor);
+    }
+
+    /** Every column a well cuts, with its floor (the deepest over it), for {@link MurkColumns}. */
+    static void forEachFloor(FloorSink out) {
+        for (Group g : groups) {
+            for (Long2IntMap.Entry e : g.floors().long2IntEntrySet()) {
+                long k = e.getLongKey();
+                out.accept(BlockPos.getX(k), BlockPos.getZ(k), e.getIntValue());
+            }
         }
     }
 }
