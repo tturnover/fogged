@@ -513,6 +513,23 @@ public class ModLanguageProvider extends LanguageProvider {
     private void cfg(String key, String name, String tooltip) {
         add("fogged.configuration." + key, name);
         add("fogged.configuration." + key + ".tooltip", tooltip);
+        add("item.fogged.zone_wand", "Zone Wand");
+        add("fogged.zone_wand.point", "Point %s at %s %s %s");
+        add("fogged.zone_wand.full", "The wand holds at most %s points");
+        add("fogged.zone_wand.removed", "Removed zone %s");
+        add("fogged.zone_wand.nothing", "No points drawn, and no saved zone here");
+        add("fogged.zone_wand.made_clear", "Zone %s made: no murk in it");
+        add("fogged.zone_wand.made_floor", "Zone %s made: murk held down to y %s");
+        add("fogged.zone_wand.mode_clear", "Mode: clear the murk away");
+        add("fogged.zone_wand.mode_floor", "Mode: hold the murk down to the lowest block clicked");
+        add("fogged.zone_wand.radius", "Radius %s");
+        add("fogged.zone_wand.state", "Radius %s, %s points, %s");
+        add("fogged.zone_wand.state_clear", "clears the murk");
+        add("fogged.zone_wand.state_floor", "holds the murk down");
+        add("fogged.zone_wand.help1", "Use on a block: add a point");
+        add("fogged.zone_wand.help2", "Sneak + use on a block: make the zone (no points: remove the zone there)");
+        add("fogged.zone_wand.help3", "Use in the air: next radius");
+        add("fogged.zone_wand.help4", "Sneak + use in the air: clear or hold down");
     }
 
     /** Display name for a registry path: the listed name if there is one, else the path spelled out. */

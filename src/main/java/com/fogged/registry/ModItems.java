@@ -27,6 +27,10 @@ public final class ModItems {
     public static final DeferredItem<com.fogged.item.FogWalkerItem> FOG_WALKER =
             register("fog_walker", com.fogged.item.FogWalkerItem::new, new Item.Properties());
 
+    /** Draws murk zones, for builders (see {@link com.fogged.item.ZoneWandItem}). */
+    public static final DeferredItem<com.fogged.item.ZoneWandItem> ZONE_WAND =
+            register("zone_wand", com.fogged.item.ZoneWandItem::new, new Item.Properties());
+
     // ------------------------------------------------------------------------
 
     public static <T extends Item> DeferredItem<T> register(

@@ -208,6 +208,15 @@ public sealed interface ZoneShape permits ZoneShape.Circle, ZoneShape.Box, ZoneS
             return zs;
         }
 
+        /** The curve as a polyline, sampled about two points a block: x and z of each point. */
+        public double[] lineX() {
+            return px.clone();
+        }
+
+        public double[] lineZ() {
+            return pz.clone();
+        }
+
         public double radius() {
             return radius;
         }

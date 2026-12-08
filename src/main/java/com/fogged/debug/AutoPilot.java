@@ -39,6 +39,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  * <li>{@code cmd <command>} -- a chat command, without its slash, as the player;</li>
  * <li>{@code look <yaw> <pitch>} -- turn the player's head;</li>
  * <li>{@code wait <ticks>} -- do nothing for that long;</li>
+ * <li>{@code use} -- one right-click; {@code sneak on|off} -- hold or let go of sneak;</li>
  * <li>{@code shot <name>} -- a screenshot, run/screenshots/{@code name}.png;</li>
  * <li>{@code gui on|off} -- the HUD and the debug text, shown or hidden;</li>
  * <li>{@code view <DebugView>} -- the debug view, as the config's debugView;</li>
@@ -243,6 +244,8 @@ public final class AutoPilot {
                     LOGGER.info("[autopilot] foam {}", fl);
                 }
             }
+            case "use" -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()); // one right-click, next tick
+            case "sneak" -> mc.options.keyShift.setDown(arg.trim().equalsIgnoreCase("on"));
             case "quit" -> mc.stop();
             default -> LOGGER.warn("[autopilot] unknown: {}", line);
         }

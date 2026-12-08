@@ -515,6 +515,23 @@ public class ModLanguageProviderUk extends LanguageProvider {
     private void cfg(String key, String name, String tooltip) {
         add("fogged.configuration." + key, name);
         add("fogged.configuration." + key + ".tooltip", tooltip);
+        add("item.fogged.zone_wand", "Жезл зон");
+        add("fogged.zone_wand.point", "Точка %s на %s %s %s");
+        add("fogged.zone_wand.full", "Жезл вміщує щонайбільше %s точок");
+        add("fogged.zone_wand.removed", "Зону %s видалено");
+        add("fogged.zone_wand.nothing", "Точок немає, і збереженої зони тут теж");
+        add("fogged.zone_wand.made_clear", "Зону %s створено: мороку в ній немає");
+        add("fogged.zone_wand.made_floor", "Зону %s створено: морок опущено до y %s");
+        add("fogged.zone_wand.mode_clear", "Режим: прибрати морок");
+        add("fogged.zone_wand.mode_floor", "Режим: опустити морок до найнижчого обраного блока");
+        add("fogged.zone_wand.radius", "Радіус %s");
+        add("fogged.zone_wand.state", "Радіус %s, точок: %s, %s");
+        add("fogged.zone_wand.state_clear", "прибирає морок");
+        add("fogged.zone_wand.state_floor", "опускає морок");
+        add("fogged.zone_wand.help1", "Застосувати на блоці: додати точку");
+        add("fogged.zone_wand.help2", "Присід + застосувати на блоці: створити зону (без точок: видалити зону тут)");
+        add("fogged.zone_wand.help3", "Застосувати в повітря: наступний радіус");
+        add("fogged.zone_wand.help4", "Присід + застосувати в повітря: прибрати чи опустити");
     }
 
     private static String name(String path) {

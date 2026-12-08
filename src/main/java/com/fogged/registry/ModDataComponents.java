@@ -36,6 +36,13 @@ public final class ModDataComponents {
                     .networkSynchronized(com.fogged.item.FogWalker.SuitFilter.STREAM_CODEC)
                     .cacheEncoding());
 
+    /** The zone being drawn with the zone wand (ZoneWandItem). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.fogged.zone.ZoneDraft>> ZONE_DRAFT =
+            COMPONENTS.registerComponentType("zone_draft", b -> b
+                    .persistent(com.fogged.zone.ZoneDraft.CODEC)
+                    .networkSynchronized(com.fogged.zone.ZoneDraft.STREAM_CODEC)
+                    .cacheEncoding());
+
     public static void register(IEventBus modEventBus) {
         COMPONENTS.register(modEventBus);
     }

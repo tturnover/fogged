@@ -34,6 +34,7 @@ public final class ModCreativeTabs {
             // tools switched on.
             event.accept(ModBlocks.FOG_CLEARING.get());
             event.accept(ModBlocks.FOG_DEPTH.get());
+            event.accept(ModItems.ZONE_WAND.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(ModItems.FOG_WALKER.get()); // armour, with the rest of it
         }
