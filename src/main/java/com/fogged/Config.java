@@ -3,7 +3,6 @@ package com.fogged;
 import com.fogged.murk.FogSnuff;
 import com.fogged.murk.MurkSequenceRecipe;
 import com.fogged.murk.ScourRules;
-import com.fogged.worldgen.KarstPillarsFeature;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,15 +32,6 @@ public class Config {
 
     private static final ModConfigSpec.Builder COMMON = new ModConfigSpec.Builder();
     private static final ModConfigSpec.Builder CLIENT = new ModConfigSpec.Builder();
-
-    // Vertical offset of the visible surface from the breathing boundary. Lowered about 0.4 below the
-    // boundary; the plane, fog, foam and breathing checks all use this so they move together and the
-    // fog starts exactly at the visible surface.
-    //
-    // -7/16 exactly, which puts the surface half a snow layer off the eighth-block grid the game builds
-    // its thin blocks on: a snow layer's top, a slab's, a carpet's. -0.38 left the plane 0.005 under the
-    // top of five-layer snow, close enough that the two fought for the same pixels.
-    public static final double PLANE_SURFACE_OFFSET = -7.0 / 16.0;
 
     // How far under the visible surface a player's eyes go before the murk works on them (breathing,
     // cold, thirst): the head skims the surface unharmed.
@@ -118,7 +108,7 @@ public class Config {
                     "after the last day it holds the last. Day is the world day count (dayTime / 24000).",
                     "Example: planeHeightSchedule = [\"0=-30\", \"10=40\", \"80=100\"]")
             .defineListAllowEmpty("planeHeightSchedule", Config::defaultSchedule, () -> "0=0",
-                    o -> o instanceof String s && parseScheduleEntry(s) != null);
+                    o -> o instanceof String s && com.fogged.murk.MurkSchedule.parse(s) != null);
 
     public static final ModConfigSpec.BooleanValue PLANE_HEIGHT_CYCLE = COMMON
             .comment("On: loop the schedule back and forth (with default days 0/10/80: 0->10->80->10->0->...).",
@@ -1209,172 +1199,12 @@ public class Config {
     public static final ModConfigSpec COMMON_SPEC = COMMON.build();
     public static final ModConfigSpec CLIENT_SPEC = CLIENT.build();
 
-    // --- dynamic breathing-boundary height ---
-
-    private static final int TICKS_PER_DAY = 24000;
-    private static final int NOON_TICK = 6000; // dayTime 0 = sunrise (06:00), so noon is 6000 ticks in
-
-    // Boundary snaps to this vertical step (blocks). Quantizing the continuous height keeps the plane
-    // resting at a fixed Y between steps so it does not z-fight as the schedule/offset drift sub-block.
-    private static final double HEIGHT_STEP = 0.25;
-
-    // One-entry memo: breathHeight depends only on the level's day-time, but it is called for every
-    // entity every tick (MobSuppressor) and for many blocks in the under-fog scour sweep. Caching it
-    // per (level, dayTime) collapses all of a tick's calls to a single computation.
-    private static Level cachedHeightLevel;
-    private static long cachedHeightDayTime = Long.MIN_VALUE;
-    private static double cachedHeight;
-
-    // Boundary Y at the world's current time: scheduled height for the day plus the time-of-day offset,
-    // snapped to HEIGHT_STEP so the boundary moves in discrete jumps instead of continuous drift.
-    public static double breathHeight(Level level) {
-        long dayTime = level.getDayTime();
-        if (level == cachedHeightLevel && dayTime == cachedHeightDayTime) {
-            return cachedHeight;
-        }
-        double result = breathHeightAt(dayTime);
-        cachedHeightLevel = level;
-        cachedHeightDayTime = dayTime;
-        cachedHeight = result;
-        return result;
-    }
-
-    /** The breathing boundary at world day-time {@code dayTime}, as {@link #breathHeight} gives it then. */
-    public static double breathHeightAt(long dayTime) {
-        double day = (double) dayTime / TICKS_PER_DAY;
-        int timeOfDay = (int) Math.floorMod(dayTime, TICKS_PER_DAY);
-        double raw = scheduledHeight(day) + overdayOffset(timeOfDay);
-        return Math.round(raw / HEIGHT_STEP) * HEIGHT_STEP;
-    }
-
-    /**
-     * The highest the breathing boundary ever gets: the tallest height in the schedule plus the larger
-     * of the two overday offsets. This is the murk's high-water mark, and what the karst towers are
-     * sized against (see {@code KarstPillarsFeature}).
-     *
-     * <p>Deliberately independent of the world clock, unlike {@link #breathHeight}. Worldgen happens
-     * once, whenever a chunk is first reached, so sizing towers against the CURRENT boundary would make
-     * their height depend on how far into the game the player was when they walked that way. Against
-     * the schedule's peak, every group in the world is cut to the same line no matter when it is found.
-     */
-    public static double maxBreathHeight() {
-        ensureSchedule();
-        double peak = Double.NEGATIVE_INFINITY;
-        for (double h : schedHeights) {
-            peak = Math.max(peak, h);
-        }
-        if (peak == Double.NEGATIVE_INFINITY) {
-            peak = 0.0; // empty schedule: breathHeight() falls back the same way
-        }
-        return peak + Math.max(synced(OVERDAY_OFFSET_NOON), synced(OVERDAY_OFFSET_MIDNIGHT));
-    }
-
-    /**
-     * World Y of the murk's visible surface -- the top of the separation plane.
-     *
-     * <p>{@link Integer#MIN_VALUE} when there is nothing there to land on: the plane is not being
-     * drawn, or flipFog has put the murk overhead, where it is a ceiling rather than a floor. Callers
-     * that treat the plane as ground should check for that rather than assume a surface exists.
-     */
-    public static int planeSurfaceY(Level level) {
-        if (!dimensionEnabled(level) || !RENDER_PLANE.getAsBoolean() || synced(FLIP_FOG)) {
-            return Integer.MIN_VALUE;
-        }
-        return (int) Math.ceil(com.fogged.murk.MurkField.openSurface(level));
-    }
-
-    // Linear interpolation of the day -> height schedule, clamped flat outside the listed range.
-    private static double scheduledHeight(double day) {
-        ensureSchedule();
-        double[] days = schedDays;
-        double[] heights = schedHeights;
-        if (days.length == 0) {
-            return 0.0;
-        }
-        // Cycle mode: fold the day count into a triangle wave over [first, last] so the height
-        // ping-pongs instead of holding flat. The folded day stays in range for the interpolation below.
-        if (synced(PLANE_HEIGHT_CYCLE) && days.length >= 2) {
-            double lo = days[0];
-            double span = days[days.length - 1] - lo;
-            if (span > 0.0) {
-                double period = 2.0 * span;
-                double m = (day - lo) - period * Math.floor((day - lo) / period); // mod, in [0, period)
-                day = lo + (m <= span ? m : period - m);                          // reflect second half
-            }
-        }
-        if (day <= days[0]) {
-            return heights[0];
-        }
-        int last = days.length - 1;
-        if (day >= days[last]) {
-            return heights[last];
-        }
-        for (int i = 0; i < last; i++) {
-            if (day <= days[i + 1]) {
-                double t = (day - days[i]) / (days[i + 1] - days[i]);
-                return heights[i] + t * (heights[i + 1] - heights[i]);
-            }
-        }
-        return heights[last];
-    }
-
-    // Offset eased from the noon value to the midnight value and back over one day.
-    private static double overdayOffset(int timeOfDay) {
-        double min = synced(OVERDAY_OFFSET_NOON);
-        double max = synced(OVERDAY_OFFSET_MIDNIGHT);
-        // f = 0 at noon (6000), 1 at midnight (18000); smooth cosine in between.
-        double f = (1.0 - Math.cos(2.0 * Math.PI * (timeOfDay - NOON_TICK) / TICKS_PER_DAY)) / 2.0;
-        return min + (max - min) * f;
-    }
+    // --- the murk's height schedule: see murk/MurkSchedule ---
 
     private static List<String> defaultSchedule() {
         return new ArrayList<>(List.of("0=-30", "10=40", "80=100"));
     }
 
-    // Parsed schedule, sorted ascending by day. Re-parsed when the underlying list changes.
-    private static List<? extends String> cachedScheduleRaw;
-    private static double[] schedDays = new double[0];
-    private static double[] schedHeights = new double[0];
-
-    private static void ensureSchedule() {
-        List<? extends String> raw = synced(PLANE_HEIGHT_SCHEDULE);
-        if (raw == cachedScheduleRaw) {
-            return;
-        }
-        cachedScheduleRaw = raw;
-        List<double[]> entries = new ArrayList<>();
-        for (String s : raw) {
-            double[] parsed = parseScheduleEntry(s);
-            if (parsed != null) {
-                entries.add(parsed);
-            }
-        }
-        entries.sort((a, b) -> Double.compare(a[0], b[0]));
-        schedDays = new double[entries.size()];
-        schedHeights = new double[entries.size()];
-        for (int i = 0; i < entries.size(); i++) {
-            schedDays[i] = entries.get(i)[0];
-            schedHeights[i] = entries.get(i)[1];
-        }
-    }
-
-    // Parses one "day=height" entry into {day, height}, or null if malformed.
-    private static double[] parseScheduleEntry(String entry) {
-        int eq = entry.indexOf('=');
-        if (eq < 0) {
-            return null;
-        }
-        try {
-            return new double[] {
-                    Double.parseDouble(entry.substring(0, eq).trim()),
-                    Double.parseDouble(entry.substring(eq + 1).trim()) };
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    // Wool is what a ship floats on by default: cheap, dyeable, and a hull built of it reads as a
-    // float rather than as structure.
     // Wool alone: cheap, dyeable, and a hull built of it reads as a float rather than as structure.
     // What else floats is a pack's business -- Sable's own #sable:super_light and #sable:weightless are
     // there to be added with "=weight" by anyone who wants everything light to carry itself.
@@ -1925,6 +1755,6 @@ public class Config {
             }
             serverValues = accepted;
         }
-        cachedHeightLevel = null; // the boundary height is memoized per day time; the schedule may differ
+        com.fogged.murk.MurkSchedule.forget(); // the surface is memoized per day time; the schedule may differ
     }
 }

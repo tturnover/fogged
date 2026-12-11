@@ -38,7 +38,7 @@ public final class MurkField {
 
     /** World Y of the open surface: the murk's top everywhere no zone lowers it. */
     public static double openSurface(Level level) {
-        return Config.breathHeight(level) + Config.PLANE_SURFACE_OFFSET;
+        return MurkSchedule.surface(level);
     }
 
     /** Highest block Y under the open surface (its centre below it). */

@@ -52,13 +52,12 @@ public final class FogDebugOverlay {
         }
 
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-        double boundary = Config.breathHeight(mc.level);
         boolean fogged = MurkField.foggedView(mc.level, cam);
 
         List<Line> lines = new ArrayList<>();
         lines.add(new Line("Fogged  view=" + Config.DEBUG_VIEW.get(), PLAIN));
-        lines.add(new Line(String.format("boundary %.2f  surface %.2f  camera %.2f",
-                boundary, FogPlaneRenderer.lastSurfaceY, cam.y), PLAIN));
+        lines.add(new Line(String.format("surface %.2f  here %.2f  camera %.2f", MurkField.openSurface(mc.level),
+                MurkField.surface(mc.level, cam.x, cam.z), cam.y), PLAIN));
         lines.add(new Line(fogged ? "camera: murk side" : "camera: dry side", PLAIN));
         lines.add(FogPlaneRenderer.lastDrawn
                 ? new Line(String.format("plane on  %s  fade end %.0f",

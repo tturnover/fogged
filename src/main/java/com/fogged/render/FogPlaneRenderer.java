@@ -90,7 +90,6 @@ public class FogPlaneRenderer {
     private static final double HULL_HOLE_RADIUS = 2.4;
 
     // Last frame's render state, for the debug HUD (FogDebugOverlay) to read back. Written only here.
-    public static double lastSurfaceY;
     public static boolean lastBelow;
     public static float lastFadeEnd;
     // Fog state seen at the plane draw, for the debug HUD.
@@ -178,7 +177,6 @@ public class FogPlaneRenderer {
         // On the fogged side of the boundary the camera is in the thick murk fog; the plane (and its
         // foam) must be obscured once it is out of that fog's reach. flipFog swaps which side that is.
         boolean below = (cam.y < surfaceY) != Config.synced(Config.FLIP_FOG);
-        lastSurfaceY = surfaceY;
         lastBelow = below;
 
         // Keep the world-space waterline foam map up to date around the camera. Its radius follows the

@@ -155,7 +155,7 @@ public final class AirPocketTests {
         ServerLevel level = helper.getLevel();
         level.setDayTime(NOON);
         int yb = Mth.floor(MurkField.openSurface(level)) + 1;
-        double high = Config.breathHeightAt(MIDNIGHT) + Config.PLANE_SURFACE_OFFSET;
+        double high = com.fogged.murk.MurkSchedule.surfaceAt(MIDNIGHT);
         BlockPos feet = helper.absolutePos(BlockPos.ZERO);
         // The fill tells the murk outside from a shaft's by spreading along the surface up to 1024
         // cells; the test world loads only a few chunks, so load the map's surroundings as a player's

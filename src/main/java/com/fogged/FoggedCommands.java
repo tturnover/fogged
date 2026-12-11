@@ -102,9 +102,7 @@ public final class FoggedCommands {
             return Command.SINGLE_SUCCESS;
         }
         double surface = MurkField.openSurface(level);
-        double boundary = Config.breathHeight(level);
-        src.sendSuccess(() -> Component.literal(String.format(
-                "Fog surface Y = %.2f (breathing boundary %.2f)", surface, boundary)), false);
+        src.sendSuccess(() -> Component.literal(String.format("Fog surface Y = %.2f", surface)), false);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -212,7 +210,7 @@ public final class FoggedCommands {
         BlockPos spawn = KarstPillarsFeature.spawnAnchor(level.getSeed(),
                 level.getChunkSource().randomState().sampler());
         BlockPos found = KarstPillarsFeature.findNearest(level.getSeed(), spawn, fromX, fromZ, range,
-                Config.maxBreathHeight(), level.getMinBuildHeight(), level.getMaxBuildHeight(), kind);
+                com.fogged.murk.MurkSchedule.peakHeight(), level.getMinBuildHeight(), level.getMaxBuildHeight(), kind);
         if (found == null) {
             src.sendFailure(Component.literal("No " + describe(kind) + " within " + range
                     + " blocks. Try lowering pillarGroupSpacing."));

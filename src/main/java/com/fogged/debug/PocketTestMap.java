@@ -55,8 +55,8 @@ public final class PocketTestMap {
             return 0;
         }
         long day = Math.floorDiv(level.getDayTime(), 24000L) * 24000L;
-        double low = Config.breathHeightAt(day + NOON) + Config.PLANE_SURFACE_OFFSET;
-        double high = Config.breathHeightAt(day + MIDNIGHT) + Config.PLANE_SURFACE_OFFSET;
+        double low = com.fogged.murk.MurkSchedule.surfaceAt(day + NOON);
+        double high = com.fogged.murk.MurkSchedule.surfaceAt(day + MIDNIGHT);
         int yb = Mth.floor(low) + 1; // the lowest air in every building: just over the noon surface
         int room = Mth.floor(high) - yb; // whole blocks between that and the midnight surface
         if (room < 6) {

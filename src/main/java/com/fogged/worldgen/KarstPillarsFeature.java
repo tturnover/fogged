@@ -204,7 +204,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         int chunkMinX = origin.getX() & ~15;
         int chunkMinZ = origin.getZ() & ~15;
 
-        double waterMark = Config.maxBreathHeight();
+        double waterMark = com.fogged.murk.MurkSchedule.peakHeight();
         BlockState stone = pillarBlock();
         long seed = level.getSeed();
         int minY = level.getMinBuildHeight();
@@ -824,7 +824,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
     /** Walks the group nearest {@code (x, z)} exactly as generation would, and counts the outcomes. */
     public static GroupReport report(ServerLevel level, int x, int z) {
-        double waterMark = Config.maxBreathHeight();
+        double waterMark = com.fogged.murk.MurkSchedule.peakHeight();
         int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
         long seed = level.getSeed();
         BlockPos spawn = spawnAnchor(seed, level.getChunkSource().randomState().sampler());

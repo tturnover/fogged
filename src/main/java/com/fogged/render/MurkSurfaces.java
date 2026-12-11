@@ -204,13 +204,25 @@ public final class MurkSurfaces {
     }
 
     /**
-     * The block row rain stops at over the column at {@code x}, {@code z}, as {@link Config#planeSurfaceY}
-     * has it for the open surface: the surface seen from above there -- a well's floor where one is held
+     * The block row rain stops at over the column at {@code x}, {@code z}, as {@link #planeTop} has it for
+     * the open surface: the surface seen from above there -- a well's floor where one is held
      * open, and where the open surface is cut away over a room's or a pocket's air or a ship room, the
      * highest surface under the cut. {@code Integer.MIN_VALUE} where no plane is drawn.
      */
+    /**
+     * The block row the open surface tops off, as rain sees it: {@link Integer#MIN_VALUE} when there is
+     * nothing there to land on -- the plane is not drawn, or flipFog has put the murk overhead, where it
+     * is a ceiling rather than a floor.
+     */
+    private static int planeTop(net.minecraft.world.level.Level level) {
+        if (!Config.dimensionEnabled(level) || !Config.RENDER_PLANE.getAsBoolean() || Config.synced(Config.FLIP_FOG)) {
+            return Integer.MIN_VALUE;
+        }
+        return (int) Math.ceil(MurkField.openSurface(level));
+    }
+
     public static int rainTop(net.minecraft.world.level.Level level, int x, int z) {
-        int plane = Config.planeSurfaceY(level);
+        int plane = planeTop(level);
         if (plane == Integer.MIN_VALUE) {
             return plane;
         }

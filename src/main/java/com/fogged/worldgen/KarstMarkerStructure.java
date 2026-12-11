@@ -63,7 +63,7 @@ public class KarstMarkerStructure extends Structure {
         int range = (SEARCH_CHUNKS + 1) * 16;
         BlockPos spawn = KarstPillarsFeature.spawnAnchor(context.seed(), context.randomState().sampler());
         BlockPos tower = KarstPillarsFeature.findNearest(context.seed(), spawn, centreX, centreZ, range,
-                Config.maxBreathHeight(), context.heightAccessor().getMinBuildHeight(),
+                com.fogged.murk.MurkSchedule.peakHeight(), context.heightAccessor().getMinBuildHeight(),
                 context.heightAccessor().getMaxBuildHeight(), kind);
         if (tower == null) {
             return Optional.empty();
