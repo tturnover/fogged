@@ -265,7 +265,7 @@ public final class SableBuoyancy {
             pose.transformPosition(point, world);
             // Down a well a fog_clearing block holds open the murk's top is the well's floor: the air in
             // it holds nothing up.
-            double depth = Math.min(surfaceY, MurkField.surface(sub.getLevel(), world.x, world.z)) - world.y;
+            double depth = MurkField.surface(sub.getLevel(), world.x, world.z) - world.y; // never over the open surface
             if (depth <= 0.0) {
                 continue;
             }
@@ -473,7 +473,7 @@ public final class SableBuoyancy {
             }
             for (int i = 0; i < hull.size; i++) {
                 pose.transformPosition(new Vector3d(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5), world);
-                double depth = Math.min(surfaceY, MurkField.surface(server.getLevel(), world.x, world.z)) - world.y;
+                double depth = MurkField.surface(server.getLevel(), world.x, world.z) - world.y;
                 cell.set(hull.x[i], hull.y[i], hull.z[i]);
                 boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell);
                 StringBuilder faces = new StringBuilder();
