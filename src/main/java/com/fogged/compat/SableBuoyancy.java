@@ -193,7 +193,7 @@ public final class SableBuoyancy {
     }
 
     private static void prePhysicsTick(SubLevelPhysicsSystem system, double timeStep) {
-        if (!Config.SABLE_BUOYANCY.get() || Config.synced(Config.FLIP_FOG)) {
+        if (!Config.SABLE_BUOYANCY.get()) { // flipFog only draws the fog over: the murk still holds ships up
             return;
         }
         Level level = system.getLevel();

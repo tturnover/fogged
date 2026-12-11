@@ -121,22 +121,20 @@ public class FogEscapeGoal extends Goal {
         return true;
     }
 
-    // No sphere in reach: run for the surface. That is normally above the mob, but flipFog
-    // puts the murk on the upper side instead, and then the way out is down -- so the direction comes
-    // from the config rather than being baked in as a climb.
+    // No sphere or zone in reach: climb for the surface. Always up -- the murk a mob chokes on is under
+    // the surface whichever side flipFog draws the fog on (MurkField.breathing).
     //
     // Vanilla's random-position sampling already respects the mob's navigator, so keeping the sample
     // furthest that way walks land mobs out a leg at a time while swimmers and fliers go straight --
     // without this mod having to know how any of them move.
     private boolean towardsSurface() {
-        boolean up = !Config.synced(Config.FLIP_FOG);
         Vec3 best = null;
         for (int i = 0; i < SEARCH_SAMPLES; i++) {
             Vec3 candidate = DefaultRandomPos.getPos(mob, SEARCH_RADIUS, SEARCH_HEIGHT);
-            if (candidate == null || !leavesMurk(candidate.y, up)) {
+            if (candidate == null || candidate.y <= mob.getY() + 0.5) {
                 continue;
             }
-            if (best == null || (up ? candidate.y > best.y : candidate.y < best.y)) {
+            if (best == null || candidate.y > best.y) {
                 best = candidate;
             }
         }
@@ -147,9 +145,5 @@ public class FogEscapeGoal extends Goal {
         posY = best.y;
         posZ = best.z;
         return true;
-    }
-
-    private boolean leavesMurk(double y, boolean up) {
-        return up ? y > mob.getY() + 0.5 : y < mob.getY() - 0.5;
     }
 }

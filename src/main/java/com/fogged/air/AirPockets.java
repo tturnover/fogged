@@ -152,9 +152,11 @@ public final class AirPockets {
     private static final int MOVING_RECHECK = 20;
     private static final double EPS = 1.0E-6;
 
-    // Whether the murk has a surface here that weighs on air and traps it.
+    // Whether the murk has a surface here that weighs on air and traps it. flipFog only draws the fog on
+    // the other side; the murk a player chokes on is under the surface all the same, and so is the air
+    // that keeps them breathing.
     private static boolean fogged(Level level) {
-        return Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+        return Config.dimensionEnabled(level);
     }
 
     // Whether the rising murk traps air on its own here.
