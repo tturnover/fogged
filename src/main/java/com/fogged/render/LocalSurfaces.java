@@ -72,7 +72,9 @@ final class LocalSurfaces {
             if (f.isEmpty() && sd.isEmpty()) {
                 continue;
             }
-            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
+            double level = ShipRooms.levelLine(f, sd, toWorld);
+            double faceY = !Double.isNaN(level) ? level
+                    : f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
                     : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
             boolean under = cam.y < faceY;
             FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
@@ -86,7 +88,7 @@ final class LocalSurfaces {
             shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
             RenderSystem.setShaderColor(plane[0], plane[1], plane[2], 1.0F);
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            shipFaces(bb, f, toWorld, cam, false);
+            shipFaces(bb, f, toWorld, cam, false, level);
             if (AutoPilot.skip("redsides") && !sd.isEmpty()) {
                 if (!f.isEmpty()) {
                     BufferUploader.drawWithShader(bb.buildOrThrow());
@@ -94,7 +96,7 @@ final class LocalSurfaces {
                 RenderSystem.setShaderColor(1.0F, 0.0F, 0.0F, 1.0F);
                 bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             }
-            shipSides(bb, sd, toWorld, cam, false);
+            shipSides(bb, sd, toWorld, cam, false, level);
             sideDepth(true);
             BufferUploader.drawWithShader(bb.buildOrThrow());
             sideDepth(false);
@@ -152,8 +154,10 @@ final class LocalSurfaces {
     // block in the vertex colour's red and green and the neighbour bits in its alpha; the pack path, as
     // roomFaces, points the UVs off the foam map.
     static void shipFaces(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList faces,
-            org.joml.Matrix4d toWorld, Vec3 cam, boolean pack) {
+            org.joml.Matrix4d toWorld, Vec3 cam, boolean pack, double level) {
         float[][] corners = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };
+        // `level`: a tilted ship's room has every face at its level line (ShipRooms.levelLine), not on
+        // its block; NaN for one near enough level.
         // Which blocks round each face, two out every way, are wall -- no face of its at the same height --
         // in 24 bits over red, green and alpha (blue 0: a face, not a side): the shader takes the true
         // distance to the nearest from them, so the foam rings the room's walls as the open surface rings
@@ -181,6 +185,9 @@ final class LocalSurfaces {
                 // In doubles: the plot is tens of millions of blocks out, where a float cannot tell x
                 // from x + 1, and the face came out with no area.
                 org.joml.Vector3d w = ShipRooms.world(toWorld, x + (double) c[0], y + MurkSurfaces.LIFT, z + (double) c[1]);
+                if (!Double.isNaN(level)) {
+                    w.y = level + MurkSurfaces.LIFT;
+                }
                 float px = (float) (w.x - cam.x), py = (float) (w.y - cam.y), pz = (float) (w.z - cam.z);
                 if (pack) {
                     bb.addVertex(px, py, pz).setUv(-1.0F, -1.0F).setColor(1.0F, 1.0F, 1.0F, 1.0F);
@@ -218,12 +225,29 @@ final class LocalSurfaces {
     // faces: the corner's place across the side and down it in the vertex colour, so the foam rings the
     // ends it has no side next to.
     static void shipSides(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList sides,
-            org.joml.Matrix4d toWorld, Vec3 cam, boolean pack) {
+            org.joml.Matrix4d toWorld, Vec3 cam, boolean pack, double level) {
         float[][] corners = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };
         org.joml.Vector3d w = new org.joml.Vector3d();
+        // A tilted ship's room: its sides are only the steps of its faces' staircase, the line being
+        // level (ShipRooms.levelLine). Each is laid flat at the line instead -- where it fills the
+        // strip the step's slant leaves between two levelled faces -- and drawn as a face, with no
+        // walls round it, rather than standing.
         for (int i = 0; i < sides.size(); i += 5) {
             int x = sides.getInt(i), y = sides.getInt(i + 1), z = sides.getInt(i + 2), d = sides.getInt(i + 3);
             float a = (sides.getInt(i + 4) & 255) / 255.0F;
+            if (!Double.isNaN(level)) {
+                for (float[] c : corners) {
+                    ShipRooms.sideCorner(x, y, z, d, c[0], c[1], 0.0, w);
+                    toWorld.transformPosition(w);
+                    float px = (float) (w.x - cam.x), py = (float) (level + MurkSurfaces.LIFT - cam.y), pz = (float) (w.z - cam.z);
+                    if (pack) {
+                        bb.addVertex(px, py, pz).setUv(-1.0F, -1.0F).setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    } else {
+                        bb.addVertex(px, py, pz).setColor(0.0F, 0.0F, 0.0F, 0.0F);
+                    }
+                }
+                continue;
+            }
             for (float[] c : corners) {
                 // On the wall: drawn pulled toward the camera (sideDepth), so it never fights the block's face.
                 ShipRooms.sideCorner(x, y, z, d, c[0], c[1], 0.0, w);

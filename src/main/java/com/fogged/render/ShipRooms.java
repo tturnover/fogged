@@ -534,6 +534,36 @@ public final class ShipRooms {
     }
 
     /** The world point a plot point of {@code ship} is at, through {@code toWorld}. */
+    /** A ship's up leaning further from the world's than this (cos of ~3 degrees) draws its rooms' air lines level. */
+    private static final double LEVEL_COS = 0.9986;
+
+    /**
+     * The world height a tilted ship room's air line lies at, or NaN for a ship near enough level that
+     * its blocks' faces are the line. A room's air holds above one height of the world (AirFill orders
+     * a ship's cells by their world height), so under a tilted ship the murk's top inside it is level,
+     * as in a bell -- while the room's faces and sides, on the ship's grid, came out as a staircase
+     * whose every step stood as a sheet of murk inside the room. The line is the lowest of the faces'
+     * whole-block world heights (their centres', as the fill takes them), where an untilted room's
+     * faces lie. {@code faces} in fours, {@code sides} in fives, either may be empty.
+     */
+    static double levelLine(IntArrayList faces, IntArrayList sides, Matrix4d toWorld) {
+        Vector3d up = toWorld.transformDirection(new Vector3d(0.0, 1.0, 0.0)).normalize();
+        if (up.y >= LEVEL_COS || faces.isEmpty() && sides.isEmpty()) {
+            return Double.NaN;
+        }
+        double line = Double.POSITIVE_INFINITY;
+        Vector3d w = new Vector3d();
+        for (int i = 0; i < faces.size(); i += 4) {
+            toWorld.transformPosition(faces.getInt(i) + 0.5, faces.getInt(i + 1) + 0.5, faces.getInt(i + 2) + 0.5, w);
+            line = Math.min(line, Math.floor(w.y));
+        }
+        for (int i = 0; i < sides.size(); i += 5) {
+            toWorld.transformPosition(sides.getInt(i) + 0.5, sides.getInt(i + 1) + 0.5, sides.getInt(i + 2) + 0.5, w);
+            line = Math.min(line, Math.floor(w.y));
+        }
+        return line;
+    }
+
     static Vector3d world(Matrix4d toWorld, double x, double y, double z) {
         return toWorld.transformPosition(new Vector3d(x, y, z));
     }

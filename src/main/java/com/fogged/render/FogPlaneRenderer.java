@@ -584,13 +584,15 @@ public class FogPlaneRenderer {
             if (f.isEmpty() && sd.isEmpty()) {
                 continue;
             }
-            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
+            double level = ShipRooms.levelLine(f, sd, toWorld); // a tilted ship's: see there
+            double faceY = !Double.isNaN(level) ? level
+                    : f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
                     : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
             boolean under = cam.y < faceY;
             int shipHoles = softEdges ? EntityHoles.gather(mc.level, cam, faceY) : 0;
             BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            LocalSurfaces.shipFaces(rb, f, toWorld, cam, true);
-            LocalSurfaces.shipSides(rb, sd, toWorld, cam, true);
+            LocalSurfaces.shipFaces(rb, f, toWorld, cam, true, level);
+            LocalSurfaces.shipSides(rb, sd, toWorld, cam, true, level);
             IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
                     program -> packUniforms(program, cam, ax, az, fadeStart, fadeEnd, nd, pixelSize, under, shipHoles,
                             depthValid, false));
