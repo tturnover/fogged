@@ -118,7 +118,7 @@ public final class SequenceRules {
                             partTags.add(tag);
                         }
                     } else if (!id.isEmpty()) {
-                        globs.add(Config.idGlob(Config.withNamespace(id)));
+                        globs.add(RuleEntries.idGlob(RuleEntries.withNamespace(id)));
                     }
                 }
                 Set<Block> matched = ScourRules.matchingBlocks(globs);
@@ -134,7 +134,7 @@ public final class SequenceRules {
                 Item toItem = null;
                 Optional<String> to = raw.to().map(String::trim).filter(s -> !s.isEmpty());
                 if (to.isPresent()) {
-                    String id = Config.withNamespace(to.get());
+                    String id = RuleEntries.withNamespace(to.get());
                     toBlock = ScourRules.block(id);
                     toItem = toBlock == null ? ScourRules.item(id) : null;
                     if (toBlock == null && toItem == null) {

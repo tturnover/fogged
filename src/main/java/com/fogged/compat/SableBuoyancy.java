@@ -1,5 +1,6 @@
 package com.fogged.compat;
 
+import com.fogged.murk.RuleEntries;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
@@ -104,7 +105,7 @@ public final class SableBuoyancy {
         Map<Pattern, List<Lift>> globs = new LinkedHashMap<>();
         List<FloatTag> tags = new ArrayList<>();
         for (String entry : raw) {
-            Config.FloatBlock parsed = Config.parseFloatBlock(entry);
+            RuleEntries.FloatBlock parsed = RuleEntries.parseFloatBlock(entry);
             if (parsed == null) {
                 Fogged.LOGGER.warn("Fogged: ignoring malformed sableFloatBlocks entry \"{}\" -- expected "
                         + "\"block[=strength]\".", entry);
@@ -117,7 +118,7 @@ public final class SableBuoyancy {
                     tags.add(new FloatTag(TagKey.create(Registries.BLOCK, key), lift));
                 }
             } else {
-                globs.computeIfAbsent(Config.idGlob(parsed.id()), g -> new ArrayList<>()).add(lift);
+                globs.computeIfAbsent(RuleEntries.idGlob(parsed.id()), g -> new ArrayList<>()).add(lift);
             }
         }
         Map<Block, List<Lift>> blocks = new HashMap<>();

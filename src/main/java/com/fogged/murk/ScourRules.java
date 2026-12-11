@@ -399,7 +399,7 @@ public final class ScourRules {
                     tags.add(tag);
                 }
             } else {
-                patterns.add(Config.idGlob(Config.withNamespace(s)));
+                patterns.add(RuleEntries.idGlob(RuleEntries.withNamespace(s)));
             }
         }
         scouredTags = List.copyOf(tags);
@@ -418,10 +418,10 @@ public final class ScourRules {
         List<MurkSequenceRecipe> sequences = new ArrayList<>();
 
         for (String entry : raw) {
-            if (Config.isSequence(entry)) {
+            if (RuleEntries.isSequence(entry)) {
                 // A '+' line is a column of blocks, not one block: it goes to the sequences, which keep
                 // the config-first order this list is built in.
-                MurkSequenceRecipe sequence = Config.parseSequence(entry);
+                MurkSequenceRecipe sequence = RuleEntries.parseSequence(entry);
                 if (sequence == null) {
                     Fogged.LOGGER.warn("Fogged: ignoring malformed transforms entry \"{}\" -- expected "
                             + "\"a+b[+...]=x+y[+...] [@depth] [!silent]\", one target per block.", entry);
@@ -430,7 +430,7 @@ public final class ScourRules {
                 }
                 continue;
             }
-            Config.Transform parsed = Config.parseTransform(entry);
+            RuleEntries.Transform parsed = RuleEntries.parseTransform(entry);
             if (parsed == null) {
                 Fogged.LOGGER.warn("Fogged: ignoring malformed transforms entry \"{}\" -- expected "
                         + "\"[count] from=[count] to [@depth] [!silent]\".", entry);
@@ -478,7 +478,7 @@ public final class ScourRules {
                     }
                     continue;
                 }
-                Pattern glob = Config.idGlob(from);
+                Pattern glob = RuleEntries.idGlob(from);
                 if (forPlaced) {
                     for (Block block : matchingBlocks(List.of(glob))) {
                         blocks.putIfAbsent(block, rule);
@@ -554,7 +554,7 @@ public final class ScourRules {
     // A tag is never resolved against a registry here: it may be empty, or not exist at all, until a
     // datapack says otherwise, and that can change on a reload without the config changing.
     static TagKey<Block> blockTag(String id) {
-        ResourceLocation key = ResourceLocation.tryParse(Config.withNamespace(id));
+        ResourceLocation key = ResourceLocation.tryParse(RuleEntries.withNamespace(id));
         if (key == null) {
             Fogged.LOGGER.warn("Fogged: ignoring \"#{}\" -- not a valid tag id.", id);
             return null;
@@ -563,7 +563,7 @@ public final class ScourRules {
     }
 
     private static TagKey<Item> itemTag(String id) {
-        ResourceLocation key = ResourceLocation.tryParse(Config.withNamespace(id));
+        ResourceLocation key = ResourceLocation.tryParse(RuleEntries.withNamespace(id));
         return key == null ? null : TagKey.create(Registries.ITEM, key);
     }
 }

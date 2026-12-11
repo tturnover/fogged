@@ -80,14 +80,14 @@ public final class FogSnuff {
                 continue;
             }
             if (s.startsWith("#")) {
-                ResourceLocation key = ResourceLocation.tryParse(Config.withNamespace(s.substring(1)));
+                ResourceLocation key = ResourceLocation.tryParse(RuleEntries.withNamespace(s.substring(1)));
                 if (key == null) {
                     Fogged.LOGGER.warn("Fogged: ignoring \"{}\" in snuffedDevices -- not a valid tag id.", s);
                     continue;
                 }
                 tags.add(TagKey.create(Registries.BLOCK, key));
             } else {
-                patterns.add(Config.idGlob(Config.withNamespace(s)));
+                patterns.add(RuleEntries.idGlob(RuleEntries.withNamespace(s)));
             }
         }
         Set<Block> found = new HashSet<>();
