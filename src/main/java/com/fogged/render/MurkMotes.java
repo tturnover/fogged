@@ -22,7 +22,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /**
  * Specks adrift inside the murk: the same {@code fogged:puff} the nozzle filter breathes out
  * ({@code NozzleFilterBlockEntity}), cast into the air around the camera while it is on the murk side,
- * so being under the boundary reads as being inside something rather than as a colour over the lens.
+ * so being under the surface reads as being inside something rather than as a colour over the lens.
  *
  * <p>Client only, and purely decorative -- nothing here is sent anywhere or affects the world.
  *
@@ -80,7 +80,7 @@ public final class MurkMotes {
             double x = cam.x + dx;
             double y = cam.y + dy;
             double z = cam.z + dz;
-            // The box reaches past the boundary near it, so each speck is checked rather than the
+            // The box reaches past the surface near it, so each speck is checked rather than the
             // camera alone: none of them hangs in clear air above the surface.
             if (!MurkField.foggedView(level, x, y, z)) {
                 continue;

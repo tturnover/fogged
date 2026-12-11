@@ -25,8 +25,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Skip the vanilla sky/rain/cloud passes while the camera is on the fogged side of the breathing
-// boundary, so none of them show through the murk under the separation plane. The plane writes depth
+// Skip the vanilla sky/rain/cloud passes while the camera is on the fogged side of the murk's
+// surface, so none of them show through the murk under the separation plane. The plane writes depth
 // and hides things behind it, but sky/weather/clouds rendered between the camera and the plane (i.e.
 // inside the murk when you are below) are in front of it and would otherwise still render.
 //
@@ -123,7 +123,7 @@ public class LevelRendererMixin {
                 : found;
     }
 
-    // Hide clouds while submerged: they sit far above the boundary and would otherwise shine through the
+    // Hide clouds while submerged: they sit far above the surface and would otherwise shine through the
     // plane's faded rim, breaking the "opaque ceiling" read. Cancelling the render (rather than toggling
     // the player's live Clouds option, as an earlier version of this mod did in FogModifier) never
     // touches user settings and needs no restore-on-exit handling. Only CallbackInfo is captured (not

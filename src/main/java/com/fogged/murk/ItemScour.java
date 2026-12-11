@@ -32,7 +32,7 @@ public final class ItemScour {
     private ItemScour() {}
 
     // An item entity is checked this often rather than every tick: nothing about a stack lying on the
-    // floor changes in between, and the boundary itself moves in whole blocks over minutes.
+    // floor changes in between, and the surface itself moves in whole blocks over minutes.
     private static final int CHECK_INTERVAL = 20;
 
     // Ticks left before a stack the murk has taken hold of turns, kept on the entity (see FogScour for
@@ -49,7 +49,7 @@ public final class ItemScour {
             return;
         }
         CompoundTag data = item.getPersistentData();
-        // A stack lying in a filter's air is left alone, as one above the boundary is -- and one
+        // A stack lying in a filter's air is left alone, as one above the surface is -- and one
         // already counting down lets go the moment the air reaches it.
         boolean inMurk = MurkField.inMurk(level, item.position());
         if (data.contains(PENDING)) {

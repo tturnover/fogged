@@ -262,7 +262,7 @@ public final class FogSnuff {
      * True when {@code pos} holds a listed device whose redstone input the fog cuts (see
      * {@link com.fogged.mixin.SignalGetterMixin}). A burner fed by a signal rather than by fuel has
      * nothing to take away, so cutting its input is what keeps it off -- and it picks the signal back up
-     * once the boundary rises past it.
+     * once the surface rises past it.
      */
     public static boolean isolated(SignalGetter getter, BlockPos pos) {
         return getter instanceof Level level && snuffedAt(level, pos);

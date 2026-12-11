@@ -28,8 +28,8 @@ public final class WaterProxies {
     /** Boxes drawn last frame, for the debug overlay. */
     public static int lastBoxes;
 
-    // Add the water crossing the boundary to the depth snapshot: every column the waterline map found
-    // crossing liquid in at the boundary row (a stream, or standing water open to the air -- see
+    // Add the water crossing the surface to the depth snapshot: every column the waterline map found
+    // crossing liquid in at the surface row (a stream, or standing water open to the air -- see
     // WaterlineMap), within reach of the camera, as one depth-only box per liquid block a few rows
     // either side of the surface -- the rows the soft edge can see. Drawn
     // straight into the snapshot's target, depth-tested against what it already holds, so the live
@@ -41,9 +41,9 @@ public final class WaterProxies {
     // current is a ramp and not a stair -- and a fall is the full block. Anything else the soft edge
     // reads as a step the water does not have, and lets the murk show at the mismatch.
     private static final int WATER_PROXY_RANGE = 48;  // blocks from the camera, horizontally
-    private static final int WATER_PROXY_ROWS = 4;    // rows either side of the boundary row
+    private static final int WATER_PROXY_ROWS = 4;    // rows either side of the surface row
 
-    static void draw(Minecraft mc, Matrix4f view, Vec3 cam, int boundaryY) {
+    static void draw(Minecraft mc, Matrix4f view, Vec3 cam, int surfaceRow) {
         int count = WaterlineMap.flowingColumnCount();
         if (count == 0 || !SceneDepth.SCENE.beginOverlay()) {
             return;
@@ -57,7 +57,7 @@ public final class WaterProxies {
             if (Math.abs(bx + 0.5 - cam.x) > WATER_PROXY_RANGE || Math.abs(bz + 0.5 - cam.z) > WATER_PROXY_RANGE) {
                 continue;
             }
-            for (int by = boundaryY - WATER_PROXY_ROWS; by <= boundaryY + WATER_PROXY_ROWS; by++) {
+            for (int by = surfaceRow - WATER_PROXY_ROWS; by <= surfaceRow + WATER_PROXY_ROWS; by++) {
                 pos.set(bx, by, bz);
                 FluidState fluid = mc.level.getFluidState(pos);
                 if (fluid.isEmpty()) {

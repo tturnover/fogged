@@ -172,7 +172,7 @@ public class FoggedJeiPlugin implements IModPlugin {
     }
 
     // Input, the mark, output -- the mark being the mod's own drawing of what happens: a block passing
-    // down through the boundary and coming out the other side changed. It carries its own arrow, so
+    // down through the surface and coming out the other side changed. It carries its own arrow, so
     // JEI's horizontal one would only say the same thing twice.
     private static class MurkTransformCategory extends AbstractRecipeCategory<MurkTransform> {
         private static final ResourceLocation MARK_TEXTURE =
@@ -212,7 +212,7 @@ public class FoggedJeiPlugin implements IModPlugin {
         private static final int OUT_X = MARK_X + MARK_W + PAD + 5;     // +5: the 26x26 frame's inset
 
         // The depth mark: the arrow is 6x8 and the number sits beside it on the same rows. It goes in
-        // the empty quarter of the mark itself -- under the boundary line, left of the falling arrow --
+        // the empty quarter of the mark itself -- under the surface line, left of the falling arrow --
         // rather than in the corner of the category, so it reads as part of the picture: this far below
         // that line. Nothing is drawn there by the art, so nothing is covered.
         private static final int DEPTH_X = MARK_X;

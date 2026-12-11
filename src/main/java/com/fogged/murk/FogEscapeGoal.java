@@ -14,7 +14,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 // Makes a mob caught in the murk run for air instead of standing there drowning: first for the nearest
-// nozzle-filter breathing sphere, and failing that away from the murk, towards the breathing boundary.
+// nozzle-filter breathing sphere, and failing that away from the murk, towards the surface.
 //
 // Deliberately an ordinary vanilla Goal on the mob's own goalSelector, driving the mob's own
 // PathNavigation, so it works for modded mobs (whatever navigator, speed or malus they use) and loses
@@ -24,15 +24,15 @@ import net.minecraft.world.phys.Vec3;
 public class FogEscapeGoal extends Goal {
 
     // How far out a drowning mob will notice a breathing sphere, in blocks. Beyond this it just runs
-    // for the boundary.
+    // for the surface.
     private static final double SPHERE_SEARCH = 48.0;
 
-    // Search box for the boundary run, in blocks -- the same order as vanilla panic, just taller so a
+    // Search box for the surface run, in blocks -- the same order as vanilla panic, just taller so a
     // leg of the run clears a cave ceiling's worth of terrain.
     private static final int SEARCH_RADIUS = 10;
     private static final int SEARCH_HEIGHT = 7;
 
-    // Candidate positions sampled per attempt; the one furthest towards the boundary wins. More samples
+    // Candidate positions sampled per attempt; the one furthest towards the surface wins. More samples
     // = a straighter run, at the cost of pathfinder probes for every suffocating mob.
     private static final int SEARCH_SAMPLES = 6;
 
@@ -70,14 +70,14 @@ public class FogEscapeGoal extends Goal {
         if (zone != null && (sphere == null || eyes.distanceToSqr(zone) < eyes.distanceToSqr(sphere))) {
             sphere = zone;
         }
-        boolean found = (sphere != null && aimAt(sphere)) || towardsBoundary();
+        boolean found = (sphere != null && aimAt(sphere)) || towardsSurface();
         nextSearchTick = mob.tickCount + (found ? LEG_INTERVAL : STUCK_INTERVAL);
         return found;
     }
 
     @Override
     public boolean canContinueToUse() {
-        // Stop the moment the mob can breathe again -- inside a sphere or back over the boundary -- so
+        // Stop the moment the mob can breathe again -- inside a sphere or back over the surface -- so
         // its normal goals take over there rather than seeing the escape run to its end.
         return drowning() && !mob.getNavigation().isDone();
     }
@@ -121,14 +121,14 @@ public class FogEscapeGoal extends Goal {
         return true;
     }
 
-    // No sphere in reach: run for the breathing boundary. That is normally above the mob, but flipFog
+    // No sphere in reach: run for the surface. That is normally above the mob, but flipFog
     // puts the murk on the upper side instead, and then the way out is down -- so the direction comes
     // from the config rather than being baked in as a climb.
     //
     // Vanilla's random-position sampling already respects the mob's navigator, so keeping the sample
     // furthest that way walks land mobs out a leg at a time while swimmers and fliers go straight --
     // without this mod having to know how any of them move.
-    private boolean towardsBoundary() {
+    private boolean towardsSurface() {
         boolean up = !Config.synced(Config.FLIP_FOG);
         Vec3 best = null;
         for (int i = 0; i < SEARCH_SAMPLES; i++) {

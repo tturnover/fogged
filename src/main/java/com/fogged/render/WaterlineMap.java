@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
 // A world-aligned "distance to the nearest waterline" map, centred on the camera. The grid is stored
 // at cellsPerBlock cells per block (sub-block resolution) so the foam contour is crisp on the
 // pixel grid. Each cell's red channel stores the distance (normalised by MAX_DIST blocks) to the
-// nearest solid block / boundary-crossing entity. The plane shader samples this to draw foam as a
+// nearest solid block / surface-crossing entity. The plane shader samples this to draw foam as a
 // stable ring on the water -- world-space, so it never cuts off with view angle.
 //
 // Two grids are kept: target[] is the freshly-computed distance field; shown[] eases toward it each
@@ -114,7 +114,7 @@ public final class WaterlineMap {
     private static int stampBoxCount;
     private static boolean stampOverflow;
     private static boolean lastStamped;
-    // World block X/Z of every column whose boundary-row block is liquid that CROSSES the surface, as
+    // World block X/Z of every column whose surface-row block is liquid that CROSSES the surface, as
     // of the last rescan: a fall, a current, or standing water with a side open to the air (a wall of
     // it, a fountain), as opposed to a pool the surface merely passes through. FogPlaneRenderer draws
     // these as depth-only boxes into the soft edge's depth snapshot, since water itself is drawn after
@@ -123,7 +123,7 @@ public final class WaterlineMap {
     private static int flowingColumnCount;
     private static int originX;           // world block X of the map's corner
     private static int originZ;           // world block Z of the map's corner
-    private static int lastBoundaryY = Integer.MIN_VALUE;
+    private static int lastSurfaceRow = Integer.MIN_VALUE;
     private static long lastRecomputeTick = Long.MIN_VALUE;
 
     // The rebuild of the block fields in flight, if any (see Rescan), and the buffers the last one
@@ -153,7 +153,7 @@ public final class WaterlineMap {
         final int generation;
         final int originX;
         final int originZ;
-        final int boundaryY;
+        final int surfaceRow;
         final double surfaceY;
         final double band;
         final float foamWidth;
@@ -174,12 +174,12 @@ public final class WaterlineMap {
         Future<?> chamfer;    // set once the scan is done and the transform is on the worker
         double chamferMs;
 
-        Rescan(Rescan buffers, int generation, int originX, int originZ, int boundaryY,
+        Rescan(Rescan buffers, int generation, int originX, int originZ, int surfaceRow,
                 double surfaceY, double band, float foamWidth) {
             this.generation = generation;
             this.originX = originX;
             this.originZ = originZ;
-            this.boundaryY = boundaryY;
+            this.surfaceRow = surfaceRow;
             this.surfaceY = surfaceY;
             this.band = band;
             this.foamWidth = foamWidth;
@@ -211,7 +211,7 @@ public final class WaterlineMap {
             this.generation = -1;
             this.originX = 0;
             this.originZ = 0;
-            this.boundaryY = 0;
+            this.surfaceRow = 0;
             this.surfaceY = 0.0;
             this.band = 0.0;
             this.foamWidth = 0.0F;
@@ -349,7 +349,7 @@ public final class WaterlineMap {
         return size;
     }
 
-    /** Columns of flowing liquid crossing the boundary as of the last rescan; see {@link #flowingColumnX}. */
+    /** Columns of flowing liquid crossing the surface as of the last rescan; see {@link #flowingColumnX}. */
     public static int flowingColumnCount() {
         return flowingColumnCount;
     }
@@ -381,7 +381,7 @@ public final class WaterlineMap {
     // for the baked colour map alongside (see foamColorTexture).
     private static int lastWellsVersion = Integer.MIN_VALUE;
 
-    public static void update(Level level, Vec3 camPos, int boundaryY, int mapBlocks, boolean wantFoamColor) {
+    public static void update(Level level, Vec3 camPos, int surfaceRow, int mapBlocks, boolean wantFoamColor) {
         // The surface's own fractional height: the block row alone is up to a block away from it, and
         // the foam band is measured in half blocks (see bandSeedCells).
         double surfaceY = MurkField.openSurface(level);
@@ -429,18 +429,18 @@ public final class WaterlineMap {
         // scan a stripe of the one in flight -- one step of each per tick.
         boolean recomputed = newTick && adoptRescan();
         if (newTick) {
-            // A moved boundary is a new world for the scan: whatever was in flight is seeding the old
+            // A moved surface is a new world for the scan: whatever was in flight is seeding the old
             // row, so it is dropped and a fresh one started at once.
             // So is a change to the wells: their floors are surface the scan reads at its own height.
             boolean wellsMoved = MurkSurfaces.version() != lastWellsVersion;
-            if ((boundaryY != lastBoundaryY || wellsMoved) && rescan != null) {
+            if ((surfaceRow != lastSurfaceRow || wellsMoved) && rescan != null) {
                 rescan = null;
             }
-            if (rescan == null && (boundaryY != lastBoundaryY || wellsMoved || tick - lastRecomputeTick >= RECOMPUTE_INTERVAL)) {
-                lastBoundaryY = boundaryY;
+            if (rescan == null && (surfaceRow != lastSurfaceRow || wellsMoved || tick - lastRecomputeTick >= RECOMPUTE_INTERVAL)) {
+                lastSurfaceRow = surfaceRow;
                 lastWellsVersion = MurkSurfaces.version();
                 lastRecomputeTick = tick;
-                rescan = new Rescan(spare, ++generation, cx, cz, boundaryY, surfaceY, foamBand(),
+                rescan = new Rescan(spare, ++generation, cx, cz, surfaceRow, surfaceY, foamBand(),
                         (float) (double) Config.FOAM_WIDTH.get());
                 spare = null;
                 lastReseedMs = 0.0;
@@ -461,7 +461,7 @@ public final class WaterlineMap {
             // Whatever moves is re-stamped every tick, so a boat's ring keeps up with it rather than
             // waiting on the block rescan's cadence above.
             long t0 = System.nanoTime();
-            boolean restamped = restampDynamic(level, boundaryY, surfaceY, foamBand());
+            boolean restamped = restampDynamic(level, surfaceRow, surfaceY, foamBand());
             long t1 = System.nanoTime();
             long elapsed = lastTick == Long.MIN_VALUE ? 1 : Math.max(1, tick - lastTick);
             float step = EASE_CELLS_PER_TICK * elapsed;
@@ -497,7 +497,7 @@ public final class WaterlineMap {
                 foamColorDirty = false;
             }
             if (newTick) {
-                FoamSpray.emit(level, camPos, boundaryY);
+                FoamSpray.emit(level, camPos, surfaceRow);
             }
         }
         if (foamColorDirty) {
@@ -671,7 +671,7 @@ public final class WaterlineMap {
         // or a pocket's surface, or the open surface (MurkSurfaces) -- so the foam rings what
         // crosses each of them as it does the open surface.
         final double surfaceY = MurkSurfaces.at(job.originX + bx + 0.5, job.originZ + bz + 0.5, MurkSurfaces.eyeY(), job.surfaceY);
-        final int boundaryY = surfaceY == job.surfaceY ? job.boundaryY : MurkSurfaces.row(surfaceY);
+        final int surfaceRow = surfaceY == job.surfaceY ? job.surfaceRow : MurkSurfaces.row(surfaceY);
         final double band = job.band;
         final float foamWidth = job.foamWidth;
         int x0 = bx * C;
@@ -679,7 +679,7 @@ public final class WaterlineMap {
         int x1 = x0 + C - 1;
         int z1 = z0 + C - 1;
 
-        pos.set(job.originX + bx, boundaryY, job.originZ + bz);
+        pos.set(job.originX + bx, surfaceRow, job.originZ + bz);
         BlockState state = level.getBlockState(pos);
         var fluid = state.getFluidState();
         boolean solid = state.blocksMotion();
@@ -705,7 +705,7 @@ public final class WaterlineMap {
         // so the two rows touching its own are at different distances from it and a reach wide enough
         // for both has to see both.
         for (int y = bandLow(surfaceY, band); y <= bandHigh(surfaceY, band); y++) {
-            if (y == boundaryY) {
+            if (y == surfaceRow) {
                 continue; // the row the surface runs through, already seeded above at full strength
             }
             float seed = bandSeedCells(rowGap(surfaceY, y), band, foamWidth);
@@ -736,7 +736,7 @@ public final class WaterlineMap {
 
     // Standing (source) water with a side open to the air: a wall or column of it standing in the
     // open crosses the surface like a block does, where a pool's water only meets more water or the
-    // shore that already rings it. Checked against the four horizontal neighbours at the boundary row.
+    // shore that already rings it. Checked against the four horizontal neighbours at the surface row.
     private static boolean standingWaterCrossing(Level level, BlockPos.MutableBlockPos pos, BlockState state) {
         var fluid = state.getFluidState();
         if (fluid.isEmpty() || !fluid.isSource()) {
@@ -791,15 +791,15 @@ public final class WaterlineMap {
      * <p>This used to happen inside the rescan, so a boat's ring only caught up every
      * RECOMPUTE_INTERVAL ticks and visibly stepped along behind anything moving at speed. Splitting it
      * out costs an arraycopy a tick, plus a chamfer around each stamp on the ticks where something is
-     * actually near the boundary -- with nothing crossing, there is nothing to do at all.
+     * actually near the surface -- with nothing crossing, there is nothing to do at all.
      *
      * <p>Restoring the block-only field is what un-stamps what moved off: it is exact, so nothing has
      * to be un-chamfered, and only the new seeds need relaxing back in.
      */
-    private static boolean restampDynamic(Level level, int boundaryY, double surfaceY, double band) {
+    private static boolean restampDynamic(Level level, int surfaceRow, double surfaceY, double band) {
         final int C = cellsPerBlock;
         double low = MurkSurfaces.lowestNear(originX + size * 0.5, originZ + size * 0.5, size * 0.5, surfaceY);
-        AABB area = new AABB(originX, Math.min(boundaryY, Mth.floor(low)) - 2.0, originZ, originX + size, boundaryY + 2.0,
+        AABB area = new AABB(originX, Math.min(surfaceRow, Mth.floor(low)) - 2.0, originZ, originX + size, surfaceRow + 2.0,
                 originZ + size);
         // Measured off the surface itself rather than off its block row, so the band is the same half
         // block above and below that the block seeds use -- the row is up to a block away from where
@@ -1396,7 +1396,7 @@ public final class WaterlineMap {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
 
-        lastBoundaryY = Integer.MIN_VALUE;
+        lastSurfaceRow = Integer.MIN_VALUE;
         lastRecomputeTick = Long.MIN_VALUE;
         lastTick = Long.MIN_VALUE;
     }

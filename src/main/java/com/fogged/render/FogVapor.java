@@ -99,7 +99,7 @@ public final class FogVapor {
         double timeSeconds = FogShaders.animTimeSeconds();
 
         // The depth snapshot the plane took this frame (see SceneDepth): the streams crossing the
-        // boundary in it, the plane not, so the mist fades against a fall the way the surface does
+        // surface in it, the plane not, so the mist fades against a fall the way the surface does
         // and never against the surface it rides on.
         SceneDepth depth = SceneDepth.SCENE;
 
@@ -115,7 +115,7 @@ public final class FogVapor {
     // surfaceY   : world Y of the visible plane surface
     // relY       : surfaceY - cam.y (camera-relative plane height)
     // fogFar     : distance at which the world fades out on the visible side (== plane PlaneFadeEnd)
-    // below      : camera on the fogged side of the boundary
+    // below      : camera on the fogged side of the surface
     // timeSeconds: smooth game time in seconds for the drift animation
     // depth      : the scene-depth snapshot for this copy's soft occlusion edge
     public static final GpuTimer gpu = new GpuTimer(); // the over-water copy only, for the debug HUD
@@ -285,7 +285,7 @@ public final class FogVapor {
             RenderSystem.setShaderFogEnd(dissolveEnd);
         }
 
-        // Equally-spaced flat planes from just above the boundary up to the configured height. Each is a
+        // Equally-spaced flat planes from just above the surface up to the configured height. Each is a
         // single big quad; the shader keeps it only where the noise field reaches that plane's rising
         // threshold (sampled at the plane's pixel resolution), so the planes nest into terraced steps.
         // Put the camera view into RenderSystem's modelview and emit raw camera-relative vertices, so
@@ -308,11 +308,11 @@ public final class FogVapor {
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         // Every sheet is emitted twice by default, mirrored through the surface: the mist clings to both
         // faces of the plane rather than only the one the camera happens to be on. It used to follow the
-        // camera, which meant the whole layer flipped across the boundary at the instant of a crossing --
+        // camera, which meant the whole layer flipped across the surface at the instant of a crossing --
         // the one moment both sides are in view at once. Whichever side is hidden is hidden by the
         // plane's own depth, so the pair costs a draw's worth of quads and nothing else.
         // The mist lies on the surface from the clear side, the way fog sits over water -- so which way
-        // that is flips with flipFog, which is what moves the murk to the other side of the boundary.
+        // that is flips with flipFog, which is what moves the murk to the other side of the surface.
         // Without this the mist stayed above a murk that had gone above it: inside the ceiling, where
         // there is nothing to see it, and absent from the open air below where it belongs.
         float clearSide = Config.synced(Config.FLIP_FOG) ? -1.0F : 1.0F;

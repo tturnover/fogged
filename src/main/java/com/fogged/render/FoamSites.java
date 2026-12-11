@@ -22,8 +22,8 @@ import net.minecraft.world.phys.Vec3;
 // closed neighbour -- exactly the block edge the painted foam ring is drawn around.
 //
 // Scanning is spread over ticks and each chunk is refreshed on a slow rotation, so nothing here is a
-// frame cost: a chunk's waterline only changes when someone builds at the boundary, or when the
-// boundary itself drifts a whole block, and the latter clears the cache outright.
+// frame cost: a chunk's waterline only changes when someone builds at the surface, or when the
+// surface itself drifts a whole block, and the latter clears the cache outright.
 public final class FoamSites {
 
     // How far out sites are kept, bounded by the render distance -- past that the chunks are not
@@ -46,7 +46,7 @@ public final class FoamSites {
 
     private static final Long2ObjectOpenHashMap<Sites> cache = new Long2ObjectOpenHashMap<>();
     private static final LongArrayList active = new LongArrayList();
-    private static int cachedBoundaryY = Integer.MIN_VALUE;
+    private static int cachedSurfaceRow = Integer.MIN_VALUE;
     // The rows the foam band covered when the cache was filled. The surface sits at a fractional height,
     // so these slide as it drifts inside its own row and change outright when the reach is edited -- and
     // a scan taken over a different set of rows is wrong everywhere, so it is thrown away.
@@ -66,22 +66,22 @@ public final class FoamSites {
      * Refresh part of the cache and throw this tick's foam. Called once per tick while the camera is
      * near the surface.
      */
-    static void tick(Level level, Vec3 cam, int boundaryY, double surfaceY, double band,
+    static void tick(Level level, Vec3 cam, int surfaceRow, double surfaceY, double band,
                      ParticleOptions foam, RandomSource rnd) {
         int low = WaterlineMap.bandLow(surfaceY, band);
         int high = WaterlineMap.bandHigh(surfaceY, band);
-        if (boundaryY != cachedBoundaryY || low != cachedBandLow || high != cachedBandHigh
+        if (surfaceRow != cachedSurfaceRow || low != cachedBandLow || high != cachedBandHigh
                 || MurkSurfaces.version() != cachedWellsVersion) {
-            // The boundary moved a whole block, or the band grew, shrank or slid onto another row:
+            // The surface moved a whole block, or the band grew, shrank or slid onto another row:
             // either way every cached waterline was taken over the wrong set of rows.
             cache.clear();
-            cachedBoundaryY = boundaryY;
+            cachedSurfaceRow = surfaceRow;
             cachedBandLow = low;
             cachedBandHigh = high;
             cachedWellsVersion = MurkSurfaces.version(); // a well's floor is surface the scan reads too
         }
         int reach = reach(level);
-        scanSome(level, cam, boundaryY, surfaceY, band, reach);
+        scanSome(level, cam, surfaceRow, surfaceY, band, reach);
         emit(level, cam, reach, surfaceY, foam, rnd);
     }
 
@@ -92,7 +92,7 @@ public final class FoamSites {
 
     // Walk the chunks in range, scanning the ones with no entry and refreshing the stalest of the rest,
     // a few per tick. Entries for chunks that have left the range are dropped so the map stays bounded.
-    private static void scanSome(Level level, Vec3 cam, int boundaryY, double surfaceY, double band,
+    private static void scanSome(Level level, Vec3 cam, int surfaceRow, double surfaceY, double band,
             int reach) {
         int chunkReach = (reach >> 4) + 1;
         int camChunkX = Mth.floor(cam.x) >> 4;
@@ -113,16 +113,16 @@ public final class FoamSites {
                 if (have != null && tick - have.scannedTick() < RESCAN_INTERVAL) {
                     continue;
                 }
-                if (scanChunk(level, key, boundaryY, surfaceY, band, tick)) {
+                if (scanChunk(level, key, surfaceRow, surfaceY, band, tick)) {
                     budget--;
                 }
             }
         }
     }
 
-    // Scan one chunk's boundary row. Returns false without spending budget when the chunk is not
+    // Scan one chunk's surface row. Returns false without spending budget when the chunk is not
     // loaded -- there is nothing to look at and no point coming back for it this tick.
-    private static boolean scanChunk(Level level, long key, int boundaryY, double surfaceY,
+    private static boolean scanChunk(Level level, long key, int surfaceRow, double surfaceY,
             double band, long tick) {
         int chunkX = ChunkPos.getX(key);
         int chunkZ = ChunkPos.getZ(key);
@@ -136,17 +136,17 @@ public final class FoamSites {
 
         // How strongly each column blocks the surface, over the chunk plus a one-block border so a
         // column on the chunk edge can see the neighbour it borders without a second lookup per side.
-        // 1 where the boundary row itself is closed, and the band row's lesser weight where only that
+        // 1 where the surface row itself is closed, and the band row's lesser weight where only that
         // is -- so something sitting just clear of the surface still rings it, just more faintly.
         float[] closed = new float[18 * 18];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int z = -1; z <= 16; z++) {
             for (int x = -1; x <= 16; x++) {
-                // The boundary row first, at full weight; then the rest of the band, and only while a
+                // The surface row first, at full weight; then the rest of the band, and only while a
                 // row could still raise the answer -- a full-weight hit ends the column outright.
                 // Each column at its own surface, as the foam map takes it (WaterlineMap.reseedColumn).
                 double sy = MurkSurfaces.at(baseX + x + 0.5, baseZ + z + 0.5, MurkSurfaces.eyeY(), surfaceY);
-                int by = sy == surfaceY ? boundaryY : MurkSurfaces.row(sy);
+                int by = sy == surfaceY ? surfaceRow : MurkSurfaces.row(sy);
                 float w = 0.0F;
                 for (int y = WaterlineMap.bandLow(sy, band); y <= WaterlineMap.bandHigh(sy, band) && w < 1.0F; y++) {
                     float rowWeight = y == by

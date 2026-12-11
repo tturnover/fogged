@@ -109,7 +109,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
 
         // Light the base plus the "waterline" (topmost submerged segment) -- a single lit ring marking the
         // fog level; when fully submerged the waterline is the tip.
-        // No boundary in this dimension: nothing is submerged, so the sweep below unlights the column.
+        // No murk in this dimension: nothing is submerged, so the sweep below unlights the column.
         boolean murk = com.fogged.Config.dimensionEnabled(level);
         Direction up = state.getValue(FogDetectorBlock.VERTICAL_DIRECTION);
         BlockPos waterline = null;

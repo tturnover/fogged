@@ -76,7 +76,7 @@ public final class SableBuoyancy {
 
     private static final Map<SubLevel, Hull> HULLS = new WeakHashMap<>();
 
-    // The surface each level's hulls were last floated against, so a step of the boundary can be told
+    // The surface each level's hulls were last floated against, so a step of the surface can be told
     // from the steady state.
     private static final Map<Level, Double> LAST_SURFACE = new WeakHashMap<>();
 
@@ -210,7 +210,7 @@ public final class SableBuoyancy {
         double surfaceY = MurkField.openSurface(level);
         Double last = LAST_SURFACE.put(level, surfaceY);
         // Rapier sleeps a hull once it settles, and Sable only wakes one when a force group jumps past
-        // its own threshold -- which a quarter-block step of the boundary does not reliably do. Left
+        // its own threshold -- which a quarter-block step of the surface does not reliably do. Left
         // asleep, the hull hangs at the old surface, so every one the step reaches is woken by hand.
         double reach = last == null || last == surfaceY ? Double.NaN : Math.max(last, surfaceY);
         for (SubLevel sub : container.getAllSubLevels()) {

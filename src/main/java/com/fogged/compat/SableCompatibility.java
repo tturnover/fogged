@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 // touched when Sable is actually loaded (see WaterlineMap), so the mod runs fine without Sable.
 //
 // Sable "sub-levels" are little worlds (ships, contraptions) positioned and rotated in the main world
-// by a physics pose. To make foam ring them where they cross the breathing boundary, we walk the map
+// by a physics pose. To make foam ring them where they cross the surface, we walk the map
 // cells under each sub-level's world footprint, transform that surface point into the sub-level's
 // local space, and stamp foam wherever a solid block sits there.
 public final class SableCompatibility {
@@ -447,7 +447,7 @@ public final class SableCompatibility {
         return false;
     }
 
-    /** Receives one boundary-crossing sub-level: a contact point on its waterline, and how far the
+    /** Receives one surface-crossing sub-level: a contact point on its waterline, and how far the
      *  whole sub-level moved this tick. */
     @FunctionalInterface
     public interface WakeSink {
@@ -538,7 +538,7 @@ public final class SableCompatibility {
         for (SubLevel sub : container.getAllSubLevels()) {
             BoundingBox3dc bb = sub.boundingBox();
             if (bb.maxY() < surfaceY - band || bb.minY() > surfaceY + band) {
-                continue; // not even within the band of the boundary, so it cannot be raising foam
+                continue; // not even within the band of the surface, so it cannot be raising foam
             }
             Pose3dc pose = sub.logicalPose();
             Vector3dc now = pose.position();
@@ -685,7 +685,7 @@ public final class SableCompatibility {
 
         for (SubLevel sub : container.getAllSubLevels()) {
             BoundingBox3dc bb = sub.boundingBox();
-            // Skip sub-levels that come nowhere near the boundary. Measured off the surface's own
+            // Skip sub-levels that come nowhere near the surface. Measured off the surface's own
             // height rather than off its block row, which sits up to a block away from it.
             if (bb.maxY() < lowestY - band || bb.minY() > surfaceY + band) {
                 continue;

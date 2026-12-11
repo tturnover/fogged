@@ -23,9 +23,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 /**
- * A look-alike of Create's backtank air indicator, drawn at our dry breathing boundary. Create's own
+ * A look-alike of Create's backtank air indicator, drawn at our dry surface. Create's own
  * diving-gear overlay (RemainingAirOverlay) bails whenever the eye is in air, so it never shows below
- * the boundary even though the backtank is feeding the player air server-side; {@link #onRenderGui}
+ * the surface even though the backtank is feeding the player air server-side; {@link #onRenderGui}
  * draws one in exactly that case. Vanilla's own air bubbles already show up on their own (they trigger
  * off {@code getAirSupply() < getMaxAirSupply()}, not off real water), so there is no need to draw
  * those. Reads the backtank's air via its registered data component, so there is no compile dependency
@@ -52,7 +52,7 @@ public final class CreateAirHud {
             return;
         }
         LocalPlayer player = mc.player;
-        if (player == null || player.isCreative() || !belowBoundaryInAir(player)) {
+        if (player == null || player.isCreative() || !losingAir(player)) {
             return;
         }
 
@@ -86,10 +86,10 @@ public final class CreateAirHud {
     }
 
     // Total backtank air the player is breathing from right now, or 0 if our indicator shouldn't show:
-    // not creative/spectator, eye in air (Create's own HUD covers real fluid), below the boundary, and
+    // not creative/spectator, eye in air (Create's own HUD covers real fluid), below the surface, and
     // wearing a Create diving helmet over a backtank that still has air.
     private static int feedingAir(LocalPlayer player) {
-        if (!belowBoundaryInAir(player) || !isDivingHelmet(player.getItemBySlot(EquipmentSlot.HEAD))) {
+        if (!losingAir(player) || !isDivingHelmet(player.getItemBySlot(EquipmentSlot.HEAD))) {
             return 0;
         }
         DataComponentType<?> airType = BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(BACKTANK_AIR_ID).orElse(null);
@@ -103,9 +103,9 @@ public final class CreateAirHud {
         return total;
     }
 
-    // True when the player is below the breathing boundary with the eye in air (our fake-underwater
+    // True when the player is below the surface with the eye in air (our fake-underwater
     // zone) -- where vanilla suppresses the air bar. Creative players are exempt.
-    private static boolean belowBoundaryInAir(LocalPlayer player) {
+    private static boolean losingAir(LocalPlayer player) {
         return player != null
                 && !player.isCreative()
                 && player.getEyeInFluidType().isAir()

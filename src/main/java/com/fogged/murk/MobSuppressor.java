@@ -35,7 +35,7 @@ public class MobSuppressor {
     // like one fleeing anything else, so mods that scale mob speed scale this too.
     private static final double ESCAPE_SPEED = 1.25;
 
-    // Block natural/structure/spawner spawns of non-allowed mobs on the fogged side of the boundary.
+    // Block natural/structure/spawner spawns of non-allowed mobs on the fogged side of the surface.
     @SubscribeEvent
     static void onFinalizeSpawn(FinalizeSpawnEvent event) {
         if (!Config.MOB_SUFFOCATION.get()) {
@@ -46,7 +46,7 @@ public class MobSuppressor {
         if (!MurkField.under(level, event.getX(), event.getY(), event.getZ()) || Config.mobAllowedUnderFog(mob.getType())) {
             return;
         }
-        // A sphere is breathable air, so it spawns like anywhere above the boundary -- the mob only
+        // A sphere is breathable air, so it spawns like anywhere above the surface -- the mob only
         // starts suffocating if it wanders out.
         if (Config.MOB_SPAWNS_IN_SPHERES.get()
                 && Shelter.isBreathable(level, new Vec3(event.getX(), event.getY(), event.getZ()))) {

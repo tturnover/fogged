@@ -40,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
 // DistantHorizonsCompatibility).
 //
 // The plane is drawn at DhApiBeforeFogRenderEvent. By then DH has laid down its opaque terrain and its
-// water and nothing else, with its framebuffer bound, so a quad at the boundary is depth-tested against
+// water and nothing else, with its framebuffer bound, so a quad at the surface is depth-tested against
 // the LODs by the same depth buffer they went into -- that test IS the cut at height, with no terrain
 // query and no second projection to reconcile. Everything DH does to LODs afterwards happens to the
 // plane as well, because to DH it is one more thing in the buffers: its fog reads the depth the plane

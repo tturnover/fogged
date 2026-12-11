@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.Block;
 public final class ModTags {
     private ModTags() {}
 
-    /** Blocks the murk takes out under the boundary -- the default of {@code scouredBlocks}. */
+    /** Blocks the murk takes out under the surface -- the default of {@code scouredBlocks}. */
     public static final TagKey<Block> SCOURED = blockTag("scoured");
 
     /**
@@ -64,7 +64,7 @@ public final class ModTags {
      */
     public static final TagKey<Item> FILTER_MEDIA = itemTag("filter_media");
 
-    /** Entity types that live under the boundary -- the default of {@code allowedMobs}. */
+    /** Entity types that live under the surface -- the default of {@code allowedMobs}. */
     public static final TagKey<EntityType<?>> BREATHES_MURK =
             TagKey.create(Registries.ENTITY_TYPE, id("breathes_murk"));
 

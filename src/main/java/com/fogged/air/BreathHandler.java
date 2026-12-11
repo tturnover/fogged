@@ -25,7 +25,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
-// Makes players whose eyes are below the configured breathing boundary breathe as if underwater
+// Makes players whose eyes are below the configured surface breathe as if underwater
 // (air bar drains, then drowning) even when there is no water.
 //
 // We do this through NeoForge's LivingBreatheEvent rather than by editing the air bar directly: that
@@ -57,7 +57,7 @@ public class BreathHandler {
             return;
         }
 
-        // Below the dry boundary: drown as if underwater. NeoForge handles the air-bar decrement,
+        // Below the surface: drown as if underwater. NeoForge handles the air-bar decrement,
         // drowning damage and bubble particles from here. Respiration gives the vanilla chance to skip
         // the loss this tick; otherwise we drain at the configured rate.
         event.setCanBreathe(false);
@@ -65,7 +65,7 @@ public class BreathHandler {
     }
 
     /**
-     * True when {@code player} is breathing the murk itself: dry, under the boundary, in no shelter, with
+     * True when {@code player} is breathing the murk itself: dry, under the surface, in no shelter, with
      * suffocation on and nothing (creative, water breathing) sparing them. Leaving out only a fog walker's
      * filter, which works exactly then ({@link FogWalker}). Touching any of the others would wrongly drown a
      * creative/spectator player, cancel a water-breathing potion, or change how real-water drowning behaves.
@@ -129,7 +129,7 @@ public class BreathHandler {
             return;
         }
         if (player.isEyeInFluid(FluidTags.WATER) || !MurkField.eyesUnder(player)) {
-            return; // real water, or above the boundary -> leave vanilla drowning alone
+            return; // real water, or above the surface -> leave vanilla drowning alone
         }
         event.setCanceled(true);
         player.hurt(ModDamageTypes.fogSuffocation(level), event.getAmount());

@@ -14,14 +14,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
-// Replaces the world fog with a short, dense fog whenever the camera is below the breathing
-// boundary, so being "under" the plane looks like a low render distance (underwater-ish).
+// Replaces the world fog with a short, dense fog whenever the camera is below the murk's
+// surface, so being "under" the plane looks like a low render distance (underwater-ish).
 //
 // This fog is also the deliberate visual backstop for LevelRendererMixin's sky/weather/cloud
 // suppression: that mixin is require=0 and can silently fail to apply under a renderer that
 // restructures LevelRenderer (see its comment). FOG_DISTANCE is kept short/dense enough that an
 // un-suppressed sky or rain reads as a faint smudge through dense murk rather than a jarring reveal --
-// don't decouple this fog from "below the boundary" without preserving that margin. With the
+// don't decouple this fog from "below the surface" without preserving that margin. With the
 // volumetric murk (MurkComposite) that backstop is the murk pass itself, which fogs the sky's pixels
 // too, so these uniforms are then left unfogged -- only once the pass has drawn, and back to the murk
 // fog the frame after it stops.
@@ -35,14 +35,14 @@ public class FogModifier {
     // that mod already computed rather than a stale vanilla default.
     @SubscribeEvent(priority = EventPriority.LOW)
     static void onRenderFog(ViewportEvent.RenderFog event) {
-        if (!belowBoundary(event.getCamera())) {
+        if (!cameraInMurk(event.getCamera())) {
             return;
         }
         // On the fogged side the murk OWNS the fog -- distance and colour both. This used to compose,
         // taking whichever was tighter and leaving another mod's fog alone otherwise, which reads as
-        // politeness but is wrong here: the murk is the whole point of being under the boundary, and a
+        // politeness but is wrong here: the murk is the whole point of being under the surface, and a
         // biome fog that happens to be shorter (IMB11's Fog does this) left the world under the plane
-        // fogged in that biome's colour with the murk nowhere in it. Above the boundary every other
+        // fogged in that biome's colour with the murk nowhere in it. Above the surface every other
         // mod's fog is untouched.
         float far = Config.synced(Config.FOG_DISTANCE);
         // The volumetric murk fogs the inside itself, and leaves sealed rooms and breathing spheres
@@ -72,7 +72,7 @@ public class FogModifier {
 
     @SubscribeEvent
     static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
-        if (!belowBoundary(event.getCamera())) {
+        if (!cameraInMurk(event.getCamera())) {
             return;
         }
         // Match the fog to the separation plane's colour so passing under it feels continuous.
@@ -97,7 +97,7 @@ public class FogModifier {
      */
     public static void enforceMurkFog() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !belowBoundary(mc.gameRenderer.getMainCamera())) {
+        if (mc.level == null || !cameraInMurk(mc.gameRenderer.getMainCamera())) {
             return;
         }
         float murkEnd = Config.synced(Config.FOG_DISTANCE);
@@ -130,9 +130,9 @@ public class FogModifier {
         lastPath = path;
     }
 
-    // True when the camera should get our thick fog: the fogged side of the boundary. Normally that is
+    // True when the camera should get our thick fog: the fogged side of the surface. Normally that is
     // below it (also winning while submerged in real water); flipFog moves the fog to the side above.
-    private static boolean belowBoundary(Camera cam) {
+    private static boolean cameraInMurk(Camera cam) {
         var level = Minecraft.getInstance().level;
         if (level == null) {
             return false;

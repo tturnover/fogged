@@ -92,7 +92,7 @@ public final class BreatheSpheres {
 
     /**
      * True when the block at {@code pos} stands in breathable air, and so is none of the murk's
-     * business: inside a nozzle filter's sphere the world is left as it is above the boundary --
+     * business: inside a nozzle filter's sphere the world is left as it is above the surface --
      * nothing snuffed, scoured or turned into anything else.
      *
      * <p>Judged at the block's world-space centre, so a block riding a Sable sub-level is judged where

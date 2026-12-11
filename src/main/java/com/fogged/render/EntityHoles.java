@@ -41,11 +41,11 @@ final class EntityHoles {
     //
     // Queried via an AABB bounded to ENTITY_HOLE_RANGE/ENTITY_HOLE_VERT (mirroring WaterlineMap's entity
     // query) rather than level.entitiesForRendering(), which scans every rendering entity in the whole
-    // loaded world every frame regardless of how far it is from the boundary.
+    // loaded world every frame regardless of how far it is from the surface.
     //
     // The camera's own entity is excluded. A disc centred on the player is a hole that follows them
     // around -- the surface opening up wherever they stand, and closing behind them -- which is the one
-    // shape this is not for. Everything else crossing the boundary still gets one.
+    // shape this is not for. Everything else crossing the surface still gets one.
     static int gather(ClientLevel level, Vec3 cam, double surfaceY) {
         int count = 0;
         final double rangeSq = ENTITY_HOLE_RANGE * ENTITY_HOLE_RANGE;

@@ -23,7 +23,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 // Per-frame snapshot of the scene depth buffer in a texture of its own, taken just before the fog
 // plane draws so it holds the whole scene as it stands at that point -- terrain, entities, block
 // entities and Flywheel's instanced visuals -- but not the plane or its vapour. Water is drawn only
-// after the plane, so the plane adds the streams crossing the boundary to the snapshot itself, as
+// after the plane, so the plane adds the streams crossing the surface to the snapshot itself, as
 // depth-only boxes drawn straight into this target (WaterProxies#draw, via
 // beginOverlay/endOverlay). The plane and vapour shaders sample it to soft-fade as they approach
 // occluding geometry, so a block, shore, mob, machine or falling stream silhouette reads as a

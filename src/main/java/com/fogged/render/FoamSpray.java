@@ -55,8 +55,8 @@ final class FoamSpray {
 
     // Throw this tick's foam: the standing kind along the waterline, and the spray of anything
     // crossing it.
-    static void emit(Level level, Vec3 camPos, int boundaryY) {
-        // Match the rendered plane height exactly (boundaryY is its floored block row, not the surface).
+    static void emit(Level level, Vec3 camPos, int surfaceRow) {
+        // Match the rendered plane height exactly (surfaceRow is its floored block row, not the surface).
         double surfaceY = MurkField.openSurface(level);
         double low = MurkSurfaces.lowestNear(camPos.x, camPos.z, particleRadius(), surfaceY);
         if (camPos.y > surfaceY + 32.0 || camPos.y < low - 32.0) {
@@ -72,11 +72,11 @@ final class FoamSpray {
                 whitened(pc[0]), whitened(pc[1]), whitened(pc[2]));
         RandomSource rnd = level.getRandom();
 
-        // Standing foam along the waterline comes from FoamSites, which remembers where the boundary
+        // Standing foam along the waterline comes from FoamSites, which remembers where the surface
         // touches blocks per chunk and so reaches the whole loaded world. Scattering samples over this
         // map instead capped foam at the map's own edge and made it travel with the player.
         double band = WaterlineMap.foamBand();
-        FoamSites.tick(level, camPos, boundaryY, surfaceY, band, foam, rnd);
+        FoamSites.tick(level, camPos, surfaceRow, surfaceY, band, foam, rnd);
         // Spray thrown by things crossing it is per-entity and stays close, since that is where the
         // entities are.
         emitWakeFoam(level, camPos, surfaceY, band, foam, rnd);

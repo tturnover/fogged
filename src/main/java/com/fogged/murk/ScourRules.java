@@ -220,7 +220,7 @@ public final class ScourRules {
     /** What one application of a rule takes out of a stack, and what it puts back. */
     public record Conversion(int takes, Item to, int gives) {}
 
-    // A depth is measured from the visible surface down, so it moves with the boundary rather than
+    // A depth is measured from the visible surface down, so it moves with the surface rather than
     // sitting at some fixed Y: fifty blocks under the murk stays fifty blocks under it as the plane
     // rises and falls.
     private static boolean deepEnough(Level level, Rule rule, double y) {

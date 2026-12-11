@@ -170,7 +170,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
 
     /**
      * Dust little marker particles onto the sphere surface in front of each player who is within
-     * {@link #EDGE_APPROACH} of the boundary, revealing where the breathable zone ends as they approach.
+     * {@link #EDGE_APPROACH} of the surface, revealing where the breathable zone ends as they approach.
      *
      * <p>Markers falling inside another filter's sphere are dropped -- the air there is still breathable,
      * so the edge would paint a false wall across the merged zone. Only the cluster's outer hull is dusted.
@@ -185,7 +185,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
             Vec3 toPlayer = player.getEyePosition().subtract(center);
             double dist = toPlayer.length();
             if (dist < 1.0E-3 || Math.abs(dist - radius) > EDGE_APPROACH) {
-                continue; // not near the boundary
+                continue; // not near the surface
             }
             Vec3 dir = toPlayer.scale(1.0 / dist);
             for (int k = 0; k < EDGE_MARKERS; k++) {

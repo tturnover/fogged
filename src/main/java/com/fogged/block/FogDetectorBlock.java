@@ -293,7 +293,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
     public static int columnPower(Level level, BlockPos basePos, BlockState baseState) {
         Direction stackDir = baseState.getValue(VERTICAL_DIRECTION);
         if (!Config.dimensionEnabled(level)) {
-            return 0; // no boundary here for the column to measure
+            return 0; // no murk here for the column to measure
         }
         int length = 0;
         int submerged = 0;

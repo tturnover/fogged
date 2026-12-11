@@ -19,7 +19,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-// Mod config, split across two specs. Gameplay (the boundary and what suffocates under it) is COMMON,
+// Mod config, split across two specs. Gameplay (the surface and what suffocates under it) is COMMON,
 // so a server decides it; everything the client draws -- the plane, its vapour and the render debug
 // views -- is CLIENT, so it stays a local preference and a server can never dictate someone's visuals.
 //
@@ -81,16 +81,16 @@ public class Config {
     // static initializer blocks and static field initializers top-to-bottom (JLS 12.4.2). The two
     // builders are independent, so COMMON and CLIENT sections can interleave freely.
 
-    // ==== common [boundary] : underwater-breathing boundary ====
+    // ==== common [boundary] : the murk's surface, and what it does under it ====
     static {
-        COMMON.comment("Where the boundary sits, how the murk behaves at it, and what it does to the",
+        COMMON.comment("Where the surface sits, how the murk behaves at it, and what it does to the",
                 "world underneath. Everything here is shared by the server and its clients: it is",
                 "gameplay, not looks.");
         COMMON.push("boundary");
     }
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DIMENSIONS = COMMON
-            .comment("Dimension IDs the murk exists in, one per line. An unlisted dimension has no boundary",
+            .comment("Dimension IDs the murk exists in, one per line. An unlisted dimension has no murk",
                     "at all -- no fog, no plane, no drowning, nothing scoured -- whatever the rest of this",
                     "config says. IDs may omit the 'minecraft:' namespace; \"*\" means every dimension, and an",
                     "empty list none. The karst towers are worldgen, placed by a biome modifier, so where",
@@ -101,7 +101,7 @@ public class Config {
                             && (s.trim().equals("*") || ResourceLocation.tryParse(RuleEntries.withNamespace(s)) != null));
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> PLANE_HEIGHT_SCHEDULE = COMMON
-            .comment("Breathing-boundary height over time, one \"day=height\" entry per line. The boundary",
+            .comment("Breathing-surface height over time, one \"day=height\" entry per line. The surface",
                     "is the Y below which the player breathes as if underwater. Height is linearly",
                     "interpolated between listed days; before the first day it holds the first height,",
                     "after the last day it holds the last. Day is the world day count (dayTime / 24000).",
@@ -121,30 +121,30 @@ public class Config {
 
     public static final ModConfigSpec.DoubleValue OVERDAY_OFFSET_MIDNIGHT = COMMON
             .comment("Height offset added on top of the scheduled height at midnight -- the high point.",
-                    "The boundary eases between the two over the day.")
+                    "The surface eases between the two over the day.")
             .defineInRange("overdayOffsetMidnight", 4.0, -256.0, 256.0);
 
     public static final ModConfigSpec.IntValue FOG_DISTANCE = COMMON
             .comment("Render distance (in blocks) of the thick fog applied while the camera is below the",
-                    "breathing boundary. Lower = denser fog / shorter view, like being underwater.")
+                    "surface. Lower = denser fog / shorter view, like being underwater.")
             .defineInRange("fogDistance", 24, 4, 256);
 
     public static final ModConfigSpec.DoubleValue FOG_START_RAISE = COMMON
             .comment("Where the murk starts, measured from the visible plane in blocks: positive begins it",
                     "that far ABOVE the surface, 0 exactly at it, negative that far under it. This is the",
-                    "line everything asks about which side of the boundary something is on -- the fog, the",
+                    "line everything asks about which side of the surface something is on -- the fog, the",
                     "plane, the weather suppression and mob suffocation all move together with it. The",
-                    "breathing boundary itself does not move; that is the plane's own height.")
+                    "surface itself does not move; that is the plane's own height.")
             .defineInRange("fogStartRaise", 0.15, -8.0, 8.0);
 
     public static final ModConfigSpec.BooleanValue FLIP_FOG = COMMON
             .comment("Flip the murk fog to the other side of the plane. Default (false) fogs BELOW the",
-                    "boundary (underwater-style); true fogs ABOVE it instead. Affects the fog only, not",
-                    "the breathing boundary.")
+                    "surface (underwater-style); true fogs ABOVE it instead. Affects the fog only, not",
+                    "where the murk is: breathing, mobs and the world go by the surface as before.")
             .define("flipFog", false);
 
     public static final ModConfigSpec.BooleanValue ENABLE_WORLD_CHANGES = COMMON
-            .comment("Whether the murk works on the world at all under the boundary. This is the master",
+            .comment("Whether the murk works on the world at all under the surface. This is the master",
                     "switch over the three below it -- enableExtinguish, enableScour and",
                     "enableTransforms -- and over dropped stacks turning, so off leaves the world exactly",
                     "as it was built: nothing put out, nothing taken, nothing turned into anything else.",
@@ -154,20 +154,20 @@ public class Config {
             .define("enableWorldChanges", true);
 
     public static final ModConfigSpec.IntValue WORLD_CHANGE_SKIP = COMMON
-            .comment("Dead zone: the topmost blocks directly under the boundary the murk leaves alone. The",
+            .comment("Dead zone: the topmost blocks directly under the surface the murk leaves alone. The",
                     "shallow layer right beneath the plane stays as it was; everything from this offset",
                     "down to the bottom of the world is worked on. (Was submergeSkip.)")
             .defineInRange("worldChangeSkip", 5, 0, 64);
 
     public static final ModConfigSpec.IntValue WORLD_CHANGE_DELAY = COMMON
             .comment("Seconds the murk works on a block or a dropped stack before it changes: something",
-                    "placed, grown or dropped under the boundary steams from its sides for this long, then",
+                    "placed, grown or dropped under the surface steams from its sides for this long, then",
                     "turns. 0 changes it the moment it is found. Fire, lava, torches and devices go out at",
                     "once regardless, and terrain arriving from outside the loaded area is already worked.")
             .defineInRange("worldChangeDelaySeconds", 3, 0, 60);
 
     public static final ModConfigSpec.BooleanValue ENABLE_EXTINGUISH = COMMON
-            .comment("The murk puts fire out under the boundary: loose fire and soul fire vanish, lava",
+            .comment("The murk puts fire out under the surface: loose fire and soul fire vanish, lava",
                     "freezes to obsidian or cobble with a fizz, torches are knocked down, and every device",
                     "in the list below is unlit, its burn timer zeroed and its fuel ejected. Off leaves all",
                     "of it burning. Needs enableWorldChanges.")
@@ -192,13 +192,13 @@ public class Config {
                     o -> o instanceof String s && !s.isBlank());
 
     public static final ModConfigSpec.BooleanValue ENABLE_SCOUR = COMMON
-            .comment("The murk takes things out under the boundary: everything in the list below, broken",
+            .comment("The murk takes things out under the surface: everything in the list below, broken",
                     "without drops, and farmland, which reverts to dirt and takes whatever was planted on",
                     "it. Off leaves them all standing. Needs enableWorldChanges.")
             .define("enableScour", true);
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> SCOURED_BLOCKS = COMMON
-            .comment("Blocks the murk takes out under the boundary, broken without drops. The vegetation",
+            .comment("Blocks the murk takes out under the surface, broken without drops. The vegetation",
                     "it wilts lives here rather than in code, so a pack can spare a plant or wilt one of",
                     "its own; fires, lava, torches, devices and farmland are still built in.",
                     "Each entry is a block id or, with a leading '#', a block tag. '*' matches any run of",
@@ -213,7 +213,7 @@ public class Config {
                     o -> o instanceof String s && !s.isBlank());
 
     public static final ModConfigSpec.BooleanValue SCOUR_ALL_PLANTS = COMMON
-            .comment("Everything that grows goes under the boundary, whatever mod it is from and whatever",
+            .comment("Everything that grows goes under the surface, whatever mod it is from and whatever",
                     "it is called: flowers, saplings, grasses, crops, mushrooms, vines, kelp, cane, bamboo,",
                     "cactus and leaves, judged by what a block IS rather than by its id -- so a plant from",
                     "Biomes O' Plenty or Oh The Biomes We've Gone wilts like a vanilla one without being",
@@ -229,7 +229,7 @@ public class Config {
             .define("enableTransforms", true);
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> TRANSFORMS = COMMON
-            .comment("What the murk turns things into under the boundary, one entry per line. One list for",
+            .comment("What the murk turns things into under the surface, one entry per line. One list for",
                     "everything: blocks it finds placed, and stacks dropped in it.",
                     "",
                     "  [count] from = [count] to [@depth] [!silent]",
@@ -253,7 +253,7 @@ public class Config {
                     "  the rules below. The one exception is a count on an ITEM target: that is how many",
                     "  drop when the block breaks, which is what such an entry asks for anyway.",
                     "@N: only convert at least N blocks BELOW the surface. Measured from the surface, so it",
-                    "  moves with the boundary rather than sitting at a fixed Y. Default 0, anywhere the",
+                    "  moves with the surface rather than sitting at a fixed Y. Default 0, anywhere the",
                     "  scour reaches; at most 512.",
                     "!silent: keep this one out of JEI. Everything else is listed there under \"Murk",
                     "  Conversion\", with any depth it asks for drawn on the picture.",
@@ -318,7 +318,7 @@ public class Config {
             .comment("Grass Scourch: every grassed block goes back to the bare ground under it -- grass",
                     "blocks to coarse dirt, and the same for the grassed stone, deepslate, chalk and peat",
                     "of the biome mods. Coarse dirt rather than dirt, which would re-grass the moment the",
-                    "boundary moved off it.")
+                    "surface moved off it.")
             .define("grassScourch", true);
 
     public static final ModConfigSpec.BooleanValue PACK_MOSS_SCOURCH = COMMON
@@ -381,13 +381,13 @@ public class Config {
     }
 
     public static final ModConfigSpec.DoubleValue MURK_THIRST_SCALE = COMMON
-            .comment("With Thirst Was Taken installed: how fast a player under the boundary loses water,",
+            .comment("With Thirst Was Taken installed: how fast a player under the surface loses water,",
                     "as a share of the usual rate. The murk is a wet place; 0.25 means a quarter of the",
                     "usual thirst. 1 leaves thirst alone. Nothing happens without that mod.")
             .defineInRange("murkThirstScale", 0.25, 0.0, 1.0);
 
     public static final ModConfigSpec.DoubleValue MURK_COLDNESS = COMMON
-            .comment("With Cold Sweat installed: how much colder it is for a player under the boundary, as",
+            .comment("With Cold Sweat installed: how much colder it is for a player under the surface, as",
                     "the share of the world's warmth the murk takes away. Warmth here is the world",
                     "temperature's margin above Cold Sweat's minimum habitable temperature, so 0.1667",
                     "(a sixth) takes a sixth of that -- always colder, never below the line the world was",
@@ -448,7 +448,7 @@ public class Config {
 
     static { COMMON.pop(); }   // [compat]
 
-    // ==== client [compat] : how other mods' things are drawn at the boundary ====
+    // ==== client [compat] : how other mods' things are drawn at the surface ====
     static {
         CLIENT.comment("How other mods' things are drawn where they meet the murk; read only when that mod",
                 "is installed. The gameplay half of the same compatibility is in the common config's",
@@ -457,7 +457,7 @@ public class Config {
     }
 
     public static final ModConfigSpec.BooleanValue SABLE_FOAM = CLIENT
-            .comment("Foam around Sable's sub-levels (ships / contraptions) where they cross the boundary:",
+            .comment("Foam around Sable's sub-levels (ships / contraptions) where they cross the surface:",
                     "the painted ring over the whole of what a hull touches, and spray along its waterline.",
                     "Needs Sable.")
             .define("sableFoam", true);
@@ -479,24 +479,24 @@ public class Config {
     }
 
     public static final ModConfigSpec.BooleanValue PLAYER_SUFFOCATION = COMMON
-            .comment("Whether players drown under the breathing boundary: their air bar drains at",
+            .comment("Whether players drown under the surface: their air bar drains at",
                     "airLossPerTick and runs out into drowning damage. Off lets them breathe under the",
                     "fog freely, leaving only the fog itself. Mobs are unaffected either way.")
             .define("playerSuffocation", true);
 
     public static final ModConfigSpec.IntValue AIR_LOSS_PER_TICK = COMMON
-            .comment("Air a player loses per tick (out of 300) while below the breathing boundary.",
+            .comment("Air a player loses per tick (out of 300) while below the surface.",
                     "Higher = drown faster.")
             .defineInRange("airLossPerTick", 1, 1, 300);
 
     public static final ModConfigSpec.BooleanValue DEPTH_SCALING = COMMON
             .comment("Make the murk bite harder the deeper you go: air drains faster and nozzle-filter",
                     "breathing spheres shrink, by depthScalingPercent for every depthScalingBlocks below",
-                    "the boundary. Off = the same everywhere below it.")
+                    "the surface. Off = the same everywhere below it.")
             .define("depthScaling", true);
 
     public static final ModConfigSpec.DoubleValue DEPTH_SCALING_BLOCKS = COMMON
-            .comment("How many blocks below the boundary count as one step of depth. Each step makes the",
+            .comment("How many blocks below the surface count as one step of depth. Each step makes the",
                     "murk bite harder by depthScalingPercent: air drains faster and nozzle-filter",
                     "breathing spheres shrink. Smaller = the depth tells on you sooner.",
                     "No effect with depthScaling off.")
@@ -516,21 +516,21 @@ public class Config {
 
     public static final ModConfigSpec.BooleanValue MOB_SPAWNS_IN_SPHERES = COMMON
             .comment("Whether nozzle-filter breathing spheres are exempt from the spawn ban above: on,",
-                    "a mob may spawn inside a sphere under the fog like anywhere above the boundary, and",
+                    "a mob may spawn inside a sphere under the fog like anywhere above the surface, and",
                     "only starts suffocating once it leaves. Off keeps the ban over the whole fogged side.",
                     "No effect with mobSuffocation off.")
             .define("mobSpawnsInBreathingSpheres", true);
 
     public static final ModConfigSpec.BooleanValue MOB_ESCAPE = COMMON
             .comment("Whether a non-allowed mob caught under the fog runs for air: it heads for the nearest",
-                    "nozzle-filter breathing sphere, or climbs towards the boundary when none is near.",
+                    "nozzle-filter breathing sphere, or climbs towards the surface when none is near.",
                     "This is an ordinary AI goal driving the mob's own pathfinding, so modded mobs handle it",
                     "with their own movement. Off = mobs stay put and drown where they stand.",
                     "No effect with mobSuffocation off.")
             .define("mobEscape", true);
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ALLOWED_MOBS = COMMON
-            .comment("What is allowed to live under the fog (on the murk side of the boundary). Anything",
+            .comment("What is allowed to live under the fog (on the murk side of the surface). Anything",
                     "NOT listed cannot spawn there and starts taking damage after mobSuffocateDelaySeconds",
                     "submerged. Each entry is an entity-type id or, with a leading '#', an entity-type tag,",
                     "and the 'minecraft:' namespace may be omitted.",
@@ -556,7 +556,7 @@ public class Config {
             .comment("Intake filters (intakeFilters) that will not fit into a fog walker: each entry an item",
                     "id or, with a leading '#', an item tag. A fitted filter catches one block of murk per",
                     "second its wearer breathes the murk through it -- faster deeper down, as the air loss",
-                    "goes (depthScaling) -- so its capacity is how many seconds it lasts at the boundary.",
+                    "goes (depthScaling) -- so its capacity is how many seconds it lasts at the surface.",
                     "Clogged, it lets no air through anywhere until it is changed.",
                     "Example: fogWalkerFilterBlacklist = [\"minecraft:sponge\", \"#minecraft:wool\"]")
             .defineListAllowEmpty("fogWalkerFilterBlacklist", () -> List.of(), () -> "minecraft:sponge",
@@ -955,7 +955,7 @@ public class Config {
 
     public static final ModConfigSpec.IntValue PILLAR_GREENERY_DEPTH = COMMON
             .comment("How far below the murk's high-water mark greenery still grows, in blocks. Deeper",
-                    "shelves are left bare: the murk scours flora under the boundary anyway, so growing it",
+                    "shelves are left bare: the murk scours flora under the surface anyway, so growing it",
                     "down there only to have it stripped is wasted worldgen.")
             .defineInRange("pillarGreeneryDepth", 24, 0, 384);
 
@@ -971,7 +971,7 @@ public class Config {
     }
 
     public static final ModConfigSpec.BooleanValue RENDER_PLANE = CLIENT
-            .comment("Whether to render the semi-transparent separation plane at the breathing boundary.")
+            .comment("Whether to render the semi-transparent separation plane at the surface.")
             .define("renderPlane", true);
 
     public static final ModConfigSpec.IntValue PLANE_COLOR = CLIENT
@@ -1002,9 +1002,9 @@ public class Config {
     public static final ModConfigSpec.BooleanValue PLANE_SOFT_OCCLUSION = CLIENT
             .comment("Soft-fade the plane and vapour against the silhouettes of blocks, mobs and machines",
                     "instead of a hard depth cut (uses a per-frame scene-depth snapshot -- see SceneDepth),",
-                    "and open a soft disc around everything crossing the boundary -- entities, and Sable's",
+                    "and open a soft disc around everything crossing the surface -- entities, and Sable's",
                     "ships and contraptions -- so it is not sliced by the surface. Water counts like a block",
-                    "here: a fall or a current crossing the boundary dissolves the surface around it too.",
+                    "here: a fall or a current crossing the surface dissolves the surface around it too.",
                     "Off skips the snapshot and the per-frame crossing scan both (a small perf win) and cuts",
                     "every edge hard.",
                     "This reads the depth buffer of whatever framebuffer the pipeline is drawing into, which",
@@ -1014,7 +1014,7 @@ public class Config {
             .define("planeSoftOcclusion", true);
 
     public static final ModConfigSpec.DoubleValue MURK_DARKNESS = CLIENT
-            .comment("The surface's shadow, 0 to 1: how much darker the world under the boundary is drawn,",
+            .comment("The surface's shadow, 0 to 1: how much darker the world under the surface is drawn,",
                     "by how deep under it each thing lies (full a few blocks down), seen from either side,",
                     "so sunlit ground and a shader pack's sunlight do not stay bright under the murk.",
                     "0 leaves the lighting alone.")
@@ -1118,7 +1118,7 @@ public class Config {
 
     public static final ModConfigSpec.BooleanValue VAPOR_UNDERSIDE = CLIENT
             .comment("Hang the mist sheets under the plane as well as over it, mirrored. On, the layer looks",
-                    "the same from either side and does not flip across as you cross the boundary. Off (the",
+                    "the same from either side and does not flip across as you cross the surface. Off (the",
                     "default), the mist sits on top only: from beneath, the murk is a clean ceiling. Distinct",
                     "from vaporUnderwater, which is about the water pass rather than the side of the plane.")
             .define("vaporUnderside", false);
@@ -1180,7 +1180,7 @@ public class Config {
             .defineEnum("debugView", DebugView.OFF);
 
     public static final ModConfigSpec.BooleanValue DEBUG_HUD = CLIENT
-            .comment("Draw a text readout of the render state in the corner of the screen: boundary height,",
+            .comment("Draw a text readout of the render state in the corner of the screen: surface height,",
                     "which side the camera is on, the plane's fade range, whether the scene-depth snapshot",
                     "was captured, how many entity dissolve holes are active, and the foam map's size.")
             .define("debugHud", false);
@@ -1247,7 +1247,7 @@ public class Config {
     }
 
     /**
-     * True when the murk exists in this level's dimension at all. Everything that reads the boundary is
+     * True when the murk exists in this level's dimension at all. Everything that reads the surface is
      * behind this, so elsewhere the mod may as well not be installed.
      *
      * <p>Not memoized per level, unlike {@link #breathHeight}: it is one set lookup, and a memo would
@@ -1424,7 +1424,7 @@ public class Config {
     //
     // NeoForge only syncs SERVER-type configs, and this spec is COMMON, so without help a client
     // connected to a dedicated server would draw the murk from its OWN fogged-common.toml: a server
-    // that moved the boundary or changed the dimension list would have players see the surface in
+    // that moved the surface or changed the dimension list would have players see the surface in
     // one place and suffocate at another. ConfigSync sends the gameplay values the client also reads
     // (to draw, or to predict breathing before the server corrects it); every such read goes through
     // synced(), which prefers the server's copy while one is held. Never set on a server, or on the

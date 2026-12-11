@@ -38,12 +38,12 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 //
 // Under an Iris shader pack this is the whole of the murk fog, from either side. A pack computes its
 // own fog from its own settings and never reads the vanilla fog uniforms FogModifier takes over, so
-// below the boundary the world stayed clear to the horizon under Complementary and the like. It runs
+// below the surface the world stayed clear to the horizon under Complementary and the like. It runs
 // from the tail of Iris' finalizeLevelRendering (IrisPipelineMixin), the first point at which this
 // mod's own shaders draw again -- Iris stops overriding them once its world render is finalised, and
 // NeoForge's AFTER_LEVEL stage fires before that. Without a pack it runs at AFTER_LEVEL; inside the
 // murk the fog uniforms already fog everything, sky included, so there it only lays the surface's
-// shadow (murkDarkness): every pixel under the boundary is dimmed by how deep under it it lies, from
+// shadow (murkDarkness): every pixel under the surface is dimmed by how deep under it it lies, from
 // either side, which no fog can do.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MurkComposite {

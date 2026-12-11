@@ -33,7 +33,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-// Renders a large flat quad at the breathing boundary, centred on the camera so it reads as an
+// Renders a large flat quad at the surface, centred on the camera so it reads as an
 // "infinite" separation surface. Foam comes from a world-space waterline map (WaterlineMap).
 //
 // Drawn after terrain, entities, block entities and Flywheel's instanced visuals, but BEFORE the
@@ -42,7 +42,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 // keeps the plane visible through a lake. Everything already drawn is simply painted over where the
 // plane is nearer -- terrain, mobs and machines on the far side all disappear behind the murk the
 // same way. Water still reaches the depth snapshot the soft edge reads, as depth-only boxes for the
-// streams crossing the boundary (WaterProxies), so a fall or a current dissolves the surface
+// streams crossing the surface (WaterProxies), so a fall or a current dissolves the surface
 // exactly like a block does.
 //
 // One depth-writing draw, in which everything the shader softens -- the occlusion dissolve, the
@@ -110,12 +110,12 @@ public class FogPlaneRenderer {
         // still blends over it. Terrain, drawn earlier, occludes the plane normally.
         //
         // AFTER_BLOCK_ENTITIES is the LAST stage before that water pass, and everything opaque that
-        // can cross the boundary is already in the depth buffer by then: the entity batches, the
+        // can cross the surface is already in the depth buffer by then: the entity batches, the
         // block-entity pass, and Flywheel's instanced visuals (it dispatches at the "blockentities"
         // profiler push, just ahead of vanilla's own block entities). Water is not; the streams that
         // matter are added to the snapshot below.
         //
-        // The plane sat at AFTER_CUTOUT_BLOCKS for this reason: a Sable sub-level above the boundary
+        // The plane sat at AFTER_CUTOUT_BLOCKS for this reason: a Sable sub-level above the surface
         // has to still render over the fog rather than be painted over by it. It is drawn well before
         // this stage, so its depth wins the test here; if a future Sable version moves its sub-level
         // pass past the block entities that would need revisiting.
@@ -148,7 +148,7 @@ public class FogPlaneRenderer {
         double surfaceY = MurkField.openSurface(mc.level);
         // Camera-relative so the pose matrix maps straight to clip space.
         float relY = (float) (surfaceY - cam.y);
-        // On the fogged side of the boundary the camera is in the thick murk fog; the plane (and its
+        // On the fogged side of the surface the camera is in the thick murk fog; the plane (and its
         // foam) must be obscured once it is out of that fog's reach. flipFog swaps which side that is.
         boolean below = (cam.y < surfaceY) != Config.synced(Config.FLIP_FOG);
         lastBelow = below;
@@ -166,7 +166,7 @@ public class FogPlaneRenderer {
         // against occluding geometry (the plane writes depth, so sampling the live depth buffer would
         // be a read/write feedback loop). Water is drawn only after the plane, so on its own the
         // snapshot would never hold it and a fall or a current would be cut hard at the surface: the
-        // streams crossing the boundary are drawn into the snapshot afterwards, depth only, as boxes.
+        // streams crossing the surface are drawn into the snapshot afterwards, depth only, as boxes.
         // Skipped when soft occlusion is disabled by config, where capturing it buys nothing this frame.
         //
         // Under a shader pack the snapshot is taken by a fixed-function copy (SceneDepth) and read by
@@ -191,7 +191,7 @@ public class FogPlaneRenderer {
 
         // Per-entity dissolve discs so crossing mobs and machines poke through instead of being
         // hard-cut. They ride the same switch as the depth-buffer fade (planeSoftOcclusion): both are
-        // the same idea -- soften what the boundary cuts -- and off means a hard cut for everything,
+        // the same idea -- soften what the surface cuts -- and off means a hard cut for everything,
         // with the per-frame entity scan here skipped as well.
         int holes = softEdges ? EntityHoles.gather(mc.level, cam, surfaceY) : 0;
         lastHoles = holes;
@@ -436,7 +436,7 @@ public class FogPlaneRenderer {
         RenderSystem.setShaderFogEnd(savedFogEnd);
     }
 
-    // One camera-centred quad at the boundary height, opaque (see the note on config alpha above).
+    // One camera-centred quad at the surface height, opaque (see the note on config alpha above).
     private static void drawQuad(float s, float relY, float r, float g, float b) {
         float va = 1.0F;
         Tesselator tess = Tesselator.getInstance();
@@ -620,7 +620,7 @@ public class FogPlaneRenderer {
     }
 
     // Distance at which the world fades away on the camera's side, i.e. how far the plane (and the
-    // vapour above it) may reach before it must be gone. Below the boundary that wall is the murk fog;
+    // vapour above it) may reach before it must be gone. Below the surface that wall is the murk fog;
     // above it the render distance -- except with the camera in a fluid, where the vanilla scene fog
     // ends the view much sooner (and closer still in the seconds after diving, while water vision ramps
     // up). Without that clamp a plane far below the camera stayed a hard, depth-writing sheet across

@@ -28,7 +28,7 @@ public abstract class ThirstExhaustionMixin {
     @ModifyVariable(method = "addExhaustion", at = @At("HEAD"), argsOnly = true, remap = false)
     private float fogged$murkThirst(float amount, Player player) {
         if (!MurkField.breathing(player)) {
-            return amount; // a filter's air is as dry as the air above the boundary
+            return amount; // a filter's air is as dry as the air above the surface
         }
         return amount * (float) (double) Config.MURK_THIRST_SCALE.get();
     }

@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * Smothers a Cold Sweat hearth the murk holds: its tick does not run, so it neither warms anything
- * nor burns anything, and keeps every bit of fuel it had for when the boundary lifts and the tick
+ * nor burns anything, and keeps every bit of fuel it had for when the surface lifts and the tick
  * resumes -- the hearth's own state sync then lights it again on its own.
  *
  * <p>Smothered rather than drained on purpose. A hearth's fuel is a number, not an item, and the
