@@ -79,8 +79,8 @@ public final class AirtightView {
     }
 
     /**
-     * Whether a sealed room's air (not a breathing sphere's) holds world point {@code p}: where that is
-     * so just under a surface's height, no surface is drawn there for anything to cut a hole in.
+     * Whether a sealed room's air (not a breathing sphere's) holds world point {@code p}: no murk is
+     * there for a surface to be drawn on.
      */
     public static boolean roomAirAt(Vec3 p) {
         BlockPos at = BlockPos.containing(p);

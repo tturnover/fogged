@@ -62,7 +62,7 @@ final class EntityHoles {
             double dx = (b.minX + b.maxX) * 0.5 - cam.x;
             double dz = (b.minZ + b.maxZ) * 0.5 - cam.z;
             double dSq = dx * dx + dz * dz;
-            if (dSq > rangeSq || sealedUnder(cam.x + dx, surfaceY, cam.z + dz)) {
+            if (dSq > rangeSq) {
                 continue;
             }
             double radius = 0.5 * Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + ENTITY_HOLE_MARGIN;
@@ -81,22 +81,13 @@ final class EntityHoles {
                         double hx = worldX - cam.x;
                         double hz = worldZ - cam.z;
                         double dSq = hx * hx + hz * hz;
-                        if (dSq <= rangeSq && !sealedUnder(worldX, surfaceY, worldZ)) {
+                        if (dSq <= rangeSq) {
                             held[0] = addHole(held[0], hx, hz, dSq, radius, gap);
                         }
                     });
             count = held[0];
         }
         return count;
-    }
-
-    // Whether a sealed room's air lies just under this height here. Then no surface is drawn at this
-    // spot -- the room's air is masked out of the plane -- and a disc for a mob or a hull inside the room
-    // only cut pits into the plane just outside its walls, flickering as they moved. Just under, not
-    // at: a partly filled room's own air line has murk under it, and what crosses that line still
-    // opens its disc there.
-    private static boolean sealedUnder(double x, double surfaceY, double z) {
-        return AirtightView.roomAirAt(new Vec3(x, surfaceY - 0.25, z));
     }
 
     // Take one disc into the buffer: a free slot while there is one, else the farthest disc held, and

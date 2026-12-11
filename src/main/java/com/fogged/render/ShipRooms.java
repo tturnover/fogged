@@ -469,7 +469,7 @@ public final class ShipRooms {
         for (int i = 0; i < sides.size(); i += 5) {
             sideCorner(sides.getInt(i), sides.getInt(i + 1), sides.getInt(i + 2), sides.getInt(i + 3), 0.5, 0.5, 0.0, w);
             toWorld.transformPosition(w);
-            if (w.y < under(w.x, w.z, surfaceY)) {
+            if (w.y < under(w.x, w.z, surfaceY) && !inWorldAir(w.x, w.y, w.z)) {
                 for (int k = 0; k < 5; k++) {
                     out.add(sides.getInt(i + k));
                 }
@@ -487,13 +487,22 @@ public final class ShipRooms {
         Vector3d w = new Vector3d();
         for (int i = 0; i < faces.size(); i += 4) {
             toWorld.transformPosition(faces.getInt(i) + 0.5, faces.getInt(i + 1), faces.getInt(i + 2) + 0.5, w);
-            if (w.y < under(w.x, w.z, surfaceY)) {
+            if (w.y < under(w.x, w.z, surfaceY) && !inWorldAir(w.x, w.y - 0.25, w.z)) {
                 for (int k = 0; k < 4; k++) {
                     out.add(faces.getInt(i + k));
                 }
             }
         }
         return out;
+    }
+
+    // Whether a sealed room of the world holds this point in its air. A ship parked in a pumped room is
+    // measured in its own plot, where the fill knows nothing of the room around it: what it holds no air
+    // in, it takes for murk, and drew a plane at that line and fog walls at its sides -- inside a room
+    // full of air, where there is no murk to have a surface. A face is asked just under itself, where
+    // its murk would be; a side at its middle.
+    private static boolean inWorldAir(double x, double y, double z) {
+        return AirtightView.roomAirAt(new net.minecraft.world.phys.Vec3(x, y, z));
     }
 
     // The murk's top over the world column at x, z: down a well a fog_clearing block holds open, its floor
