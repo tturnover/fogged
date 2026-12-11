@@ -77,8 +77,7 @@ public class BreathHandler {
                 && !player.canBreatheUnderwater()
                 && !MobEffectUtil.hasWaterBreathing(player)
                 && !player.isEyeInFluid(FluidTags.WATER)
-                && MurkField.eyesUnder(player)
-                && !Shelter.breathes(player); // filter sphere or sealed room
+                && MurkField.breathing(player); // under it, in no filter sphere or sealed room
     }
 
     /**
@@ -100,7 +99,7 @@ public class BreathHandler {
     // rolled as a chance for one extra unit -- otherwise small factors round away to nothing.
     private static int airLoss(Player player) {
         double loss = Config.synced(Config.AIR_LOSS_PER_TICK)
-                * Config.depthAirFactor(player.level(), player.getEyeY());
+                * MurkField.depthAirFactor(player.level(), player.getEyePosition());
         int whole = (int) loss;
         if (player.getRandom().nextDouble() < loss - whole) {
             whole++;

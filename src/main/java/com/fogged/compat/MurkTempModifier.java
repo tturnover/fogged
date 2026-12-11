@@ -3,7 +3,6 @@ package com.fogged.compat;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
-import com.fogged.air.Shelter;
 
 import java.util.function.Function;
 
@@ -35,8 +34,7 @@ public final class MurkTempModifier extends TempModifier {
 
     @Override
     protected Function<Double, Double> calculate(LivingEntity entity, Temperature.Trait trait) {
-        if (trait != Temperature.Trait.WORLD || !MurkField.eyesUnder(entity)
-                || Shelter.breathes(entity)) {
+        if (trait != Temperature.Trait.WORLD || !MurkField.breathing(entity)) {
             return UNCHANGED; // a filter's air is as warm as the air above the boundary
         }
         double keep = 1.0 - Config.MURK_COLDNESS.get();

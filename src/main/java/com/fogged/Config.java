@@ -1,10 +1,7 @@
 package com.fogged;
 
-import com.fogged.air.BreathHandler;
-import com.fogged.air.BreatheSpheres;
 import com.fogged.murk.FogSnuff;
 import com.fogged.murk.MurkSequenceRecipe;
-import com.fogged.murk.PlaneSensor;
 import com.fogged.murk.ScourRules;
 import com.fogged.worldgen.KarstPillarsFeature;
 
@@ -1284,38 +1281,6 @@ public class Config {
             return Integer.MIN_VALUE;
         }
         return (int) Math.ceil(com.fogged.murk.MurkField.openSurface(level));
-    }
-
-    // --- depth scaling ---
-
-    // How many depthScalingBlocks steps deep world height y sits below the boundary. 0 at or above the
-    // boundary; fractional, so the scaling below eases in instead of jumping at every step.
-    private static double depthSteps(Level level, double y) {
-        if (!synced(DEPTH_SCALING) || !dimensionEnabled(level)) {
-            return 0.0;
-        }
-        double step = synced(DEPTH_SCALING_BLOCKS);
-        if (step <= 0.0) {
-            return 0.0;
-        }
-        double below = breathHeight(level) + PLANE_SURFACE_OFFSET - y;
-        return below <= 0.0 ? 0.0 : below / step;
-    }
-
-    // Air-loss multiplier at world height y: compounds +percent per step of depth.
-    public static double depthAirFactor(Level level, double y) {
-        double steps = depthSteps(level, y);
-        return steps <= 0.0 ? 1.0 : Math.pow(1.0 + synced(DEPTH_SCALING_PERCENT) / 100.0, steps);
-    }
-
-    // Breathing-sphere radius multiplier at world height y: compounds -percent per step of depth, so a
-    // filter far under the boundary reaches deep enough only for a stub of a sphere (or none at all).
-    public static double depthRadiusFactor(Level level, double y) {
-        double steps = depthSteps(level, y);
-        if (steps <= 0.0) {
-            return 1.0;
-        }
-        return Math.pow(Math.max(0.0, 1.0 - synced(DEPTH_SCALING_PERCENT) / 100.0), steps);
     }
 
     // Linear interpolation of the day -> height schedule, clamped flat outside the listed range.

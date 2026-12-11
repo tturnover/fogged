@@ -43,7 +43,7 @@ public class MobSuppressor {
         }
         Mob mob = event.getEntity();
         Level level = mob.level();
-        if (!MurkField.fogged(level, event.getX(), event.getY(), event.getZ()) || Config.mobAllowedUnderFog(mob.getType())) {
+        if (!MurkField.under(level, event.getX(), event.getY(), event.getZ()) || Config.mobAllowedUnderFog(mob.getType())) {
             return;
         }
         // A sphere is breathable air, so it spawns like anywhere above the boundary -- the mob only
@@ -83,9 +83,8 @@ public class MobSuppressor {
         }
 
         Level level = mob.level();
-        boolean inMurk = MurkField.fogged(level, mob.getEyePosition())
-                && !Config.mobAllowedUnderFog(mob.getType())
-                && !Shelter.breathes(mob); // a filter sphere or sealed room shelters mobs too
+        boolean inMurk = !Config.mobAllowedUnderFog(mob.getType())
+                && MurkField.breathing(mob); // the players' line; a filter sphere or sealed room shelters mobs too
         if (!inMurk) {
             if (mob.getPersistentData().contains(SUBMERGED_TICKS)) {
                 mob.getPersistentData().remove(SUBMERGED_TICKS);

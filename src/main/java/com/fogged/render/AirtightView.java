@@ -2,7 +2,6 @@ package com.fogged.render;
 
 import com.fogged.murk.MurkField;
 
-import com.fogged.Config;
 import com.fogged.air.AirPockets;
 import com.fogged.air.AirtightSync;
 import com.fogged.air.BreatheSpheres;
@@ -58,7 +57,7 @@ public final class AirtightView {
      * shaft, the sky; out of a window, murk.
      */
     public static boolean viewInMurk(net.minecraft.world.level.Level level, Vec3 cam) {
-        if (!MurkField.fogged(level, cam)) {
+        if (!MurkField.foggedView(level, cam)) {
             return false; // over the murk's top here: the surface, or down a well its floor
         }
         if (!MurkComposite.volume(IrisCompatibility.shaderPackActive())) {

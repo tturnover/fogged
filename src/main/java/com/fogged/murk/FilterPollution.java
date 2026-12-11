@@ -11,7 +11,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
@@ -220,7 +219,7 @@ public final class FilterPollution {
                     dirty = true;
                     continue;
                 }
-                if (shed <= 0 || MurkField.fogged(level, pos)) {
+                if (shed <= 0 || MurkField.under(level, pos)) {
                     continue;
                 }
                 int left = e.getValue() - shed;

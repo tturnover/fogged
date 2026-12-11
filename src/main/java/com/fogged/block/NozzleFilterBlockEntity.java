@@ -90,7 +90,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
     private static double radiusFor(Level level, BlockPos pos, float speed) {
         double t = Math.min(speed, FULL_SPEED) / FULL_SPEED;
         double radius = Mth.clamp(MIN_RADIUS + t * (MAX_RADIUS - MIN_RADIUS), MIN_RADIUS, MAX_RADIUS);
-        return radius * Config.depthRadiusFactor(level, PlaneSensor.worldY(level, pos));
+        return radius * com.fogged.murk.MurkField.depthRadiusFactor(level, PlaneSensor.worldCenter(level, pos));
     }
 
     /**
@@ -147,7 +147,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
         // Our POOF-like puff, so it looks and behaves like the nozzle's own particle -- the ONLY
         // difference between over/under the plane is colour: plain white above, foam colour below (so it
         // reads as drawn-in murk). Compare against the true world height.
-        float[] c = MurkField.fogged(level, pos) ? Config.foamColor() : WHITE;
+        float[] c = MurkField.foggedView(level, pos) ? Config.foamColor() : WHITE;
         ParticleOptions particle = ColorParticleOption.create(ModParticles.PUFF.get(), c[0], c[1], c[2]);
 
         RandomSource rand = level.random;

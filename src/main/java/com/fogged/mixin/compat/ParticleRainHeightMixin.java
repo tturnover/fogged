@@ -1,6 +1,5 @@
 package com.fogged.mixin.compat;
 
-import com.fogged.Config;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 

@@ -135,7 +135,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         if (state.getValue(FILTERED) && state.getValue(POLLUTION) >= CLOGGED) {
             return Supply.CLOGGED; // a spent filter stops the air, murk or not
         }
-        if (!MurkField.fogged(level, mouth)) {
+        if (!MurkField.under(level, mouth)) {
             return Supply.CLEAN;
         }
         return state.getValue(FILTERED) ? Supply.FILTERED : Supply.MURK;
@@ -155,7 +155,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         double flow = Config.COMPRESSOR_FILL_RATE.getAsInt()
                 * Math.pow(Math.max(0.0, 1.0 - Config.INTAKE_DUCT_LOSS.get() / 100.0), ducts);
         if (supply == Supply.FILTERED) {
-            flow *= Config.depthRadiusFactor(level, PlaneSensor.worldY(level, mouth(pos, state)));
+            flow *= MurkField.depthRadiusFactor(level, PlaneSensor.worldCenter(level, mouth(pos, state)));
         }
         return flow;
     }
@@ -306,7 +306,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         }
         double rate = Config.FILTER_CLEAN_RATE.get();
         BlockPos mouth = mouth(pos, state);
-        if (rate <= 0.0 || !level.isLoaded(mouth) || MurkField.fogged(level, mouth)) {
+        if (rate <= 0.0 || !level.isLoaded(mouth) || MurkField.under(level, mouth)) {
             return;
         }
         be.wear(-rate);

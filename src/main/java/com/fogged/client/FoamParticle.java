@@ -2,7 +2,6 @@ package com.fogged.client;
 
 import com.fogged.murk.MurkField;
 
-import com.fogged.Config;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.render.MurkSurfaces;
 

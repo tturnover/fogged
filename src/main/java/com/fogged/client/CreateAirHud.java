@@ -2,9 +2,7 @@ package com.fogged.client;
 
 import com.fogged.murk.MurkField;
 
-import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.air.Shelter;
 import com.fogged.compat.CreateCompatibility;
 
 import net.minecraft.client.Minecraft;
@@ -111,8 +109,7 @@ public final class CreateAirHud {
         return player != null
                 && !player.isCreative()
                 && player.getEyeInFluidType().isAir()
-                && MurkField.eyesUnder(player)
-                && !Shelter.breathes(player);
+                && MurkField.breathing(player);
     }
 
     // The backtank icon to draw: the first worn item that still has air.

@@ -5,7 +5,6 @@ import com.fogged.murk.MurkSequenceRecipe;
 import com.fogged.murk.MurkTransformRecipe;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.bus.api.IEventBus;

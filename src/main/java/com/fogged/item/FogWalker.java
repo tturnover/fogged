@@ -128,7 +128,7 @@ public final class FogWalker {
         if (capacity <= 0) {
             return 0.0;
         }
-        return Config.depthAirFactor(player.level(), player.getEyeY()) / capacity;
+        return com.fogged.murk.MurkField.depthAirFactor(player.level(), player.getEyePosition()) / capacity;
     }
 
     /**

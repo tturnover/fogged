@@ -7,7 +7,6 @@ import com.fogged.Fogged;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.murk.PlaneSensor;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

@@ -2,7 +2,6 @@ package com.fogged.murk;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.air.Shelter;
 import com.fogged.compat.ColdSweatCompatibility;
 import com.fogged.compat.CreateCompatibility;
 
@@ -285,12 +284,9 @@ public final class FogSnuff {
         if (!listed(level.getBlockState(pos))) {
             return false;
         }
-        if (Shelter.shelters(level, pos)) {
-            return false; // a filter's air keeps a device lit, and its redstone with it
-        }
-        // World-space height, so a device riding a Sable sub-level is judged where it actually floats.
-        double activeSurfaceY = MurkField.openSurface(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
-        return PlaneSensor.worldY(level, pos) < activeSurfaceY;
+        // Under the dead zone where it floats, in no shelter: a filter's air keeps a device lit, and its
+        // redstone with it.
+        return MurkField.works(level, pos);
     }
 
     // Calls setCurrentBurnTime / setSignalStrength with 0. False when the device has no such setter,

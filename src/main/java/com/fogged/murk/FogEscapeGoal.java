@@ -2,7 +2,6 @@ package com.fogged.murk;
 
 import com.fogged.Config;
 import com.fogged.air.BreatheSpheres;
-import com.fogged.air.Shelter;
 
 import java.util.EnumSet;
 
@@ -98,9 +97,8 @@ public class FogEscapeGoal extends Goal {
         Level level = mob.level();
         return Config.MOB_SUFFOCATION.get()
                 && Config.MOB_ESCAPE.get()
-                && MurkField.fogged(level, mob.getEyePosition())
                 && !Config.mobAllowedUnderFog(mob.getType())
-                && !Shelter.breathes(mob);
+                && MurkField.breathing(mob);
     }
 
     // Head straight for a shelter if the mob can actually path there; otherwise take a reachable step in

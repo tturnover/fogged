@@ -2,7 +2,6 @@ package com.fogged.murk;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.air.Shelter;
 import com.fogged.compat.BurntCompatibility;
 import com.fogged.compat.SableCompatibility;
 
@@ -242,8 +241,7 @@ public final class FogScour {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
-            if (pos.getY() > MurkField.activeTopBlock(level) || !wantsSlow(level, pos, state)
-                    || Shelter.shelters(level, pos)) {
+            if (!wantsSlow(level, pos, state) || !MurkField.works(level, pos)) {
                 it.remove();
                 continue;
             }
@@ -259,7 +257,7 @@ public final class FogScour {
     }
 
     private static void schedule(ServerLevel level, BlockPos pos) {
-        if (Shelter.shelters(level, pos)) {
+        if (!MurkField.works(level, pos)) {
             return; // nothing in breathable air is ever marked, so nothing there steams either
         }
         int delay = Config.WORLD_CHANGE_DELAY.getAsInt() * 20;
@@ -348,8 +346,8 @@ public final class FogScour {
 
     /** Apply the under-fog scour to one block: the config's rules first, then fire, lava, farmland. */
     private static void rot(Level level, BlockPos pos) {
-        if (Shelter.shelters(level, pos)) {
-            return; // breathable air: the murk has no hold on what stands in it
+        if (!MurkField.works(level, pos)) {
+            return; // over the dead zone, or breathable air: the murk has no hold on what stands in it
         }
         BlockState state = level.getBlockState(pos);
 
@@ -377,8 +375,8 @@ public final class FogScour {
     // Everything the murk puts out: loose fire, lava, torches and the configured devices. Returns true
     // when this block was one of them and is dealt with.
     private static boolean extinguish(Level level, BlockPos pos, BlockState state) {
-        if (Shelter.shelters(level, pos)) {
-            return false; // a fire inside a filter's sphere burns as one above the boundary does
+        if (!MurkField.works(level, pos)) {
+            return false; // a fire inside a filter's sphere burns as one above the surface does
         }
         if (state.is(ModTags.DOUSED)) {
             level.removeBlock(pos, false);
