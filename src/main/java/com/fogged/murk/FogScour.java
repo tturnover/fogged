@@ -168,7 +168,8 @@ public final class FogScour {
                 || !Config.dimensionEnabled(level)) {
             return;
         }
-        if (pos.getY() > MurkField.activeTopBlock(level)) {
+        // Where it floats: a ship's block sits at its plot's height, far over any surface.
+        if (PlaneSensor.worldY(level, pos) - 0.5 > MurkField.activeTopBlock(level)) {
             return;
         }
         if (Config.ENABLE_EXTINGUISH.get() && extinguishable(state)) {
