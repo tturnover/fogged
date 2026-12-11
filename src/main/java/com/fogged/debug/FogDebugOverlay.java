@@ -129,13 +129,18 @@ public final class FogDebugOverlay {
         float want = Config.synced(Config.FOG_DISTANCE);
         boolean fogged = MurkField.foggedView(Minecraft.getInstance().level,
                 Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+        // The volumetric murk fogs the inside itself, and FogModifier then pushes the terrain fog out
+        // past anything drawn on purpose: that is the fog wanted then, not one someone overwrote.
+        boolean volume = MurkComposite.volumeOwnsFog();
         // Off the murk side the fog is somebody else's and a mismatch means nothing.
-        boolean matches = !fogged
-                || (Math.abs(FogModifier.lastEnd - want) < 0.01F && FogModifier.lastShape == 0);
-        return new Line(String.format("terrain fog (%s): %.1f..%.1f %s  want %.1f..%.1f sphere",
+        boolean matches = !fogged || (volume
+                ? FogModifier.lastStart >= FogModifier.UNFOGGED * 0.5F
+                : Math.abs(FogModifier.lastEnd - want) < 0.01F && FogModifier.lastShape == 0);
+        String wanted = volume ? "off (volume fogs)" : String.format("%.1f..%.1f sphere", want * 0.25F, want);
+        return new Line(String.format("terrain fog (%s): %.1f..%.1f %s  want %s",
                 path, FogModifier.lastStart, FogModifier.lastEnd,
                 FogModifier.lastShape == 0 ? "sphere" : FogModifier.lastShape == 1 ? "cylinder" : "?",
-                want * 0.25F, want), matches ? OK : BAD);
+                wanted), matches ? OK : BAD);
     }
 
     // Which of the sky/weather/cloud suppression injectors have actually run this session. A hook that

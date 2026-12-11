@@ -29,7 +29,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 public class FogModifier {
 
     // A fog start past anything drawn: no fog at all, as far as the fog uniforms go.
-    private static final float UNFOGGED = 1.0e6F;
+    public static final float UNFOGGED = 1.0e6F;
 
     // LOW priority: run after any other mod's own RenderFog listener, so what we override is whatever
     // that mod already computed rather than a stale vanilla default. receiveCanceled: a mod applies its
