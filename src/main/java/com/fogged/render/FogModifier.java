@@ -23,13 +23,10 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 // un-suppressed sky or rain reads as a faint smudge through dense murk rather than a jarring reveal --
 // don't decouple this fog from "below the surface" without preserving that margin. With the
 // volumetric murk (MurkComposite) that backstop is the murk pass itself, which fogs the sky's pixels
-// too, so these uniforms are then left unfogged -- only once the pass has drawn, and back to the murk
-// fog the frame after it stops.
+// too, so these uniforms then keep the weather's or vanilla's distances (in the murk's colour) --
+// only once the pass has drawn, and back to the murk fog the frame after it stops.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogModifier {
-
-    // A fog start past anything drawn: no fog at all, as far as the fog uniforms go.
-    public static final float UNFOGGED = 1.0e6F;
 
     // LOW priority: run after any other mod's own RenderFog listener, so what we override is whatever
     // that mod already computed rather than a stale vanilla default. receiveCanceled: a mod applies its
@@ -49,12 +46,13 @@ public class FogModifier {
         // mod's fog is untouched.
         float far = Config.synced(Config.FOG_DISTANCE);
         // The volumetric murk fogs the inside itself, and leaves sealed rooms and breathing spheres
-        // clear, which no fog uniform can: these must then keep out of its way. Its colour still goes
-        // on, as the backdrop under everything the pass lays the murk over.
+        // clear, which no fog uniform can: the distances are then not the murk's to set. They stay
+        // whatever the weather or vanilla made them, so the world over the surface, seen up through
+        // the plane's dither fade, keeps a storm's fog (Advanced Weather) and its fade at the render
+        // distance. Pushing them out past anything drawn, as this once did, showed that world sharp
+        // and clear under any weather. The colour still goes on (onComputeFogColor): with the sky
+        // skipped the backdrop is the murk's colour, and that fog fades into it.
         if (MurkComposite.volumeOwnsFog()) {
-            event.setNearPlaneDistance(UNFOGGED);
-            event.setFarPlaneDistance(UNFOGGED * 2.0F);
-            event.setCanceled(true);
             return;
         }
         // Without it, a sealed room under the murk still looks it: its air is breathable, its fog stays.
@@ -107,11 +105,13 @@ public class FogModifier {
         }
         float murkEnd = Config.synced(Config.FOG_DISTANCE);
         float[] c = Config.planeColor();
-        boolean volume = MurkComposite.volumeOwnsFog(); // see onRenderFog
-        RenderSystem.setShaderFogStart(volume ? UNFOGGED : murkEnd * 0.25F);
-        RenderSystem.setShaderFogEnd(volume ? UNFOGGED * 2.0F : murkEnd);
-        RenderSystem.setShaderFogShape(FogShape.SPHERE); // as the event sets it; see there for why
         RenderSystem.setShaderFogColor(c[0], c[1], c[2], 1.0F);
+        if (MurkComposite.volumeOwnsFog()) {
+            return; // the distances are the weather's or vanilla's then; see onRenderFog
+        }
+        RenderSystem.setShaderFogStart(murkEnd * 0.25F);
+        RenderSystem.setShaderFogEnd(murkEnd);
+        RenderSystem.setShaderFogShape(FogShape.SPHERE); // as the event sets it; see there for why
     }
 
     // The fog state as it stood at the last terrain draw, for the debug HUD -- read back off

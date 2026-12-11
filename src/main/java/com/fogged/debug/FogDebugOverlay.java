@@ -129,14 +129,13 @@ public final class FogDebugOverlay {
         float want = Config.synced(Config.FOG_DISTANCE);
         boolean fogged = MurkField.foggedView(Minecraft.getInstance().level,
                 Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-        // The volumetric murk fogs the inside itself, and FogModifier then pushes the terrain fog out
-        // past anything drawn on purpose: that is the fog wanted then, not one someone overwrote.
+        // The volumetric murk fogs the inside itself, and FogModifier then leaves the distances to the
+        // weather or vanilla (for the world over the surface): any fog is the one wanted then.
         boolean volume = MurkComposite.volumeOwnsFog();
         // Off the murk side the fog is somebody else's and a mismatch means nothing.
-        boolean matches = !fogged || (volume
-                ? FogModifier.lastStart >= FogModifier.UNFOGGED * 0.5F
-                : Math.abs(FogModifier.lastEnd - want) < 0.01F && FogModifier.lastShape == 0);
-        String wanted = volume ? "off (volume fogs)" : String.format("%.1f..%.1f sphere", want * 0.25F, want);
+        boolean matches = !fogged || volume
+                || Math.abs(FogModifier.lastEnd - want) < 0.01F && FogModifier.lastShape == 0;
+        String wanted = volume ? "weather's (volume fogs)" : String.format("%.1f..%.1f sphere", want * 0.25F, want);
         return new Line(String.format("terrain fog (%s): %.1f..%.1f %s  want %s",
                 path, FogModifier.lastStart, FogModifier.lastEnd,
                 FogModifier.lastShape == 0 ? "sphere" : FogModifier.lastShape == 1 ? "cylinder" : "?",
