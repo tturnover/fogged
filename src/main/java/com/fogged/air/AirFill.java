@@ -332,6 +332,24 @@ public final class AirFill {
     public static AirFill run(Level level, Collection<Seed> seeds, int capacity,
             java.util.function.LongPredicate tooBig) {
         Others others = SABLE && !seeds.isEmpty() ? SableCompatibility.frames(level, seeds, capacity) : null;
+        AirFill fill = walk(level, seeds, capacity, tooBig, others);
+        // A room of the world that a ship's blocks helped shut in: fill it again as if no ship were
+        // there. Still sealed, the world's blocks shut it in alone and the ship only stands inside it --
+        // parked in a pumped hangar -- so the room's air is the whole of it, the ship's hollows too.
+        // Walled off by the ship's hull, a hold or a cabin open to nothing else took no air: it stayed
+        // murk, with a surface and fog walls drawn in it, inside a room full of air. A ship that closes
+        // the room -- a lid over it -- lets the second fill out, and the first stands.
+        if (fill.result == Result.SEALED && fill.foreign && !SableCompatibility.inPlot(level, seeds.iterator().next().pos())) {
+            AirFill bare = walk(level, seeds, capacity, tooBig, null);
+            if (bare.result == Result.SEALED) {
+                return bare;
+            }
+        }
+        return fill;
+    }
+
+    private static AirFill walk(Level level, Collection<Seed> seeds, int capacity,
+            java.util.function.LongPredicate tooBig, Others others) {
         Walk w = new Walk(level, others);
         HeightQueue queue = w.queue;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();

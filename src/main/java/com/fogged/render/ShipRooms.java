@@ -502,7 +502,7 @@ public final class ShipRooms {
     // full of air, where there is no murk to have a surface. A face is asked just under itself, where
     // its murk would be; a side at its middle.
     private static boolean inWorldAir(double x, double y, double z) {
-        return AirtightView.roomAirAt(new net.minecraft.world.phys.Vec3(x, y, z));
+        return AirtightView.worldRoomAirAt(new net.minecraft.world.phys.Vec3(x, y, z));
     }
 
     // The murk's top over the world column at x, z: down a well a fog_clearing block holds open, its floor

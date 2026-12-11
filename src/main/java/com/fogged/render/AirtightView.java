@@ -79,12 +79,14 @@ public final class AirtightView {
     }
 
     /**
-     * Whether a sealed room's air (not a breathing sphere's) holds world point {@code p}: no murk is
-     * there for a surface to be drawn on.
+     * Whether the air of a room in the world (not a ship's, not a breathing sphere's) holds world point
+     * {@code p}: no murk is there for a ship room's surface to be drawn on. Not {@link #inRoom}, which
+     * also asks the ship rooms -- each one's own faces would then find themselves in its air.
      */
-    public static boolean roomAirAt(Vec3 p) {
+    public static boolean worldRoomAirAt(Vec3 p) {
         BlockPos at = BlockPos.containing(p);
-        return RoomAir.pocketAirAt(at, p.y) != null || inRoom(at);
+        AirtightSync.ClientRoom room = AirtightSync.clientRoom;
+        return RoomAir.pocketAirAt(at, p.y) != null || !room.plot() && holds(room, at);
     }
 
     // Whether `room` holds the world block `pos` in its air.
