@@ -259,7 +259,7 @@ public final class SequenceRules {
                 return false;
             }
             if (part.changes()) {
-                if (!ScourRules.deepEnough(level, sequence.minDepth(), at.getY())) {
+                if (!ScourRules.deepEnough(level, sequence.minDepth(), at)) {
                     return false;
                 }
                 anyChange |= part.wouldChange(there);

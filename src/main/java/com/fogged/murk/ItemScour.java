@@ -70,7 +70,7 @@ public final class ItemScour {
         if (item.tickCount % CHECK_INTERVAL != 0 || !inMurk) {
             return;
         }
-        if (ScourRules.convert(level, item.getItem(), item.getY()) == null) {
+        if (ScourRules.convert(level, item.getItem(), item.position()) == null) {
             return;
         }
         int delay = Config.WORLD_CHANGE_DELAY.getAsInt() * 20;
@@ -95,7 +95,7 @@ public final class ItemScour {
 
     private static void convert(Level level, ItemEntity item) {
         ItemStack stack = item.getItem();
-        ScourRules.Conversion conversion = ScourRules.convert(level, stack, item.getY());
+        ScourRules.Conversion conversion = ScourRules.convert(level, stack, item.position());
         if (conversion == null) {
             return;
         }

@@ -146,7 +146,7 @@ public final class ScourRules {
         }
         Rule rule = Config.ENABLE_TRANSFORMS.get() ? ruleFor(state) : null;
         if (rule != null) {
-            if (!deepEnough(level, rule, pos.getY())) {
+            if (!deepEnough(level, rule.minDepth(), pos)) {
                 return false; // not far enough down yet: leave it to the rules below
             }
             if (rule.toBlock() != null) {
@@ -179,10 +179,9 @@ public final class ScourRules {
         if (Config.ENABLE_TRANSFORMS.get() && SequenceRules.find(level, pos, state) != null) {
             return true;
         }
-        int y = pos.getY();
         Rule rule = Config.ENABLE_TRANSFORMS.get() ? ruleFor(state) : null;
         if (rule != null) {
-            return deepEnough(level, rule, y) && (rule.toBlock() == null || !state.is(rule.toBlock()));
+            return deepEnough(level, rule.minDepth(), pos) && (rule.toBlock() == null || !state.is(rule.toBlock()));
         }
         return Config.ENABLE_SCOUR.get() && isScoured(state);
     }
@@ -194,17 +193,17 @@ public final class ScourRules {
     }
 
     /**
-     * What a dropped {@code stack} becomes at world height {@code y}: the stack it turns into and how
+     * What a dropped {@code stack} becomes at world point {@code at}: the stack it turns into and how
      * many of the original that took, or null when no rule applies. The caller does the arithmetic, so
      * it can decide what to do with a remainder.
      */
-    public static Conversion convert(Level level, ItemStack stack, double y) {
+    public static Conversion convert(Level level, ItemStack stack, net.minecraft.world.phys.Vec3 at) {
         if (!Config.ENABLE_TRANSFORMS.get()) {
             return null;
         }
         ensureRules();
         Rule rule = ruleFor(stack);
-        if (rule == null || !deepEnough(level, rule, y)) {
+        if (rule == null || !deepEnough(level, rule.minDepth(), at.x, at.y, at.z)) {
             return null;
         }
         Item to = rule.toItem() != null ? rule.toItem() : rule.toBlock().asItem();
@@ -220,16 +219,20 @@ public final class ScourRules {
     /** What one application of a rule takes out of a stack, and what it puts back. */
     public record Conversion(int takes, Item to, int gives) {}
 
-    // A depth is measured from the visible surface down, so it moves with the surface rather than
-    // sitting at some fixed Y: fifty blocks under the murk stays fifty blocks under it as the plane
-    // rises and falls.
-    private static boolean deepEnough(Level level, Rule rule, double y) {
-        return deepEnough(level, rule.minDepth(), y);
+    // A depth is measured from the murk's top over that column down -- a zone's floor where one holds
+    // it down -- so it moves with the surface rather than sitting at some fixed Y: fifty blocks under
+    // the murk stays fifty blocks under it as the plane rises and falls.
+    static boolean deepEnough(Level level, int minDepth, double x, double y, double z) {
+        return minDepth <= 0 || MurkField.surface(level, x, z) - y >= minDepth;
     }
 
-    static boolean deepEnough(Level level, int minDepth, double y) {
-        return minDepth <= 0
-                || MurkField.openSurface(level) - y >= minDepth;
+    // A block by its bottom, where it floats: a ship's is judged in the world, not at its plot's height.
+    static boolean deepEnough(Level level, int minDepth, BlockPos pos) {
+        if (minDepth <= 0) {
+            return true;
+        }
+        net.minecraft.world.phys.Vec3 c = PlaneSensor.worldCenter(level, pos);
+        return deepEnough(level, minDepth, c.x, c.y - 0.5, c.z);
     }
 
     /**
