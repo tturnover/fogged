@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.fogged.air.AirFill;
+import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 import com.fogged.Config;
 import com.fogged.registry.ModParticles;
@@ -247,7 +248,7 @@ public final class AirCompressorCore {
             }
         }
 
-        AirPockets.Pocket body = bodyId == 0 ? null : AirPockets.byId(level, bodyId);
+        AirBody body = bodyId == 0 ? null : AirPockets.byId(level, bodyId);
         if (body != null && t % RECHECK_INTERVAL == Math.floorMod(pos().asLong(), RECHECK_INTERVAL)) {
             body = null; // a door shut between it and its room: make sure it still opens into it
             measureIn = 0;
@@ -284,7 +285,7 @@ public final class AirCompressorCore {
     // Pump this tick's air into `body`: as fast as the unit pushes or its intakes supply, whichever is
     // less, as far as the drive pays for, and no more than the room takes. The air drawn comes in through
     // the intakes by their share of the flow; through a filter, it wears it.
-    private double pump(ServerLevel level, AirPockets.Pocket body) {
+    private double pump(ServerLevel level, AirBody body) {
         double room = AirPockets.headroom(level, body);
         if (room <= 0.0) {
             carry = 0.0;
@@ -313,7 +314,7 @@ public final class AirCompressorCore {
     }
 
     // What to say about the unit: a hole first, then why it cannot pump, then the room.
-    private State stateOf(AirPockets.Pocket body, State supply) {
+    private State stateOf(AirBody body, State supply) {
         if (body != null && body.leaking()) {
             return State.LEAK;
         }
@@ -368,7 +369,7 @@ public final class AirCompressorCore {
 
     // Whether every clean intake draws from inside the room it pumps: the unit would breathe its own air
     // back in. One intake drawing from outside is enough.
-    private boolean intakesInside(AirPockets.Pocket body) {
+    private boolean intakesInside(AirBody body) {
         if (liveMouths.isEmpty()) {
             return false; // nothing drawing at all: that is the supply's to say, not this
         }
@@ -433,7 +434,7 @@ public final class AirCompressorCore {
     /** What the unit's air is doing. */
     /** Debug: the cells its air takes to the hole, the last two the last inside and first outside. */
     public long[] debugLeakPath() {
-        AirPockets.Pocket body = body();
+        AirBody body = body();
         return body != null ? body.leakPath() : last != null ? last.leakPath() : new long[0];
     }
 
@@ -484,20 +485,20 @@ public final class AirCompressorCore {
     }
 
     // The room it pumps, server side; null for none.
-    private AirPockets.Pocket body() {
+    private AirBody body() {
         Level level = level();
         return level == null || level.isClientSide || bodyId == 0 ? null : AirPockets.byId(level, bodyId);
     }
 
     /** Blocks of its room the air fills now. */
     public int heldBlocks() {
-        AirPockets.Pocket b = body();
+        AirBody b = body();
         return b == null ? 0 : (int) Math.round(b.airVolume());
     }
 
     /** How big its room is, in blocks. */
     public int roomVolume() {
-        AirPockets.Pocket b = body();
+        AirBody b = body();
         return b == null ? 0 : b.cells().size();
     }
 
@@ -538,7 +539,7 @@ public final class AirCompressorCore {
         return ColorParticleOption.create(ModParticles.AIR.get(), AIR_TINT[0], AIR_TINT[1], AIR_TINT[2]);
     }
 
-    private void emit(ServerLevel level, AirPockets.Pocket body, double took) {
+    private void emit(ServerLevel level, AirBody body, double took) {
         RandomSource rand = level.random;
         if (seeds.isEmpty()) {
             return;
@@ -715,7 +716,7 @@ public final class AirCompressorCore {
     public void writeClient(CompoundTag tag) {
         tag.putFloat("Power", power);
         tag.putInt("State", state.ordinal());
-        AirPockets.Pocket b = body();
+        AirBody b = body();
         tag.putInt("Volume", b == null ? 0 : b.cells().size());
         tag.putInt("Held", b == null ? 0 : (int) Math.round(b.airVolume()));
         tag.putDouble("Flow", supplyFlow);

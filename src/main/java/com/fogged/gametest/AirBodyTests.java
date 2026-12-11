@@ -2,6 +2,7 @@ package com.fogged.gametest;
 
 import com.fogged.murk.MurkField;
 
+import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 import com.fogged.Config;
 import com.fogged.Fogged;
@@ -98,7 +99,7 @@ public final class AirBodyTests {
 
         helper.startSequence()
                 .thenExecuteAfter(80, () -> {
-                    AirPockets.Pocket p = AirPockets.at(level, top);
+                    AirBody p = AirPockets.at(level, top);
                     check(p != null, "no air body in the room (compressor " + state(level, compressor) + ")");
                     check(p.sealed(), "the room's body has a lip: " + p.lip());
                     check(p.cells().size() == 27, "the room's body holds " + p.cells().size() + " cells, not 27");
@@ -110,7 +111,7 @@ public final class AirBodyTests {
                     powered[0] = false;
                 })
                 .thenExecuteAfter(200, () -> {
-                    AirPockets.Pocket p = AirPockets.at(level, top);
+                    AirBody p = AirPockets.at(level, top);
                     check(p != null, "the room lost its body with the power cut");
                     check(Math.abs(p.air() - held[0]) < 1.0e-6, "the room's air went from " + held[0] + " to "
                             + p.air() + " with the power cut");
@@ -120,7 +121,7 @@ public final class AirBodyTests {
                     powered[0] = true;
                 })
                 .thenExecuteAfter(10, () -> {
-                    AirPockets.Pocket p = AirPockets.at(level, top);
+                    AirBody p = AirPockets.at(level, top);
                     check(p != null, "a door at the floor let all the air out at once");
                     check(p.leaking(), "the air under the door's top is not going out");
                     check(Math.abs(p.lip() - lip) < 1.0e-6, "lip " + p.lip() + ", expected the door's top " + lip);
@@ -130,7 +131,7 @@ public final class AirBodyTests {
                             "a leaking room's compressor says " + state(level, compressor));
                 })
                 .thenExecuteAfter(100, () -> {
-                    AirPockets.Pocket p = AirPockets.at(level, top);
+                    AirBody p = AirPockets.at(level, top);
                     check(p != null, "the air over the door's top went too");
                     check(!p.leaking(), "the air is still going out with its line at " + p.line());
                     check(p.cells().size() == 18, "the room's body holds " + p.cells().size()
@@ -142,7 +143,7 @@ public final class AirBodyTests {
                     level.setBlock(door, Blocks.STONE.defaultBlockState(), 3);
                 })
                 .thenExecuteAfter(80, () -> {
-                    AirPockets.Pocket p = AirPockets.at(level, top);
+                    AirBody p = AirPockets.at(level, top);
                     check(p != null && p.sealed(), "the door shut did not seal the room again: "
                             + (p == null ? "no body" : "id " + p.id() + ", " + p.cells().size() + " cells, lip " + p.lip()
                                     + ", line " + p.line() + ", air " + p.air() + ", drains " + p.drains())
@@ -154,7 +155,7 @@ public final class AirBodyTests {
                     level.setBlock(hole, Blocks.AIR.defaultBlockState(), 3);
                 })
                 .thenExecuteAfter(10, () -> {
-                    AirPockets.Pocket p = AirPockets.at(level, top);
+                    AirBody p = AirPockets.at(level, top);
                     check(p != null, "a hole in the roof let all the air out at once");
                     check(p.drains(), "a room with a hole in its roof keeps its air");
                     check(p.air() < held[0], "the air is not going out of the hole in the roof");

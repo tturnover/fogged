@@ -278,12 +278,12 @@ public final class AirtightSync {
     // A body in the world reaches the client with the rest of them (syncPockets).
     private static void syncRoom(ServerPlayer player, UUID id, int tick) {
         Integer lastId = ROOM.get(id);
-        AirPockets.Pocket last = lastId == null ? null : AirPockets.byId(player.level(), lastId);
-        AirPockets.Pocket here = AirPockets.bodyAt(player.level(), player.getEyePosition());
+        AirBody last = lastId == null ? null : AirPockets.byId(player.level(), lastId);
+        AirBody here = AirPockets.bodyAt(player.level(), player.getEyePosition());
         if (here != null && !here.plot()) {
             here = null;
         }
-        AirPockets.Pocket keep = here != null ? here : last;
+        AirBody keep = here != null ? here : last;
         if (keep != null && AirPockets.worldAnchor(player.level(), keep).distanceToSqr(player.position())
                 > ROOM_KEEP * ROOM_KEEP) {
             keep = null;
@@ -332,14 +332,14 @@ public final class AirtightSync {
     // Tell the player of the air pockets near them, again whenever one comes or goes, its space changes,
     // or its air line moves.
     private static void syncPockets(ServerPlayer player, UUID id) {
-        java.util.List<AirPockets.Pocket> near = new java.util.ArrayList<>();
-        for (AirPockets.Pocket p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
+        java.util.List<AirBody> near = new java.util.ArrayList<>();
+        for (AirBody p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
             if (!p.plot()) {
                 near.add(p);
             }
         }
         long signature = 23L;
-        for (AirPockets.Pocket p : near) {
+        for (AirBody p : near) {
             signature = signature * 31 + p.id();
             signature = signature * 31 + p.cells().size();
             signature = signature * 31 + Double.hashCode(p.line());
@@ -352,7 +352,7 @@ public final class AirtightSync {
         double[] lines = new double[near.size()];
         long[][] cells = new long[near.size()][];
         for (int k = 0; k < near.size(); k++) {
-            AirPockets.Pocket p = near.get(k);
+            AirBody p = near.get(k);
             ids[k] = p.id();
             lines[k] = p.line();
             cells[k] = p.cells().toLongArray();
@@ -364,9 +364,9 @@ public final class AirtightSync {
     // air reaches, change. Summed, so the cells' order does not matter.
     private static void syncNearby(ServerPlayer player, UUID id) {
         long signature = 17L;
-        java.util.List<AirPockets.Pocket> ships = new java.util.ArrayList<>();
+        java.util.List<AirBody> ships = new java.util.ArrayList<>();
         java.util.List<long[]> cells = new java.util.ArrayList<>();
-        for (AirPockets.Pocket p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
+        for (AirBody p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
             if (!p.plot()) {
                 continue;
             }

@@ -2,6 +2,7 @@ package com.fogged;
 
 import com.fogged.murk.MurkField;
 
+import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 import com.fogged.debug.AirtightDebug;
 import com.fogged.debug.PocketTestMap;
@@ -119,7 +120,7 @@ public final class FoggedCommands {
             return Command.SINGLE_SUCCESS;
         }
         BlockPos from = BlockPos.containing(src.getPosition());
-        java.util.List<AirPockets.Pocket> near = new java.util.ArrayList<>(AirPockets.near(level, from, 64.0));
+        java.util.List<AirBody> near = new java.util.ArrayList<>(AirPockets.near(level, from, 64.0));
         if (near.isEmpty()) {
             src.sendSuccess(() -> Component.literal("No air pockets within 64 blocks."), false);
             return Command.SINGLE_SUCCESS;
@@ -127,7 +128,7 @@ public final class FoggedCommands {
         double surface = MurkField.openSurface(level);
         src.sendSuccess(() -> Component.literal(String.format("%d air pocket(s) near you; surface Y = %.2f",
                 near.size(), surface)), false);
-        for (AirPockets.Pocket p : near) {
+        for (AirBody p : near) {
             BlockPos at = BlockPos.of(p.cells().iterator().nextLong());
             String lip = p.sealed() ? "sealed" : String.format("lip %.2f", p.lip());
             src.sendSuccess(() -> Component.literal(String.format(

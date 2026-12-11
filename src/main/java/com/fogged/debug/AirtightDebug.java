@@ -1,6 +1,7 @@
 package com.fogged.debug;
 
 import com.fogged.Fogged;
+import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 import com.fogged.air.AirtightSync;
 
@@ -128,7 +129,7 @@ public final class AirtightDebug {
             }
             List<Room> rooms = new ArrayList<>();
             long print = player.level().dimension().location().hashCode();
-            for (AirPockets.Pocket p : AirPockets.near(player.level(), player.blockPosition(), RANGE)) {
+            for (AirBody p : AirPockets.near(player.level(), player.blockPosition(), RANGE)) {
                 long[] cells = p.airCells();
                 if (cells.length > MAX_CELLS) {
                     cells = java.util.Arrays.copyOf(cells, MAX_CELLS);

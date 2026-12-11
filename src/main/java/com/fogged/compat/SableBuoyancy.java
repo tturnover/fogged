@@ -5,6 +5,7 @@ import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
+import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 
 import java.util.ArrayList;
@@ -479,7 +480,7 @@ public final class SableBuoyancy {
                 StringBuilder faces = new StringBuilder();
                 for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
                     BlockPos n = cell.relative(d);
-                    AirPockets.Pocket p = AirPockets.at(server.getLevel(), n);
+                    AirBody p = AirPockets.at(server.getLevel(), n);
                     faces.append(d.getName().charAt(0)).append(p != null ? (p.airAt(n.getY() + 0.5) ? 'A' : 'a')
                             : server.getLevel().getBlockState(n).blocksMotion() ? 'S' : 'M');
                 }

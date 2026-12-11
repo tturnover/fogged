@@ -2,6 +2,7 @@ package com.fogged.gametest;
 
 import com.fogged.murk.MurkField;
 
+import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 import com.fogged.Config;
 import com.fogged.Fogged;
@@ -93,7 +94,7 @@ public final class AirPocketTests {
                     double surface = MurkField.openSurface(level);
                     check(surface > yb + 4, "the midnight surface (" + surface + ") is not over the bell");
 
-                    AirPockets.Pocket p = AirPockets.at(level, bellTop);
+                    AirBody p = AirPockets.at(level, bellTop);
                     check(p != null, "no pocket in the diving bell");
                     check(!p.sealed(), "the bell's pocket has no lip");
                     check(Math.abs(p.lip() - yb) < 1.0e-6,
@@ -110,7 +111,7 @@ public final class AirPocketTests {
                     check(AirPockets.isBreathable(level, above), "no air just over the bell's line");
                     check(!AirPockets.isBreathable(level, below), "air just under the bell's line");
 
-                    AirPockets.Pocket q = AirPockets.at(level, boxMid);
+                    AirBody q = AirPockets.at(level, boxMid);
                     check(q != null, "no pocket in the sealed box (box chunk " + new net.minecraft.world.level.ChunkPos(boxMid)
                             + ", player chunk " + player.chunkPosition() + ", simulation distance "
                             + level.getServer().getPlayerList().getSimulationDistance() + ")");
@@ -131,7 +132,7 @@ public final class AirPocketTests {
                     double surface = MurkField.openSurface(level);
                     check(surface > yb && surface < bellLine[0] + 6.0,
                             "the evening surface (" + surface + ") is not between the bell's lip and its midnight depth");
-                    AirPockets.Pocket p = AirPockets.at(level, bellTop);
+                    AirBody p = AirPockets.at(level, bellTop);
                     check(p != null, "the bell lost its pocket with its lip still under");
                     check(p.line() >= bellLine[0] - 1.0e-6,
                             "the bell's air spread back out as the surface fell: line " + bellLine[0] + " -> " + p.line());
@@ -178,7 +179,7 @@ public final class AirPocketTests {
                 .thenExecuteAfter(200, () -> {
                     StringBuilder wrong = new StringBuilder();
                     for (com.fogged.debug.PocketTestMap.Probe probe : probes) {
-                        AirPockets.Pocket p = AirPockets.at(level, probe.top());
+                        AirBody p = AirPockets.at(level, probe.top());
                         String got = p == null ? "no pocket"
                                 : p.sealed() ? "sealed, full " + p.fullness()
                                 : "lip " + p.lip() + ", line " + p.line() + ", full " + p.fullness();
