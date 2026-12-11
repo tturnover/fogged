@@ -120,8 +120,17 @@ public final class DhFarPass {
                 && !IrisCompatibility.shaderPackActive();
     }
 
+    // Whether the LODs are hidden: the camera in the murk as the fog has it (AirtightView.viewInMurk) --
+    // not in a pumped room's or a sphere's clear air under the surface, from which the murk pass lays
+    // the murk over whatever is seen through it, LODs and all, as it does the world.
     private static boolean inMurk(Minecraft mc, Camera camera) {
-        return MurkField.foggedView(mc.level, camera.getPosition());
+        return com.fogged.render.AirtightView.viewInMurk(mc.level, camera.getPosition());
+    }
+
+    // Whether the far plane can be drawn: the camera over the surface, which is the side it is drawn
+    // to be seen from. From clear air under it the near plane's own draw goes on as before.
+    private static boolean overSurface(Minecraft mc, Camera camera) {
+        return !MurkField.foggedView(mc.level, camera.getPosition());
     }
 
     private static void fail(String what, Throwable e) {
@@ -166,7 +175,7 @@ public final class DhFarPass {
         public void beforeRender(DhApiCancelableEventParam<EventParam> event) {
             Minecraft mc = Minecraft.getInstance();
             try {
-                if (running(mc) && !inMurk(mc, mc.gameRenderer.getMainCamera())
+                if (running(mc) && overSurface(mc, mc.gameRenderer.getMainCamera())
                         && Config.RENDER_PLANE.getAsBoolean()
                         && DhApi.Delayed.renderProxy.getRenderingApi() == EDhApiRenderingApi.OPEN_GL) {
                     draw(mc, event.value.getRenderParam());
