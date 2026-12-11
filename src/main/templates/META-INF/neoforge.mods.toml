@@ -28,6 +28,11 @@ config="fogged.thirst.mixins.json"
 [[mixins]]
 config="fogged.coldsweat.mixins.json"
 
+# Likewise optional: Advanced Weather's shelter test and the server effects that ask the sky
+# themselves, so its weather stops at the murk's surface. Common: both sides ask.
+[[mixins]]
+config="fogged.advancedweather.mixins.json"
+
 [[mods]] #mandatory
 modId="${mod_id}" #mandatory
 version="${mod_version}" #mandatory

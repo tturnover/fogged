@@ -32,8 +32,11 @@ public class FogModifier {
     private static final float UNFOGGED = 1.0e6F;
 
     // LOW priority: run after any other mod's own RenderFog listener, so what we override is whatever
-    // that mod already computed rather than a stale vanilla default.
-    @SubscribeEvent(priority = EventPriority.LOW)
+    // that mod already computed rather than a stale vanilla default. receiveCanceled: a mod applies its
+    // own fog by cancelling this event (Advanced Weather does, in any foggy weather), and a cancelled
+    // event skips every later listener that has not asked for it -- the murk's fog would go missing
+    // under the surface whenever the weather was foggy.
+    @SubscribeEvent(priority = EventPriority.LOW, receiveCanceled = true)
     static void onRenderFog(ViewportEvent.RenderFog event) {
         if (!cameraInMurk(event.getCamera())) {
             return;
@@ -70,7 +73,9 @@ public class FogModifier {
         event.setCanceled(true);
     }
 
-    @SubscribeEvent
+    // LOW for the same reason as onRenderFog: another mod's fog colour (Advanced Weather tints it for
+    // every weather) is set first, and in the murk this one goes over it.
+    @SubscribeEvent(priority = EventPriority.LOW)
     static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
         if (!cameraInMurk(event.getCamera())) {
             return;
