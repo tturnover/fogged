@@ -2,6 +2,7 @@ package com.fogged.render;
 
 import com.fogged.Config;
 import com.fogged.air.AirFill;
+import com.fogged.compat.SableCompatibility;
 import com.fogged.air.AirtightSync;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.compat.SableClientCompat;
@@ -193,8 +194,16 @@ public final class ShipRooms {
                     oz = Math.min(oz, BlockPos.getZ(c));
                 }
             }
-            IntArrayList faces = faces(level, r.cells());
-            IntArrayList sides = sides(level, r.cells());
+            // The other frames about the room -- other ships, the world -- as its fill met them: where
+            // the step out of its air runs into one of their walls, that wall is the room's edge, not
+            // the murk. The fill left those cells out of the air (AirFill), and this frame has nothing
+            // in them, so without this the room took them for open murk and stood a sheet of fog on
+            // its own grid against a wall another ship holds at a slant.
+            AirFill.Others others = r.cells().isEmpty() ? null : SableCompatibility.frames(level,
+                    List.of(new AirFill.Seed(BlockPos.of(r.cells().iterator().nextLong()), Direction.UP)),
+                    r.cells().size() + 8);
+            IntArrayList faces = faces(level, r.cells(), others);
+            IntArrayList sides = sides(level, r.cells(), others);
             steps(faces, sides);
             out.add(new Ship(r.anchor(), r.cells(), ox, oy, oz, faces, sides));
         }
@@ -288,7 +297,7 @@ public final class ShipRooms {
 
     // The faces of a ship room's air line: the bottom of a block of air with open murk under it, "under"
     // being the plot's own down. As RoomSurfaces does in the world.
-    private static IntArrayList faces(ClientLevel level, LongOpenHashSet air) {
+    private static IntArrayList faces(ClientLevel level, LongOpenHashSet air, AirFill.Others others) {
         IntArrayList out = new IntArrayList();
         LongOpenHashSet surface = new LongOpenHashSet();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -302,7 +311,8 @@ public final class ShipRooms {
             under.set(below);
             if (!level.isLoaded(under)
                     || AirFill.closes(level, at, level.getBlockState(at), Direction.DOWN)
-                    || AirFill.closes(level, under, level.getBlockState(under), Direction.UP)) {
+                    || AirFill.closes(level, under, level.getBlockState(under), Direction.UP)
+                    || others != null && others.blocks(at, under)) {
                 continue;
             }
             surface.add(c);
@@ -328,7 +338,7 @@ public final class ShipRooms {
     // murk, where it is under the surface (see submergedSides). Each with which of its two ends, along
     // the side, has no side next to it (bit 8 the left end, bit 2 the right, as localEdgeDist reads
     // them), for the foam.
-    private static IntArrayList sides(ClientLevel level, LongOpenHashSet air) {
+    private static IntArrayList sides(ClientLevel level, LongOpenHashSet air, AirFill.Others others) {
         IntArrayList out = new IntArrayList();
         LongOpenHashSet[] open = new LongOpenHashSet[4];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -345,7 +355,8 @@ public final class ShipRooms {
                 next.set(n);
                 if (!level.isLoaded(next)
                         || AirFill.closes(level, at, level.getBlockState(at), dir)
-                        || AirFill.closes(level, next, level.getBlockState(next), dir.getOpposite())) {
+                        || AirFill.closes(level, next, level.getBlockState(next), dir.getOpposite())
+                        || others != null && others.blocks(at, next)) {
                     continue;
                 }
                 open[d].add(c);
