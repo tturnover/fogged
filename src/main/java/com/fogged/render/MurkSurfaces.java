@@ -211,11 +211,10 @@ public final class MurkSurfaces {
      */
     /**
      * The block row the open surface tops off, as rain sees it: {@link Integer#MIN_VALUE} when there is
-     * nothing there to land on -- the plane is not drawn, or flipFog has put the murk overhead, where it
-     * is a ceiling rather than a floor.
+     * nothing there to land on: the plane is not drawn.
      */
     private static int planeTop(net.minecraft.world.level.Level level) {
-        if (!Config.dimensionEnabled(level) || !Config.RENDER_PLANE.getAsBoolean() || Config.synced(Config.FLIP_FOG)) {
+        if (!Config.dimensionEnabled(level) || !Config.RENDER_PLANE.getAsBoolean()) {
             return Integer.MIN_VALUE;
         }
         return (int) Math.ceil(MurkField.openSurface(level));

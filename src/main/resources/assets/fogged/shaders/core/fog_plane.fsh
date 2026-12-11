@@ -59,7 +59,6 @@ uniform float EntityHoles[128];
 uniform float LodActive;
 uniform float LodStart;
 uniform float LodClearDepth;
-uniform float LodFoamSide;
 uniform mat4 LodInvViewProj;
 uniform float FarInner;
 uniform float MaskPass;     // 1 on the second draw that keeps DH's vanilla fade off the quad (DhFarPass)

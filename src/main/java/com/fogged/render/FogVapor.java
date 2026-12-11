@@ -91,7 +91,7 @@ public final class FogVapor {
         Vec3 cam = event.getCamera().getPosition();
         double surfaceY = MurkField.openSurface(mc.level);
         float relY = (float) (surfaceY - cam.y);
-        boolean below = (cam.y < surfaceY) != Config.synced(Config.FLIP_FOG);
+        boolean below = cam.y < surfaceY;
         // Same fade range the plane uses (see FogPlaneRenderer#visibleReach).
         float fogFar = FogPlaneRenderer.visibleReach(mc, event.getCamera(), below);
 
@@ -311,13 +311,9 @@ public final class FogVapor {
         // camera, which meant the whole layer flipped across the surface at the instant of a crossing --
         // the one moment both sides are in view at once. Whichever side is hidden is hidden by the
         // plane's own depth, so the pair costs a draw's worth of quads and nothing else.
-        // The mist lies on the surface from the clear side, the way fog sits over water -- so which way
-        // that is flips with flipFog, which is what moves the murk to the other side of the surface.
-        // Without this the mist stayed above a murk that had gone above it: inside the ceiling, where
-        // there is nothing to see it, and absent from the open air below where it belongs.
-        float clearSide = Config.synced(Config.FLIP_FOG) ? -1.0F : 1.0F;
+        // The mist lies on the surface from the clear side, the way fog sits over water.
         for (float face : far == null && Config.VAPOR_UNDERSIDE.getAsBoolean() ? BOTH_SIDES : CLEAR_ONLY) {
-            float side = face * clearSide;
+            float side = face;
             for (int i = 0; i < sheets; i++) {
                 // Bottom plane carries most of the alpha (so the mist reads up close, face-on); higher
                 // planes fall off fast so grazing overlaps at distance don't pile into a solid wall.
@@ -723,9 +719,8 @@ public final class FogVapor {
         int depthTex = depth.depthTextureId();
 
         double spacing = undulation / sheets;
-        float clearSide = Config.synced(Config.FLIP_FOG) ? -1.0F : 1.0F;
         for (float face : Config.VAPOR_UNDERSIDE.getAsBoolean() ? BOTH_SIDES : CLEAR_ONLY) {
-            float side = face * clearSide;
+            float side = face;
             for (int i = 0; i < sheets; i++) {
                 float baseA = va * 0.5F * (float) Math.pow(0.55, i);
                 float threshold = (i + 1.0F) / (sheets + 1.0F);

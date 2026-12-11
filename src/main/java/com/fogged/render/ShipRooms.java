@@ -77,7 +77,7 @@ public final class ShipRooms {
     /** Bring the rooms, their texture and this frame's matrices up to date. Render thread. */
     static void update(ClientLevel level, Vec3 cam, float partial) {
         count = 0;
-        if (!SABLE || level == null || !Config.dimensionEnabled(level) || Config.synced(Config.FLIP_FOG)) {
+        if (!SABLE || level == null || !Config.dimensionEnabled(level)) {
             ships = List.of();
             return;
         }

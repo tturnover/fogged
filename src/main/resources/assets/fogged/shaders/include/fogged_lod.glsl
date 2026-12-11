@@ -37,7 +37,7 @@ float fogged_lodFoam(vec3 lodPos, vec3 surfacePos) {
     if (FoamWidth <= 0.0) {
         return 0.0;
     }
-    float gap = (surfacePos.y - lodPos.y) * LodFoamSide;
+    float gap = surfacePos.y - lodPos.y;
     if (gap < 0.0) {
         return 0.0; // on the surface's near side: not beneath it
     }

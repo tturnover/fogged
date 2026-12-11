@@ -149,8 +149,8 @@ public class FogPlaneRenderer {
         // Camera-relative so the pose matrix maps straight to clip space.
         float relY = (float) (surfaceY - cam.y);
         // On the fogged side of the surface the camera is in the thick murk fog; the plane (and its
-        // foam) must be obscured once it is out of that fog's reach. flipFog swaps which side that is.
-        boolean below = (cam.y < surfaceY) != Config.synced(Config.FLIP_FOG);
+        // foam) must be obscured once it is out of that fog's reach.
+        boolean below = cam.y < surfaceY;
         lastBelow = below;
 
         // Keep the world-space waterline foam map up to date around the camera. Its radius follows the

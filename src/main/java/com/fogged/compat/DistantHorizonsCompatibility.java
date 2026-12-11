@@ -90,8 +90,6 @@ public final class DistantHorizonsCompatibility {
         shader.safeGetUniform("LodStart").set(lodStart);
         shader.safeGetUniform("LodClearDepth").set(clearDepth);
         shader.safeGetUniform("LodInvViewProj").set(invViewProj);
-        // Which way is under the surface: with flipFog the murk is the side above it.
-        shader.safeGetUniform("LodFoamSide").set(Config.synced(Config.FLIP_FOG) ? -1.0F : 1.0F);
     }
 
     // Everything above is only good for the frame that made it: DH can stop drawing at any moment (its

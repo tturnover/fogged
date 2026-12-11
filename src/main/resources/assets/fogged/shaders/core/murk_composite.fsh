@@ -31,7 +31,6 @@ uniform mat4 InvViewMat;    // inverse of the camera view, to turn that into cam
 uniform vec3 MurkColor;     // the plane colour, as FogModifier sets the fog colour
 uniform vec2 MurkRange;     // fog start / end in blocks of murk crossed (FogModifier: 0.25 * fogDistance, fogDistance)
 uniform float PlaneY;       // camera-relative height of the boundary surface
-uniform float MurkSide;     // +1: the murk lies below PlaneY, -1: above it (flipFog)
 // The camera is in the murk. Then everything fogs by plain distance, as the fog uniforms do it, and
 // the surface itself by the tighter PlaneFogEnd: on the murk side the core path fogs the plane from
 // 0 to 0.15 * fogDistance (FogPlaneRenderer) so the ceiling reads as murk within a few blocks, and
@@ -161,7 +160,7 @@ float murkFog(float m) {
 // itself darkens with depth -- and so does whatever is seen through it, while what stands in clear air
 // keeps its own light.
 float murkLight(vec3 p) {
-    float under = MurkSide * (PlaneY - p.y);
+    float under = (PlaneY - p.y);
     return mix(1.0, 1.0 - Darkness, smoothstep(0.0, LightDepth, under));
 }
 
@@ -216,8 +215,8 @@ Murk solidMurk(Murk k, vec3 dir, float s0, float s1) {
 // buffer no longer holds the surface's height to within its tolerance -- and the view bobbing as one
 // walks tipped whole rows of the far surface in and out of it every frame, flashing them bright.
 vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
-    float h0 = MurkSide * (0.0 - PlaneY);
-    float h1 = MurkSide * (rel.y - PlaneY);
+    float h0 = (0.0 - PlaneY);
+    float h1 = (rel.y - PlaneY);
     // The depth buffer's error lies along the line of sight, growing with distance; how much of it shows
     // as height is that times how steeply the line runs (rel.y / dist), so the tolerance is in height
     // 0.05 + dist * 0.004 * |rel.y| / dist. Taken whole as height, it grew to a block and more far off,
@@ -395,8 +394,8 @@ void main() {
         fog = 0.0; // the surface itself, seen from the clear side: the murk is behind it, not in front
     } else {
         // Signed height of the camera and of the point over the boundary, negative on the murk side.
-        float c0 = MurkSide * (0.0 - PlaneY);
-        float c1 = MurkSide * (rel.y - PlaneY);
+        float c0 = (0.0 - PlaneY);
+        float c1 = (rel.y - PlaneY);
         if (c1 >= 0.0) {
             fog = 0.0; // both ends on the clear side
         } else {
@@ -404,7 +403,7 @@ void main() {
             // Through a column a sealed room's air runs up in, the murk only starts under that air: a
             // shaft pumped clear is seen clear down to its air line. The line of sight is taken to stay
             // in that column, as it does looking down a shaft.
-            float air = MurkSide > 0.0 ? fogged_columnDepth((rel * t).xz) : 0.0;
+            float air = fogged_columnDepth((rel * t).xz);
             if (air > 0.0) {
                 float floorY = ColumnInfo.w - air;
                 float d1 = rel.y - floorY;
@@ -412,7 +411,7 @@ void main() {
             }
             // Down into a ship's room, pumped clear through the surface: taken as clear all the way, the
             // ship's own walls being what bounds it.
-            if (MurkSide > 0.0 && (fogged_inShipAir(rel * t) || loadPeel() && t * dist > peelIn && t * dist < peelOut)) {
+            if ((fogged_inShipAir(rel * t) || loadPeel() && t * dist > peelIn && t * dist < peelOut)) {
                 t = 1.0;
             }
             float inMurk = (1.0 - t) * dist;
@@ -428,7 +427,7 @@ void main() {
     // never jumps as the camera crosses. Not the sky, which is under nothing.
     float dim = 0.0;
     if (depth < 1.0) {
-        dim = Darkness * smoothstep(0.0, DARKNESS_RAMP_BLOCKS, MurkSide * (PlaneY - rel.y));
+        dim = Darkness * smoothstep(0.0, DARKNESS_RAMP_BLOCKS, (PlaneY - rel.y));
         // Fade the shadow out with whatever fog has already taken the pixel. A shadow falls on the
         // world; once the fog has closed over a pixel there is no world left on it to shade, only
         // murk -- and murk casts none on itself.

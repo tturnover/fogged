@@ -131,7 +131,7 @@ public class FogModifier {
     }
 
     // True when the camera should get our thick fog: the fogged side of the surface. Normally that is
-    // below it (also winning while submerged in real water); flipFog moves the fog to the side above.
+    // below it (also winning while submerged in real water).
     private static boolean cameraInMurk(Camera cam) {
         var level = Minecraft.getInstance().level;
         if (level == null) {

@@ -82,7 +82,6 @@ public final class YaclCompatibility {
                 .option(dbl("overdayOffsetMidnight", Config.OVERDAY_OFFSET_MIDNIGHT, -64.0, 64.0, 0.25))
                 .option(integer("fogDistance", Config.FOG_DISTANCE, 4, 256, 1))
                 .option(dbl("fogStartRaise", Config.FOG_START_RAISE, -8.0, 8.0, 0.05))
-                .option(bool("flipFog", Config.FLIP_FOG))
                 .option(bool("enableWorldChanges", Config.ENABLE_WORLD_CHANGES))
                 .option(integer("worldChangeSkip", Config.WORLD_CHANGE_SKIP, 0, 64, 1))
                 .option(integer("worldChangeDelaySeconds", Config.WORLD_CHANGE_DELAY, 0, 60, 1))

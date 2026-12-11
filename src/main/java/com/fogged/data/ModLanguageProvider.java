@@ -211,8 +211,6 @@ public class ModLanguageProvider extends LanguageProvider {
                 "How far you can see (in blocks) once the camera is under the boundary. Lower = denser murk.");
         cfg("fogStartRaise", "Murk Start Offset",
                 "Where the murk begins, from the plane: above it, 0 at it, or below it.");
-        cfg("flipFog", "Flip Fog Side",
-                "Put the murk above the boundary instead of below it. Does not move the breathing boundary.");
         cfg("enableWorldChanges", "Change The World",
                 "Master switch over everything the murk does to blocks and items below the boundary: "
                         + "putting fire out, taking things, turning them into other things. Off leaves "

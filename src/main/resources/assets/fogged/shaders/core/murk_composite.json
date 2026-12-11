@@ -21,7 +21,6 @@
         { "name": "MurkColor", "type": "float", "count": 3, "values": [ 0.25, 0.39, 0.25 ] },
         { "name": "MurkRange", "type": "float", "count": 2, "values": [ 6.0, 24.0 ] },
         { "name": "PlaneY", "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "MurkSide", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "CameraInside", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "PlaneFogEnd", "type": "float", "count": 1, "values": [ 3.6 ] },
         { "name": "PlaneFade", "type": "float", "count": 2, "values": [ 100000.0, 1000000.0 ] },

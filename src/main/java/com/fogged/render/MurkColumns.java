@@ -61,7 +61,7 @@ public final class MurkColumns {
         if (level == null) {
             return;
         }
-        boolean on = Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+        boolean on = Config.dimensionEnabled(level);
         int band = MurkField.openTopBlock(level);
         int view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 64;
         int wantSize = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Mth.smallestEncompassingPowerOfTwo(view * 8 / 3)));

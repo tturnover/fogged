@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  * and {@link #works}: under the surface here and in no shelter. One line for all of them, so a mob, a
  * player and a dropped stack at the same spot always agree.</li>
  * <li>The view asks {@link #foggedView}: which side of the plane a camera or a particle is on, moved by
- * the visual fogStartRaise and turned over by flipFog. Nothing the murk does to the world follows it.</li>
+ * the visual fogStartRaise. Nothing the murk does to the world follows it.</li>
  * </ul>
  */
 public final class MurkField {
@@ -159,16 +159,14 @@ public final class MurkField {
 
     /**
      * True when a camera (or a particle) at {@code x}, {@code y}, {@code z} is on the fog's side of the
-     * plane: under it normally, over it with flipFog, the line moved by fogStartRaise. For drawing only --
+     * plane: under it, the line moved by fogStartRaise. For drawing only --
      * the fog, the plane, the weather, the motes -- never for what the murk does.
      */
     public static boolean foggedView(Level level, double x, double y, double z) {
         if (!Config.dimensionEnabled(level)) {
             return false;
         }
-        double line = (Config.synced(Config.FLIP_FOG) ? openSurface(level) : surface(level, x, z))
-                + Config.synced(Config.FOG_START_RAISE);
-        return (y < line) != Config.synced(Config.FLIP_FOG);
+        return y < surface(level, x, z) + Config.synced(Config.FOG_START_RAISE);
     }
 
     public static boolean foggedView(Level level, Vec3 p) {

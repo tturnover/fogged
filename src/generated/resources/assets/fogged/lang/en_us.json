@@ -72,8 +72,6 @@
   "fogged.configuration.enableTransforms.tooltip": "Master switch for the transform list. Off, the murk changes nothing into anything and JEI stops listing the conversions; the list itself is kept.",
   "fogged.configuration.enableWorldChanges": "Change The World",
   "fogged.configuration.enableWorldChanges.tooltip": "Master switch over everything the murk does to blocks and items below the boundary: putting fire out, taking things, turning them into other things. Off leaves the world exactly as it was built.",
-  "fogged.configuration.flipFog": "Flip Fog Side",
-  "fogged.configuration.flipFog.tooltip": "Put the murk above the boundary instead of below it. Does not move the breathing boundary.",
   "fogged.configuration.foamColor": "Foam Colour",
   "fogged.configuration.foamColor.tooltip": "Colour of the foam ring around everything crossing the surface. Alpha scales how strongly it shows.",
   "fogged.configuration.foamReach": "Foam Reach",

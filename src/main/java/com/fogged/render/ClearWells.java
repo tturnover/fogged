@@ -93,7 +93,7 @@ public final class ClearWells {
     static void update(ClientLevel level, Vec3 cam, Frustum frustum) {
         ALL.clear();
         VISIBLE.clear();
-        if (level == null || !Config.dimensionEnabled(level) || Config.synced(Config.FLIP_FOG)) {
+        if (level == null || !Config.dimensionEnabled(level)) {
             setGroups(List.of());
             return;
         }

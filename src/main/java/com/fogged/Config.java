@@ -137,12 +137,6 @@ public class Config {
                     "surface itself does not move; that is the plane's own height.")
             .defineInRange("fogStartRaise", 0.15, -8.0, 8.0);
 
-    public static final ModConfigSpec.BooleanValue FLIP_FOG = COMMON
-            .comment("Flip the murk fog to the other side of the plane. Default (false) fogs BELOW the",
-                    "surface (underwater-style); true fogs ABOVE it instead. Affects the fog only, not",
-                    "where the murk is: breathing, mobs and the world go by the surface as before.")
-            .define("flipFog", false);
-
     public static final ModConfigSpec.BooleanValue ENABLE_WORLD_CHANGES = COMMON
             .comment("Whether the murk works on the world at all under the surface. This is the master",
                     "switch over the three below it -- enableExtinguish, enableScour and",
@@ -397,8 +391,7 @@ public class Config {
     public static final ModConfigSpec.BooleanValue SABLE_BUOYANCY = COMMON
             .comment("Ships and contraptions float on the murk as they would on water: each float block of",
                     "the hull (see sableFloatBlocks) under the surface is pushed back up by the murk it",
-                    "displaces, and what is under it is dragged as through a fluid. Ignored while flipFog",
-                    "is on -- murk overhead is no surface to float on. Needs Sable.")
+                    "displaces, and what is under it is dragged as through a fluid. Needs Sable.")
             .define("sableBuoyancy", true);
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> SABLE_FLOAT_BLOCKS = COMMON
@@ -1434,7 +1427,7 @@ public class Config {
     static final List<ModConfigSpec.ConfigValue<?>> SYNCED = List.of(
             DIMENSIONS, PLANE_HEIGHT_SCHEDULE, PLANE_HEIGHT_CYCLE,
             OVERDAY_OFFSET_NOON, OVERDAY_OFFSET_MIDNIGHT,
-            FOG_DISTANCE, FOG_START_RAISE, FLIP_FOG,
+            FOG_DISTANCE, FOG_START_RAISE,
             PLAYER_SUFFOCATION, AIR_LOSS_PER_TICK, FOG_WALKER_FILTER_BLACKLIST,
             DEPTH_SCALING, DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT,
             CLEARINGS, CLEARING_SPACING, CLEARING_CHANCE, CLEARING_MIN_RADIUS, CLEARING_MAX_RADIUS,

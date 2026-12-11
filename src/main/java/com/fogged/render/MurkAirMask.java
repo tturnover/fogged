@@ -88,13 +88,13 @@ public final class MurkAirMask {
             SPHERES[i * 4 + 2] = (float) (f[2] - cam.z);
             SPHERES[i * 4 + 3] = (float) f[3];
         }
-        boolean on = Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+        boolean on = Config.dimensionEnabled(level);
         FarAir.update(level, cam, found.subList(sphereCount, found.size()),
                 on ? RoomAir.cells() : new LongOpenHashSet(), new int[] { originX, originY, originZ, SIZE, HEIGHT });
     }
 
     private static void updateRooms(ClientLevel level, Vec3 cam) {
-        boolean on = Config.dimensionEnabled(level) && !Config.synced(Config.FLIP_FOG);
+        boolean on = Config.dimensionEnabled(level);
         LongOpenHashSet cells = on ? RoomAir.cells() : new LongOpenHashSet();
         int version = RoomAir.version();
         int cx = Mth.floor(cam.x);

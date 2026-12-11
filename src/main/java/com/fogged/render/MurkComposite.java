@@ -202,7 +202,6 @@ public final class MurkComposite {
         // As FogModifier sets the vanilla fog.
         shader.safeGetUniform("MurkRange").set(far * 0.25F, far);
         shader.safeGetUniform("PlaneY").set(relY);
-        shader.safeGetUniform("MurkSide").set(Config.synced(Config.FLIP_FOG) ? -1.0F : 1.0F);
         shader.safeGetUniform("CameraInside").set(inside ? 1.0F : 0.0F);
         shader.safeGetUniform("FogInside").set(fogInside ? 1.0F : 0.0F);
         shader.safeGetUniform("Darkness").set(darkness);

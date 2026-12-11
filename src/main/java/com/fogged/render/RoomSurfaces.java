@@ -63,7 +63,7 @@ public final class RoomSurfaces {
 
     /** Every surface: the rooms', one per height, and one per pocket, brought up to date first. Render thread. */
     static List<Surface> surfaces(ClientLevel level) {
-        if (level == null || !Config.dimensionEnabled(level) || Config.synced(Config.FLIP_FOG)) {
+        if (level == null || !Config.dimensionEnabled(level)) {
             surfaces = List.of();
             builtLevel = null;
             return surfaces;

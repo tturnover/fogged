@@ -121,8 +121,7 @@ public class FogEscapeGoal extends Goal {
         return true;
     }
 
-    // No sphere or zone in reach: climb for the surface. Always up -- the murk a mob chokes on is under
-    // the surface whichever side flipFog draws the fog on (MurkField.breathing).
+    // No sphere or zone in reach: climb for the surface.
     //
     // Vanilla's random-position sampling already respects the mob's navigator, so keeping the sample
     // furthest that way walks land mobs out a leg at a time while swimmers and fliers go straight --
