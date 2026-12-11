@@ -88,44 +88,13 @@ bool fogged_farAir(vec3 p) {
 }
 
 // Along this pixel's line of sight through a ship room's air, as ShipPeel found it (peelIn, peelOut).
-// Not under a tilted room's line, though (its sheet, flat in the ship's own frame: ShipLines): the
-// murk is there, and cut by the peel it showed through the room's surface.
 bool fogged_peelAir(vec3 p) {
     float t = length(p);
-    if (!(t > peelIn && t < peelOut)) {
-        return false;
-    }
-    // Every square, not ShipCount's: the peel sets that to 0. A square with no tilted room has no line.
-    for (int i = 0; i < 4; i++) {
-        vec3 lo = vec3(ShipBoxes[i * 6], ShipBoxes[i * 6 + 1], ShipBoxes[i * 6 + 2]);
-        vec3 hi = vec3(ShipBoxes[i * 6 + 3], ShipBoxes[i * 6 + 4], ShipBoxes[i * 6 + 5]);
-        if (ShipLines[i] > -1.0e8 && all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi))
-                && fogged_shipPoint(i, p).y < ShipLines[i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Over a tilted ship room's line (its sheet, flat in the ship's own frame), in the room's columns on
-// its grid: its air, between the eye and the room's surface. Every square, not ShipCount's (the peel
-// zeroes it); a square with no tilted room has no line.
-bool fogged_levelRoomAir(vec3 p) {
-    for (int i = 0; i < 4; i++) {
-        if (ShipLines[i] < -1.0e8 || fogged_shipPoint(i, p).y < ShipLines[i]) {
-            continue;
-        }
-        vec3 lo = vec3(ShipBoxes[i * 6], ShipBoxes[i * 6 + 1], ShipBoxes[i * 6 + 2]);
-        vec3 hi = vec3(ShipBoxes[i * 6 + 3], ShipBoxes[i * 6 + 4], ShipBoxes[i * 6 + 5]);
-        if (all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi)) && fogged_shipCellOrUnderIn(i, p)) {
-            return true;
-        }
-    }
-    return false;
+    return t > peelIn && t < peelOut;
 }
 
 bool fogged_air(vec3 p) {
-    return fogged_worldAir(p) || fogged_shipCell(p) || fogged_peelAir(p) || fogged_levelRoomAir(p) || fogged_airSphere(p)
+    return fogged_worldAir(p) || fogged_shipCell(p) || fogged_peelAir(p) || fogged_airSphere(p)
             || p.y >= fogged_columnFloor(p.xz) // where the murk's top is cut down (fogged_columns.glsl)
             || fogged_farAir(p);
 }

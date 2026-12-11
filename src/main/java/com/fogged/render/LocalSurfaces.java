@@ -72,14 +72,9 @@ final class LocalSurfaces {
             if (f.isEmpty() && sd.isEmpty()) {
                 continue;
             }
-            double line = ShipRooms.localLine(f, sd, toWorld);
-            double faceY = !Double.isNaN(line) ? sheetY(ship.cells(), toWorld, line)
-                    : f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
+            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
                     : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
-            // Under the surface: for a tilted room's sheet, under it in the ship's own frame.
-            boolean under = !Double.isNaN(line)
-                    ? new org.joml.Matrix4d(toWorld).invert().transformPosition(new org.joml.Vector3d(cam.x, cam.y, cam.z)).y < line
-                    : cam.y < faceY;
+            boolean under = cam.y < faceY;
             FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
             MurkColumns.unbind(shader);
             shader.safeGetUniform("LocalSurface").set(2.0F);
@@ -90,21 +85,6 @@ final class LocalSurfaces {
             shader.safeGetUniform("EntityHoleCount").set(holes);
             shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
             RenderSystem.setShaderColor(plane[0], plane[1], plane[2], 1.0F);
-            if (!Double.isNaN(line)) {
-                // Tilted: one flat sheet in the ship's own frame at its line, which the shader keeps to the
-                // room's blocks (ShipLevel, fogged_shipCellOrUnder: its air and what is under it) -- not
-                // its faces and sides, which stood as a staircase, a sheet of murk at every step.
-                BufferBuilder sheet = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                localSheet(sheet, ship.cells(), toWorld, cam, line);
-                // The per-block lookup, which the peel turns off for the rest (ShipPeel.apply): this
-                // sheet is cut by it, and is a ship room's own surface, which the peel leaves alone.
-                ShipRooms.applyCells(shader);
-                shader.safeGetUniform("ShipLevel").set(1.0F);
-                BufferUploader.drawWithShader(sheet.buildOrThrow());
-                shader.safeGetUniform("ShipLevel").set(0.0F);
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                continue;
-            }
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             shipFaces(bb, f, toWorld, cam, false);
             if (AutoPilot.skip("redsides") && !sd.isEmpty()) {
@@ -144,37 +124,6 @@ final class LocalSurfaces {
         RenderSystem.setShaderFogStart(start);
         RenderSystem.setShaderFogEnd(end);
         RenderSystem.setShaderFogColor(color[0], color[1], color[2], color[3]);
-    }
-
-    // A quad in a ship's own frame at plot height `line`, LIFT over it, across everything the room's
-    // cells take up in plot x and z, a block spare all round: the shader cuts it to the room's blocks.
-    // Colour 0: no walls round it for the foam.
-    static void localSheet(BufferBuilder bb, it.unimi.dsi.fastutil.longs.LongOpenHashSet cells,
-            org.joml.Matrix4d toWorld, Vec3 cam, double line) {
-        int x0 = Integer.MAX_VALUE, z0 = x0, x1 = Integer.MIN_VALUE, z1 = x1;
-        for (long c : cells) {
-            x0 = Math.min(x0, BlockPos.getX(c)); x1 = Math.max(x1, BlockPos.getX(c));
-            z0 = Math.min(z0, BlockPos.getZ(c)); z1 = Math.max(z1, BlockPos.getZ(c));
-        }
-        double y = line + MurkSurfaces.LIFT;
-        double[][] corners = { {x0 - 1, z0 - 1}, {x0 - 1, z1 + 2}, {x1 + 2, z1 + 2}, {x1 + 2, z0 - 1} };
-        for (double[] c : corners) {
-            // In doubles: the plot is tens of millions of blocks out.
-            org.joml.Vector3d w = ShipRooms.world(toWorld, c[0], y, c[1]);
-            bb.addVertex((float) (w.x - cam.x), (float) (w.y - cam.y), (float) (w.z - cam.z)).setColor(0.0F, 0.0F, 0.0F, 0.0F);
-        }
-    }
-
-    // The world height of a ship room's sheet (localSheet) over the middle of its cells: where entity
-    // holes are gathered for it.
-    static double sheetY(it.unimi.dsi.fastutil.longs.LongOpenHashSet cells, org.joml.Matrix4d toWorld, double line) {
-        double x = 0.0, z = 0.0;
-        for (long c : cells) {
-            x += BlockPos.getX(c) + 0.5;
-            z += BlockPos.getZ(c) + 0.5;
-        }
-        int n = Math.max(1, cells.size());
-        return ShipRooms.world(toWorld, x / n, line + MurkSurfaces.LIFT, z / n).y;
     }
 
     // One height's faces (x, z, neighbour bits in threes) as camera-relative quads. The core path packs

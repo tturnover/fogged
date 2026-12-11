@@ -73,14 +73,11 @@ public final class ShipRooms {
     private static final float[] MATS = new float[MAX * 16];
     // Each room's box in the world this frame, camera-relative: min xyz, max xyz (min > max: none).
     private static final float[] BOXES = new float[MAX * 6];
-    // Per square, a tilted room's line (localLine) up its square, LIFT over it; far below for any other.
-    private static final float[] LINES = new float[MAX];
     private static int count;
 
     /** Bring the rooms, their texture and this frame's matrices up to date. Render thread. */
     static void update(ClientLevel level, Vec3 cam, float partial) {
         count = 0;
-        java.util.Arrays.fill(LINES, -1.0e9F);
         if (!SABLE || level == null || !Config.dimensionEnabled(level)) {
             ships = List.of();
             return;
@@ -121,14 +118,6 @@ public final class ShipRooms {
             int at = i * 16;
             count = i + 1;
             box(s, toWorld, cam, i * 6);
-            LINES[i] = -1.0e9F;
-            if (toWorld != null) {
-                double surface = com.fogged.murk.MurkField.openSurface(level);
-                double line = localLine(submerged(s.faces(), toWorld, surface), submergedSides(s.sides(), toWorld, surface), toWorld);
-                if (!Double.isNaN(line)) {
-                    LINES[i] = (float) (line - s.oy() + MurkSurfaces.LIFT);
-                }
-            }
             if (toWorld == null) {
                 // Its ship is not here this frame: a matrix that puts everything far off its square.
                 java.util.Arrays.fill(MATS, at, at + 16, 0.0F);
@@ -303,7 +292,6 @@ public final class ShipRooms {
         apply(shader);
         RenderSystem.setShaderTexture(7, count > 0 && cells != null ? cells.getId() : 0);
         shader.safeGetUniform("ShipBoxes").set(BOXES);
-        shader.safeGetUniform("ShipLines").set(LINES);
     }
 
 
@@ -546,33 +534,6 @@ public final class ShipRooms {
     }
 
     /** The world point a plot point of {@code ship} is at, through {@code toWorld}. */
-    /** A ship's up leaning further from the world's than this (cos of ~3 degrees) draws its rooms' air lines as one sheet. */
-    private static final double LEVEL_COS = 0.9986;
-
-    /**
-     * The plot height a tilted ship room's air line is drawn at, or NaN for a ship near enough level
-     * that its faces and sides draw it. On a tilted ship those stood as a staircase, a sheet of murk at
-     * every step; the line is drawn instead as one flat sheet in the ship's own frame, tilted with it, at
-     * the lowest of its faces (else of its sides), cut to the room's blocks (LocalSurfaces.localSheet).
-     * {@code faces} in fours, {@code sides} in fives, either may be empty.
-     */
-    static double localLine(IntArrayList faces, IntArrayList sides, Matrix4d toWorld) {
-        Vector3d up = toWorld.transformDirection(new Vector3d(0.0, 1.0, 0.0)).normalize();
-        if (up.y >= LEVEL_COS || faces.isEmpty() && sides.isEmpty()) {
-            return Double.NaN;
-        }
-        int line = Integer.MAX_VALUE;
-        for (int i = 0; i < faces.size(); i += 4) {
-            line = Math.min(line, faces.getInt(i + 1));
-        }
-        if (faces.isEmpty()) {
-            for (int i = 0; i < sides.size(); i += 5) {
-                line = Math.min(line, sides.getInt(i + 1));
-            }
-        }
-        return line;
-    }
-
     static Vector3d world(Matrix4d toWorld, double x, double y, double z) {
         return toWorld.transformPosition(new Vector3d(x, y, z));
     }

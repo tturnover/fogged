@@ -9,7 +9,6 @@ uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this sha
 // 1 while drawing the murk's surface at a sealed room's air line (RoomSurfaces) rather than the plane:
 // each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
 uniform float LocalSurface;
-uniform float ShipLevel; // 1: a tilted ship room's sheet, kept to the room's blocks (LocalSurfaces.localSheet)
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform sampler2D Sampler7; // every block of the ship rooms' air (ShipRooms, fogged_shipcells.glsl)
 uniform int ShipCount;      // how many of them, up to 4
@@ -222,12 +221,6 @@ void main() {
             || inShipPeel())) {
         discard;
     }
-    // A tilted ship room's murk line: one sheet over the room in its own frame, kept where it lies in a block of the
-    // room's air or under one in its column -- the murk inside the room's walls -- so its edge follows the
-    // hull, pixel by pixel on the ship's own grid.
-    if (shipRoomSurface && ShipLevel > 0.5 && !fogged_shipCellOrUnder(relPos)) {
-        discard;
-    }
 
     // Near-camera dither: the closer a fragment is to the eye, the more of its pixels are dropped, so
     // the surface opens into a chunky screen-door around the camera instead of snapping in as a hard
@@ -262,9 +255,7 @@ void main() {
         } else {
             wl = vec3(localEdgeDist(f, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
         }
-        // Not a tilted ship room's sheet (ShipLevel): the map was taken at the world's surfaces' heights,
-        // not its line, and laid the hull's staircase where it crosses them over it.
-        if (vertexColor.b < 0.5 && ShipLevel < 0.5) {
+        if (vertexColor.b < 0.5) {
             // The foam map was taken at this surface's height over each column (WaterlineMap,
             // MurkSurfaces): it rings what crosses it, and dithers the edge, as the open surface's.
             // A ship room's is read at the middle of this pixel on the ship's grid, so the map's foam
