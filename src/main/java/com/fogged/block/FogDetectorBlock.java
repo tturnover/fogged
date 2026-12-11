@@ -287,7 +287,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
 
     /**
      * Redstone strength for the column starting at {@code basePos}: scales 0..15 by the fraction of
-     * segments submerged under the fog plane. Column length is capped at {@link #MAX_COLUMN} so one
+     * segments in the murk (MurkField.inMurk: a pumped room's or a bell's air is no contact). Column length is capped at {@link #MAX_COLUMN} so one
      * segment is worth at most one level.
      */
     public static int columnPower(Level level, BlockPos basePos, BlockState baseState) {
@@ -302,7 +302,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
             length++;
             // World-space height (handles Sable contraptions, whose blocks sit in a far-off plot).
             net.minecraft.world.phys.Vec3 at = PlaneSensor.worldCenter(level, p);
-            if (at.y < MurkField.surface(level, at.x, at.z)) { // segment under the murk's top there -> in contact
+            if (MurkField.inMurk(level, at)) { // under the murk's top there and in no room's air -> in contact
                 submerged++;
             }
             p = p.relative(stackDir);

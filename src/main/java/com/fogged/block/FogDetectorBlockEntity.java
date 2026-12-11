@@ -116,7 +116,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
         BlockPos scan = pos;
         while (level.getBlockState(scan).getBlock() instanceof FogDetectorBlock) {
             net.minecraft.world.phys.Vec3 at = com.fogged.murk.PlaneSensor.worldCenter(level, scan);
-            if (murk && at.y < MurkField.surface(level, at.x, at.z)) {
+            if (murk && MurkField.inMurk(level, at)) { // a room's air is no contact
                 waterline = scan; // keeps rising to the topmost submerged segment
             }
             scan = scan.relative(up);
