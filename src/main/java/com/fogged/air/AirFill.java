@@ -274,6 +274,20 @@ public final class AirFill {
             return others == null ? pos.getY() + 0.5 : others.worldY(pos);
         }
 
+        // Half a cell's height in the world: 0.5 in the world's own frame, more on a tilted ship, whose
+        // cells stand on a corner. Taken once, from the first cell asked.
+        private double halfHeight = Double.NaN;
+
+        // The world height of the lowest point of cell `pos`.
+        double lowestY(BlockPos pos) {
+            if (Double.isNaN(halfHeight)) {
+                double y = worldY(pos);
+                halfHeight = others == null ? 0.5 : 0.5 * (Math.abs(worldY(pos.east()) - y)
+                        + Math.abs(worldY(pos.above()) - y) + Math.abs(worldY(pos.south()) - y));
+            }
+            return worldY(pos) - halfHeight;
+        }
+
         int levelOf(BlockPos pos) {
             return Mth.floor(worldY(pos));
         }
@@ -496,15 +510,11 @@ public final class AirFill {
                     // one: no murk can be there, so it is the room's, though the air walks no further
                     // through it. Left out, this frame's renderer found the cell empty and took it for
                     // open murk, drawing a surface and fog walls round the block inside a room of air.
+                    // Any of it under the surface: a block whose middle is over it still dips into it on a
+                    // tilted ship, and the surface showed in it, through glass.
                     w.foreign = true;
                     w.parent.put(key, cur);
-                    if (w.worldY(next) < w.surfaceAt(next)) {
-                        w.airCells.add(key);
-                        w.airLevels.add(w.levelOf(next));
-                        if (pastTrap) {
-                            w.pastTrap.add(key);
-                        }
-                    }
+                    holdForeign(w, next.immutable(), pastTrap);
                     continue;
                 }
                 if (others != null && others.blocks(at, next)) {
@@ -607,6 +617,46 @@ public final class AirFill {
     }
 
     // The fill's own block at pos: air where its own frame has nothing (a ship's frame past its plot).
+    /**
+     * Another frame's block in the room, {@code pos}: the room's, if any of it is under the surface. And
+     * so, on along the room's own walls, is each of that frame's blocks that rests on one -- a roof set
+     * on another ship's walls, flipped or turned, rarely meets them flush: the slit between, thinner
+     * than a block and walled at both ends by solid blocks, is sealed, as is the room's own. Left out,
+     * the surface showed through the roof's glass along the tops of the walls, in cells no fill came to.
+     */
+    private static void holdForeign(Walk w, BlockPos pos, boolean pastTrap) {
+        LongArrayFIFOQueue todo = new LongArrayFIFOQueue();
+        todo.enqueue(pos.asLong());
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        while (!todo.isEmpty()) {
+            long c = todo.dequeueLong();
+            at.set(c);
+            if (w.lowestY(at) < w.surfaceAt(at)) {
+                w.airCells.add(c);
+                w.airLevels.add(w.levelOf(at));
+                if (pastTrap) {
+                    w.pastTrap.add(c);
+                }
+            }
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                n.setWithOffset(at, d);
+                long k = n.asLong();
+                if (w.parent.containsKey(k) || !w.others.ownHas(n)) {
+                    continue;
+                }
+                BlockPos below = n.below();
+                // Empty in the room's own frame, another's block in it, and the room's own wall under it.
+                if (!stateAt(w.level, w.others, n).isAir() || !w.others.occupied(n)
+                        || !closes(w.level, below, stateAt(w.level, w.others, below), Direction.UP)) {
+                    continue;
+                }
+                w.parent.put(k, c);
+                todo.enqueue(k);
+            }
+        }
+    }
+
     private static BlockState stateAt(Level level, Others others, BlockPos pos) {
         return others == null || others.ownHas(pos) ? level.getBlockState(pos)
                 : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();

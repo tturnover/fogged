@@ -932,13 +932,17 @@ public final class AirPockets {
     private static List<AirFill.Seed> seeds(ServerLevel level, AirBody p) {
         List<AirFill.Seed> out = new ArrayList<>();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        // A body that takes in another frame's blocks (a roof of another ship's set on its walls) has
+        // them among its highest cells, and a fill seeded in one is blocked from the start: skip them.
+        AirFill.Others others = SABLE && p.foreign && !p.cells.isEmpty() ? SableCompatibility.frames(level,
+                List.of(new AirFill.Seed(BlockPos.of(p.cells.iterator().nextLong()), Direction.DOWN)), p.cells.size() + 8) : null;
         for (int y = p.top; y >= p.bottom && out.size() < REFILL_SEEDS; y--) {
             for (long c : p.cells) {
                 if (BlockPos.getY(c) != y) {
                     continue;
                 }
                 at.set(c);
-                if (open(level, at)) {
+                if (open(level, at) && (others == null || !others.occupied(at))) {
                     out.add(new AirFill.Seed(at.immutable(), Direction.DOWN));
                     if (out.size() >= REFILL_SEEDS) {
                         break;
