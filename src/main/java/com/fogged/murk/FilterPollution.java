@@ -219,7 +219,7 @@ public final class FilterPollution {
                     dirty = true;
                     continue;
                 }
-                if (shed <= 0 || MurkField.under(level, pos)) {
+                if (shed <= 0 || MurkField.inMurk(level, PlaneSensor.worldCenter(level, pos))) { // clean air, a room's or a sphere's too, airs it out
                     continue;
                 }
                 int left = e.getValue() - shed;

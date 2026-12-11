@@ -57,6 +57,16 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
     public static final IntegerProperty POLLUTION = IntegerProperty.create("pollution", 0, CLOGGED);
 
     /** What an intake is drawing in. */
+    /**
+     * Whether the mouth draws murk: under the surface there and not in a filter sphere's clean air. A
+     * pumped room's air is not clean to draw on -- an intake inside its own room would make air out of
+     * nothing -- so only a sphere's counts.
+     */
+    static boolean murkAt(Level level, BlockPos mouth) {
+        net.minecraft.world.phys.Vec3 c = com.fogged.murk.PlaneSensor.worldCenter(level, mouth);
+        return MurkField.under(level, c) && !com.fogged.air.BreatheSpheres.isBreathable(level, c);
+    }
+
     public enum Supply {
         /** Out of the murk: clean air, no filter needed. */
         CLEAN,
@@ -135,7 +145,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         if (state.getValue(FILTERED) && state.getValue(POLLUTION) >= CLOGGED) {
             return Supply.CLOGGED; // a spent filter stops the air, murk or not
         }
-        if (!MurkField.under(level, mouth)) {
+        if (!murkAt(level, mouth)) {
             return Supply.CLEAN;
         }
         return state.getValue(FILTERED) ? Supply.FILTERED : Supply.MURK;
@@ -306,7 +316,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
         }
         double rate = Config.FILTER_CLEAN_RATE.get();
         BlockPos mouth = mouth(pos, state);
-        if (rate <= 0.0 || !level.isLoaded(mouth) || MurkField.under(level, mouth)) {
+        if (rate <= 0.0 || !level.isLoaded(mouth) || murkAt(level, mouth)) {
             return;
         }
         be.wear(-rate);
