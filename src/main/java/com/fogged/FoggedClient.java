@@ -44,6 +44,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public class FoggedClient {
     public FoggedClient(IEventBus modEventBus, ModContainer container) {
         // Rendering config is client-only: it never reaches a server and a server never overrides it.
+        ConfigMigration.run(); // once, whichever entry point runs first
         container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
 
         // Config screen, reached from the Mods screen. YACL when it is installed, NeoForge's own

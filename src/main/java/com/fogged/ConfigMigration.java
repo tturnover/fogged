@@ -1,0 +1,422 @@
+package com.fogged;
+
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
+import com.fogged.murk.RuleEntries;
+import com.mojang.logging.LogUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import org.slf4j.Logger;
+
+/**
+ * Carries an older version's settings over before NeoForge reads the config files, which would
+ * otherwise throw away every key it no longer knows and reset every value whose type changed.
+ *
+ * <p>A key the specs know by name but find in the wrong place, in another section or in the common
+ * file from before the client settings were split off, is moved to where it lives now. A key that was
+ * renamed or split is turned into its new key or keys. A key that was dropped is taken out and
+ * logged. A renamed key still at its old default is left behind, so a setting nobody touched gets
+ * the new default instead of the old one.
+ *
+ * <p>The pass only touches keys the current specs do not have, so it does nothing once a file is
+ * up to date, and can run on every launch.
+ */
+public final class ConfigMigration {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static boolean done;
+
+    private ConfigMigration() {}
+
+    /** One old key, turned into new keys: {@code out} takes a new key's name and its value. */
+    private interface Rename {
+        void apply(Object old, Map<String, Object> strays, BiConsumer<String, Object> out);
+    }
+
+    private record Old(Object defaultValue, Rename rename) {}
+
+    private static final Map<String, Old> RENAMED = new LinkedHashMap<>();
+    private static final Map<String, String> DROPPED = new HashMap<>();
+
+    private static void rename(String from, Object defaultValue, Rename rename) {
+        RENAMED.put(from, new Old(defaultValue, rename));
+    }
+
+    private static void renamed(String from, Object defaultValue, String to) {
+        rename(from, defaultValue, (v, s, out) -> out.accept(to, v));
+    }
+
+    private static void split(String from, Object defaultValue, String... to) {
+        rename(from, defaultValue, (v, s, out) -> {
+            if (v instanceof List<?> list) {
+                for (int i = 0; i < to.length && i < list.size(); i++) {
+                    out.accept(to[i], list.get(i));
+                }
+            }
+        });
+    }
+
+    static {
+        // 1.0: the plane's colour as four numbers, then one hex string, then one ARGB number.
+        rename("planeRed", null, (v, s, out) -> out.accept("planeColor", rgba(s)));
+        RENAMED.put("planeGreen", new Old(null, (v, s, out) -> {}));
+        RENAMED.put("planeBlue", new Old(null, (v, s, out) -> {}));
+        RENAMED.put("planeAlpha", new Old(null, (v, s, out) -> {}));
+        // One fixed height, before the surface followed a schedule.
+        rename("breathHeight", 100.0, (v, s, out) -> out.accept("planeHeightSchedule", List.of("0=" + number(v))));
+        split("overdayOffset", List.of(0.0, 4.0), "overdayOffsetNoon", "overdayOffsetMidnight");
+        split("depthScalingStep", List.of(10.0, 5.0), "depthScalingBlocks", "depthScalingPercent");
+        split("vaporColorOffset", List.of(0.45, 0.50, 0.55),
+                "vaporColorOffsetRed", "vaporColorOffsetGreen", "vaporColorOffsetBlue");
+        rename("renderVapor", true, (v, s, out) -> out.accept("vaporStrength", 0.0));
+        // The towers' tops either side of the high-water mark, one spread for both.
+        rename("pillarTopVariance", 20, (v, s, out) -> {
+            out.accept("pillarTopMin", -((Number) v).intValue());
+            out.accept("pillarTopMax", ((Number) v).intValue());
+        });
+        renamed("mobSuffocationEnabled", true, "mobSuffocation");
+        // The old master switch for every mob the mod had: off, it took mob suffocation with it.
+        rename("mobsEnabled", true, (v, s, out) -> out.accept("mobSuffocation", false));
+        renamed("murkDrag", 2.0, "sableMurkDrag");
+        renamed("submergeWorld", true, "enableWorldChanges");
+        renamed("submergeSkip", 5, "worldChangeSkip");
+        // The four lists the transforms were once split across, as one.
+        rename("blockTransforms", null, (v, s, out) -> transforms(s, out));
+        for (String list : new String[] { "silentTransforms", "recipeTransforms", "itemTransforms" }) {
+            rename(list, null, (v, s, out) -> transforms(s, out));
+        }
+
+        DROPPED.put("flipFog", "the murk's fog is always drawn under the surface now");
+        for (String[] pack : new String[][] { { "deviceSnuffing", "device_snuffing" },
+                { "plantScouring", "plant_scouring" }, { "mushroomSurvival", "mushroom_survival" } }) {
+            DROPPED.put(pack[0], "it is the built-in datapack fogged:" + pack[1]
+                    + " now; turn that off in the world's datapack list instead");
+        }
+    }
+
+    /** Before the configs are registered: move what an older version left in them. */
+    public static synchronized void run() {
+        if (done) {
+            return;
+        }
+        done = true;
+        try {
+            Path dir = FMLPaths.CONFIGDIR.get();
+            migrate(dir.resolve(Fogged.MODID + "-common.toml"), dir.resolve(Fogged.MODID + "-client.toml"));
+        } catch (Exception e) {
+            // A config this pass cannot read is left for NeoForge to report and repair.
+            LOGGER.warn("Fogged: could not carry old config settings over", e);
+        }
+    }
+
+    private static void migrate(Path commonPath, Path clientPath) {
+        boolean client = FMLEnvironment.dist.isClient();
+        if (!Files.exists(commonPath) && !(client && Files.exists(clientPath))) {
+            return; // a fresh install: nothing to carry over
+        }
+        Map<String, List<String>> commonKeys = leaves(Config.COMMON_SPEC.getSpec());
+        Map<String, List<String>> clientKeys = leaves(Config.CLIENT_SPEC.getSpec());
+
+        CommentedFileConfig common = open(commonPath);
+        CommentedFileConfig clientFile = client ? open(clientPath) : null;
+        try {
+            // Every value no current key sits at, by its last name: old key names never repeat.
+            Map<String, Object> strays = new LinkedHashMap<>();
+            boolean commonChanged = collect(common, Config.COMMON_SPEC, strays);
+            boolean clientChanged = clientFile != null && collect(clientFile, Config.CLIENT_SPEC, strays);
+            if (strays.isEmpty()) {
+                return;
+            }
+
+            Map<String, Object> moved = new LinkedHashMap<>();
+            Set<String> renamedFrom = new HashSet<>();
+            for (Map.Entry<String, Old> r : RENAMED.entrySet()) {
+                Object v = strays.get(r.getKey());
+                if (v == null) {
+                    continue;
+                }
+                renamedFrom.add(r.getKey());
+                if (r.getValue().defaultValue() != null && same(v, r.getValue().defaultValue())) {
+                    continue; // never changed: the new key keeps its own default
+                }
+                r.getValue().rename().apply(v, strays, (key, value) -> {
+                    if (value != null) {
+                        moved.putIfAbsent(key, value);
+                    }
+                });
+            }
+            for (Map.Entry<String, Object> e : strays.entrySet()) {
+                String key = e.getKey();
+                if (renamedFrom.contains(key)) {
+                    continue;
+                }
+                if (commonKeys.containsKey(key) || clientKeys.containsKey(key)) {
+                    moved.putIfAbsent(key, e.getValue());
+                } else {
+                    String why = DROPPED.get(key);
+                    LOGGER.info("Fogged: dropped old config setting {}{}", key, why == null ? "" : ": " + why);
+                }
+            }
+
+            for (Map.Entry<String, Object> e : moved.entrySet()) {
+                String key = e.getKey();
+                boolean toCommon = commonKeys.containsKey(key);
+                if (!toCommon && clientFile == null) {
+                    continue; // a client setting on a server: there is no client file to put it in
+                }
+                List<String> path = toCommon ? commonKeys.get(key) : clientKeys.get(key);
+                ModConfigSpec spec = toCommon ? Config.COMMON_SPEC : Config.CLIENT_SPEC;
+                CommentedFileConfig into = toCommon ? common : clientFile;
+                ModConfigSpec.ValueSpec valueSpec = spec.getSpec().get(path);
+                Object value = coerce(convert(key, e.getValue()), valueSpec.getDefault());
+                if (into.contains(path) && valueSpec.test(into.get(path))) {
+                    continue; // the new key is already set: it wins over the old one
+                }
+                if (!valueSpec.test(value)) {
+                    LOGGER.info("Fogged: dropped old config setting {} = {}: not a value it takes now", key, value);
+                    continue;
+                }
+                into.set(path, value);
+                LOGGER.info("Fogged: carried old config setting over to {} = {}", String.join(".", path), value);
+                if (toCommon) {
+                    commonChanged = true;
+                } else {
+                    clientChanged = true;
+                }
+            }
+            if (commonChanged) {
+                common.save();
+            }
+            if (clientChanged) {
+                clientFile.save();
+            }
+        } finally {
+            common.close();
+            if (clientFile != null) {
+                clientFile.close();
+            }
+        }
+    }
+
+    private static CommentedFileConfig open(Path path) {
+        CommentedFileConfig file = CommentedFileConfig.builder(path).preserveInsertionOrder().build();
+        if (Files.exists(path)) {
+            file.load();
+        }
+        return file;
+    }
+
+    /**
+     * Take every value out of {@code file} that is at no key of {@code spec}, or that a key holds in a
+     * type it no longer takes but can be converted from, into {@code strays}. True when it took any.
+     */
+    private static boolean collect(CommentedConfig file, ModConfigSpec spec, Map<String, Object> strays) {
+        List<List<String>> out = new ArrayList<>();
+        walk(file, new ArrayList<>(), (path, value) -> {
+            Object at = spec.getSpec().get(path);
+            String key = path.get(path.size() - 1);
+            if (!(at instanceof ModConfigSpec.ValueSpec vs)
+                    || (!vs.test(value) && CONVERTED.contains(key))) {
+                strays.putIfAbsent(key, value);
+                out.add(path);
+            }
+        });
+        for (List<String> path : out) {
+            file.remove(path);
+        }
+        prune(file);
+        return !out.isEmpty();
+    }
+
+    private static void walk(UnmodifiableConfig config, List<String> at, BiConsumer<List<String>, Object> leaf) {
+        for (UnmodifiableConfig.Entry e : config.entrySet()) {
+            List<String> path = new ArrayList<>(at);
+            path.add(e.getKey());
+            Object v = e.getValue();
+            if (v instanceof UnmodifiableConfig sub) {
+                walk(sub, path, leaf);
+            } else {
+                leaf.accept(path, v);
+            }
+        }
+    }
+
+    // Sections the strays left empty.
+    private static void prune(CommentedConfig config) {
+        List<String> empty = new ArrayList<>();
+        for (CommentedConfig.Entry e : config.entrySet()) {
+            if (e.getValue() instanceof CommentedConfig sub) {
+                prune(sub);
+                if (sub.isEmpty()) {
+                    empty.add(e.getKey());
+                }
+            }
+        }
+        for (String key : empty) {
+            config.remove(List.of(key));
+        }
+    }
+
+    private static Map<String, List<String>> leaves(UnmodifiableConfig spec) {
+        Map<String, List<String>> out = new HashMap<>();
+        walk(spec, new ArrayList<>(), (path, v) -> out.put(path.get(path.size() - 1), path));
+        return out;
+    }
+
+    // ---- values -------------------------------------------------------------------------------------
+
+    // Keys whose name stayed but whose type changed: an old value under them is converted, not reset.
+    private static final Set<String> CONVERTED = Set.of("planeColor", "foamColor");
+
+    private static Object convert(String key, Object value) {
+        if (CONVERTED.contains(key) && value instanceof String hex) {
+            return hexRgba(hex); // "RRGGBBAA", before the colours were ARGB numbers
+        }
+        return value;
+    }
+
+    private static Object hexRgba(String hex) {
+        String h = hex.trim().replace("#", "");
+        if (h.length() == 6) {
+            h = h + "FF";
+        }
+        try {
+            long rgba = Long.parseLong(h, 16);
+            return (int) (((rgba & 0xFF) << 24) | (rgba >>> 8));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    // The four colour numbers of the first versions, missing ones at their old defaults.
+    private static Object rgba(Map<String, Object> strays) {
+        int r = channel(strays.get("planeRed"), 64);
+        int g = channel(strays.get("planeGreen"), 128);
+        int b = channel(strays.get("planeBlue"), 64);
+        int a = channel(strays.get("planeAlpha"), 255);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private static int channel(Object v, int fallback) {
+        return v instanceof Number n ? Math.max(0, Math.min(255, n.intValue())) : fallback;
+    }
+
+    // The old lists as one: a block rule without "|jei" was never shown, and the silent list never was.
+    private static void transforms(Map<String, Object> strays, BiConsumer<String, Object> out) {
+        List<String> merged = new ArrayList<>();
+        add(merged, strays.get("blockTransforms"), null);
+        add(merged, strays.get("silentTransforms"), true);
+        add(merged, strays.get("recipeTransforms"), false);
+        add(merged, strays.get("itemTransforms"), false);
+        merged.removeIf(line -> RuleEntries.parseTransform(line) == null || oldDefault(line));
+        if (merged.isEmpty()) {
+            return; // only the old defaults, which the built-in datapacks make now
+        }
+        out.accept("transforms", merged);
+    }
+
+    // silent: whether the list's rules are silent, or null for the block list, where "|jei" said so.
+    private static void add(List<String> into, Object list, Boolean silentList) {
+        if (!(list instanceof List<?> lines)) {
+            return;
+        }
+        for (Object o : lines) {
+            if (!(o instanceof String line)) {
+                continue;
+            }
+            String rule = line.trim();
+            boolean silent = silentList != null && silentList;
+            if (silentList == null) {
+                int bar = rule.indexOf('|');
+                silent = bar < 0 || !rule.substring(bar + 1).toLowerCase(java.util.Locale.ROOT).contains("jei");
+                rule = bar < 0 ? rule : rule.substring(0, bar).trim();
+            }
+            into.add(silent ? rule + " !silent" : rule);
+        }
+    }
+
+    // The rules the old lists shipped with. They are the built-in datapacks now (coal_remover,
+    // moss_scourch, copper_oxidation), so carried into the config they would happen twice.
+    private static final Set<String> OLD_DEFAULTS = new HashSet<>();
+
+    static {
+        OLD_DEFAULTS.add("minecraft:coal_ore=minecraft:stone@0");
+        OLD_DEFAULTS.add("minecraft:deepslate_coal_ore=minecraft:deepslate@0");
+        OLD_DEFAULTS.add("minecraft:moss_block=minecraft:coarse_dirt@50");
+        String[][] copper = {
+                { "copper_block", "exposed_copper", "weathered_copper", "oxidized_copper" },
+                { "cut_copper", "exposed_cut_copper", "weathered_cut_copper", "oxidized_cut_copper" },
+                { "cut_copper_stairs", "exposed_cut_copper_stairs", "weathered_cut_copper_stairs",
+                        "oxidized_cut_copper_stairs" },
+                { "cut_copper_slab", "exposed_cut_copper_slab", "weathered_cut_copper_slab",
+                        "oxidized_cut_copper_slab" },
+                { "chiseled_copper", "exposed_chiseled_copper", "weathered_chiseled_copper",
+                        "oxidized_chiseled_copper" },
+                { "copper_grate", "exposed_copper_grate", "weathered_copper_grate", "oxidized_copper_grate" },
+                { "copper_door", "exposed_copper_door", "weathered_copper_door", "oxidized_copper_door" },
+                { "copper_trapdoor", "exposed_copper_trapdoor", "weathered_copper_trapdoor",
+                        "oxidized_copper_trapdoor" },
+                { "copper_bulb", "exposed_copper_bulb", "weathered_copper_bulb", "oxidized_copper_bulb" },
+        };
+        for (String[] family : copper) {
+            for (int i = 0; i < family.length - 1; i++) {
+                OLD_DEFAULTS.add("minecraft:" + family[i] + "=minecraft:" + family[family.length - 1] + "@0");
+            }
+        }
+    }
+
+    private static boolean oldDefault(String line) {
+        RuleEntries.Transform t = RuleEntries.parseTransform(line);
+        return t.from().stream().allMatch(from -> OLD_DEFAULTS.contains(from + "=" + t.to() + "@" + t.depth()));
+    }
+
+    private static boolean same(Object a, Object b) {
+        if (a instanceof Number x && b instanceof Number y) {
+            return x.doubleValue() == y.doubleValue();
+        }
+        if (a instanceof List<?> x && b instanceof List<?> y) {
+            if (x.size() != y.size()) {
+                return false;
+            }
+            for (int i = 0; i < x.size(); i++) {
+                if (!same(x.get(i), y.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return a.equals(b);
+    }
+
+    // TOML reads 5 and 5.0 apart; the spec wants the type of its default.
+    private static Object coerce(Object value, Object like) {
+        if (value instanceof Number n) {
+            if (like instanceof Double) {
+                return n.doubleValue();
+            }
+            if (like instanceof Integer && n.doubleValue() == Math.rint(n.doubleValue())) {
+                return n.intValue();
+            }
+            if (like instanceof Long && n.doubleValue() == Math.rint(n.doubleValue())) {
+                return n.longValue();
+            }
+        }
+        return value;
+    }
+
+    private static String number(Object v) {
+        double d = ((Number) v).doubleValue();
+        return d == Math.rint(d) ? Long.toString((long) d) : Double.toString(d);
+    }
+}

@@ -59,6 +59,7 @@ public class Fogged {
 
         // Gameplay config only. Everything the client draws lives in a CLIENT spec registered from
         // FoggedClient, so a server never dictates someone's visuals.
+        ConfigMigration.run(); // an older version's settings, moved before NeoForge reads the files
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.COMMON_SPEC);
         // ...and the parts of it a client reads, sent over so it draws the server's murk (see ConfigSync).
         ConfigSync.register(modEventBus);
