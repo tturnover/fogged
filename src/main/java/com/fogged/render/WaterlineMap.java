@@ -149,7 +149,7 @@ public final class WaterlineMap {
     // of the last rescan: a fall, a current, or standing water with a side open to the air (a wall of
     // it, a fountain), as opposed to a pool the surface merely passes through. FogPlaneRenderer draws
     // these as depth-only boxes into the soft edge's depth snapshot, since water itself is drawn after
-    // the plane and so never reaches it (see FogPlaneRenderer#waterDepthProxies).
+    // the plane and so never reaches it (see WaterProxies#draw).
     private static int[] flowingColumns = new int[64];
     private static int flowingColumnCount;
     private static int originX;           // world block X of the map's corner

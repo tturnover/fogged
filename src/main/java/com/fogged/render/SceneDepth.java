@@ -24,7 +24,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 // plane draws so it holds the whole scene as it stands at that point -- terrain, entities, block
 // entities and Flywheel's instanced visuals -- but not the plane or its vapour. Water is drawn only
 // after the plane, so the plane adds the streams crossing the boundary to the snapshot itself, as
-// depth-only boxes drawn straight into this target (FogPlaneRenderer#waterDepthProxies, via
+// depth-only boxes drawn straight into this target (WaterProxies#draw, via
 // beginOverlay/endOverlay). The plane and vapour shaders sample it to soft-fade as they approach
 // occluding geometry, so a block, shore, mob, machine or falling stream silhouette reads as a
 // gradient instead of a hard depth cut. Retaken at the end of the frame by MurkComposite, which
@@ -207,7 +207,7 @@ public final class SceneDepth {
     }
 
     // Bind this snapshot's target for drawing, so more depth can be laid into it after the capture
-    // (FogPlaneRenderer#waterDepthProxies): depth-tested against what the capture holds, colour
+    // (WaterProxies#draw): depth-tested against what the capture holds, colour
     // writes off. endOverlay puts back the framebuffer that was bound. False when there is no
     // usable snapshot to draw into.
     public boolean beginOverlay() {

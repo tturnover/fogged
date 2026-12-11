@@ -84,7 +84,7 @@ public final class FogDebugOverlay {
                 ? "ship peel: " + ShipPeel.lastRooms + " rooms" + (ShipPeel.lastInside ? ", camera inside" : "")
                 : "ship peel: " + ShipPeel.lastState, ShipPeel.lastRooms > 0 ? OK : PLAIN));
         lines.add(new Line("entity holes " + FogPlaneRenderer.lastHoles + "/32  water boxes "
-                + FogPlaneRenderer.lastWaterBoxes + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
+                + com.fogged.render.WaterProxies.lastBoxes + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
         lines.add(new Line(String.format("cpu plane stage %.2f ms = map %.2f + depth copy %.2f + water boxes %.2f + rest",
                 FogPlaneRenderer.lastStageMs, FogPlaneRenderer.lastMapMs, FogPlaneRenderer.lastCaptureMs,
                 FogPlaneRenderer.lastProxyMs), PLAIN));
