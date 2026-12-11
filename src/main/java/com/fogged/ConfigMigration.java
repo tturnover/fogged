@@ -32,6 +32,8 @@ import org.slf4j.Logger;
  *
  * <p>The pass only touches keys the current specs do not have, so it does nothing once a file is
  * up to date, and can run on every launch.
+ *
+ * <p>The key table and how to add a rename: {@code docs/config-migration.md}.
  */
 public final class ConfigMigration {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -68,7 +70,7 @@ public final class ConfigMigration {
     }
 
     static {
-        // 1.0: the plane's colour as four numbers, then one hex string, then one ARGB number.
+        // The first versions: the plane's colour as four numbers, then one hex string, then one ARGB number.
         rename("planeRed", null, (v, s, out) -> out.accept("planeColor", rgba(s)));
         RENAMED.put("planeGreen", new Old(null, (v, s, out) -> {}));
         RENAMED.put("planeBlue", new Old(null, (v, s, out) -> {}));
