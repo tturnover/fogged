@@ -1,5 +1,8 @@
 package com.fogged.render;
 
+import net.minecraft.world.level.Level;
+import com.fogged.compat.SableCompatibility;
+import com.fogged.air.AirFill;
 import com.fogged.Fogged;
 import com.fogged.air.AirtightSync;
 import com.fogged.compat.IrisCompatibility;
@@ -107,7 +110,7 @@ public final class ShipPeel {
             if (toWorld == null) {
                 continue;
             }
-            Mesh mesh = MESHES.computeIfAbsent(room.cells(), ShipPeel::build);
+            Mesh mesh = MESHES.computeIfAbsent(room.cells(), cells -> build(level, cells));
             if (mesh == null) {
                 continue;
             }
@@ -226,12 +229,17 @@ public final class ShipPeel {
         });
     }
 
-    // The outer faces of a room's air and the block over each top block of it, wound to face out.
-    private static Mesh build(LongOpenHashSet cells) {
+    // The outer faces of a room's air and the block over each top block of it, wound to face out. Not
+    // over a top block that is another ship's (a roof set on the room's walls, AirFill.holdForeign):
+    // the room ends at that roof, and the block over it is outside, where the surface is the murk's own.
+    private static Mesh build(Level level, LongOpenHashSet cells) {
         LongOpenHashSet volume = new LongOpenHashSet(cells);
+        AirFill.Others others = cells.isEmpty() ? null : SableCompatibility.frames(level,
+                List.of(new AirFill.Seed(BlockPos.of(cells.iterator().nextLong()), Direction.UP)), cells.size() + 8);
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (long c : cells) {
             long up = BlockPos.offset(c, Direction.UP);
-            if (!cells.contains(up)) {
+            if (!cells.contains(up) && (others == null || !others.occupied(at.set(c)))) {
                 volume.add(up);
             }
         }
