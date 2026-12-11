@@ -667,7 +667,8 @@ public final class AirPockets {
                 }
                 remove(dim, p);
                 if (!cells.isEmpty()) {
-                    install(level, dim, new AirBody(p.id, cells, p.lip, p.air, p.plot, p.foreign, new long[0]));
+                    // Its way out is where it was: kept, so shutting that door is noticed at once.
+                    install(level, dim, new AirBody(p.id, cells, p.lip, p.air, p.plot, p.foreign, p.leakPath));
                 }
             }
         }
