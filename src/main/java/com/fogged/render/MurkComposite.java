@@ -47,6 +47,11 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 // either side, which no fog can do.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MurkComposite {
+    /** Most steps the volumetric murk takes along a line of sight. */
+    public static final int MARCH_STEPS = 96;
+    /** Blocks under the surface over which the murk's light dims all the way. */
+    public static final float LIGHT_DEPTH = 12.0F;
+
 
     private MurkComposite() {
     }
@@ -217,8 +222,8 @@ public final class MurkComposite {
         shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
         MurkFrame.bindAir(shader, mc.level, cam, volume);
         if (volume) {
-            shader.safeGetUniform("MarchSteps").set(Config.MURK_MARCH_STEPS.getAsInt());
-            shader.safeGetUniform("LightDepth").set((float) (double) Config.MURK_LIGHT_DEPTH.get());
+            shader.safeGetUniform("MarchSteps").set(MARCH_STEPS);
+            shader.safeGetUniform("LightDepth").set(LIGHT_DEPTH);
         }
 
         Tesselator tess = Tesselator.getInstance();

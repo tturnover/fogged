@@ -1,6 +1,5 @@
 package com.fogged.render;
 
-import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.IrisCompatibility;
 
@@ -246,10 +245,8 @@ public final class SceneDepth {
             return;
         }
         loggedFailure = true;
-        if (Config.LOG_RENDER_COMPAT_WARNINGS.getAsBoolean()) {
-            Fogged.LOGGER.warn("Fogged: scene-depth capture unavailable ({}) -- the fog plane/vapour will "
-                    + "render without soft occlusion edges against terrain. This usually means another "
-                    + "installed mod has changed how the main render target's depth buffer works.", reason);
-        }
+        Fogged.LOGGER.warn("Fogged: scene-depth capture unavailable ({}) -- the fog plane/vapour will "
+                + "render without soft occlusion edges against terrain. This usually means another "
+                + "installed mod has changed how the main render target's depth buffer works.", reason);
     }
 }

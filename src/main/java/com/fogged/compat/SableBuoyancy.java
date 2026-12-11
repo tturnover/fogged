@@ -66,6 +66,11 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * so everything here is queued afresh each substep and scaled by that substep's own timestep.
  */
 public final class SableBuoyancy {
+    /** Float blocks of one hull measured against the murk at most; more are sampled evenly. */
+    public static final int PROBES = 512;
+    /** Share of a submerged hull's spin the murk takes per second. */
+    public static final double SPIN_DRAG = 3.0;
+
 
     // Cells one hull rebuild may look at. A bigger hull is walked on a coarser lattice instead (see
     // build), so this bounds the rebuild rather than the size of ship that can float.
@@ -299,7 +304,7 @@ public final class SableBuoyancy {
     private static void drag(ServerSubLevel sub, RigidBodyHandle handle, Pose3dc pose, MassData mass,
             double submerged, double timeStep) {
         double linear = Math.min(1.0, Config.SABLE_MURK_DRAG.get() * submerged * timeStep);
-        double spin = Math.min(1.0, Config.SABLE_MURK_SPIN_DRAG.get() * submerged * timeStep);
+        double spin = Math.min(1.0, SPIN_DRAG * submerged * timeStep);
         if (linear <= 0.0 && spin <= 0.0) {
             return;
         }
@@ -382,7 +387,7 @@ public final class SableBuoyancy {
         // own place, or the wool at one end and the rope at the other come out the same and the hull
         // has no reason to sit the way it is built. Where the sampling thins the blocks out, what is
         // kept is scaled by what was dropped, so the hull's total lift is the same either way.
-        int budget = Config.SABLE_BUOYANCY_PROBES.getAsInt();
+        int budget = PROBES;
         int keepEvery = (found + budget - 1) / budget;
         Hull hull = new Hull((found + keepEvery - 1) / keepEvery, tick, mass);
         hull.liftTotal = liftTotal;

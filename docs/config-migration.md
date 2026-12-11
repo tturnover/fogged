@@ -59,7 +59,6 @@ NeoForge then loads the files as usual, filling in any keys still missing and ad
 | `breathHeight` | `planeHeightSchedule` | One height `h` becomes `["0=h"]`. | `100.0` |
 | `overdayOffset` | `overdayOffsetNoon`, `overdayOffsetMidnight` | List `[noon, midnight]` split. | `[0.0, 4.0]` |
 | `depthScalingStep` | `depthScalingBlocks`, `depthScalingPercent` | List `[blocks, percent]` split. | `[10.0, 5.0]` |
-| `vaporColorOffset` | `vaporColorOffsetRed`, `...Green`, `...Blue` | List `[r, g, b]` split. | `[0.45, 0.50, 0.55]` |
 | `renderVapor` | `vaporStrength` | `false` becomes `0.0`. | `true` |
 | `pillarTopVariance` | `pillarTopMin`, `pillarTopMax` | `v` becomes `-v` and `v`. | `20` |
 | `mobSuffocationEnabled` | `mobSuffocation` | Same value. | `true` |
@@ -92,6 +91,12 @@ Every other removed key is deleted with the log line
 | `deviceSnuffing` | Turn off the built-in datapack `fogged:device_snuffing` in the world's datapack list. |
 | `plantScouring` | Turn off `fogged:plant_scouring` the same way. |
 | `mushroomSurvival` | Turn off `fogged:mushroom_survival` the same way. |
+
+Fine-tuning knobs that became fixed constants at their old defaults are dropped the same way, with
+`it is fixed now` in the log when a rename led to one. These include the dither distances, vapour sheets
+and colour offsets, mote range and drift, march steps, foam reach, `fogStartRaise`, `depthScaling`
+(`depthScalingPercent = 0` turns scaling off), the pocket pressure and scan settings, the Sable spin drag
+and probe count, and the finer pillar shape settings.
 
 Other dropped keys include the removed lurker, fog eye, foggy grass and fog moss settings, the old compressor
 tuning keys, render stage keys (`planeStage`, `vaporStage`, ...), `transformDroppedItems`,

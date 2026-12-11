@@ -43,7 +43,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  * <li>{@code shot <name>} -- a screenshot, run/screenshots/{@code name}.png;</li>
  * <li>{@code gui on|off} -- the HUD and the debug text, shown or hidden;</li>
  * <li>{@code view <DebugView>} -- the debug view, as the config's debugView;</li>
- * <li>{@code set <FIELD> <value>} -- a setting, by its field in {@link Config}, such as {@code set VAPOR_SHEETS 0};</li>
+ * <li>{@code set <FIELD> <value>} -- a setting, by its field in {@link Config}, such as {@code set VAPOR_STRENGTH 0};</li>
  * <li>{@code skip <part>...} -- leave those draws out (FogPlaneRenderer: main, rooms, ships); none: all back;</li>
  * <li>{@code ships} -- log every ship room's world position;</li>
  * <li>{@code state} -- log where the camera is;</li>

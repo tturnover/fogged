@@ -1,6 +1,5 @@
 package com.fogged.compat;
 
-import com.fogged.Config;
 import com.fogged.Fogged;
 
 import org.joml.Matrix4f;
@@ -125,11 +124,9 @@ public final class IrisCompatibility {
             return;
         }
         loggedUnshaped = true;
-        if (Config.LOG_RENDER_COMPAT_WARNINGS.getAsBoolean()) {
-            Fogged.LOGGER.warn("Fogged: the shader pack's program has none of this mod's code in it, so "
-                    + "the murk surface draws flat (no rim fade, dither or dissolve discs) and without its "
-                    + "vapour. See the earlier Fogged log lines from the pack's compile for why.");
-        }
+        Fogged.LOGGER.warn("Fogged: the shader pack's program has none of this mod's code in it, so "
+                + "the murk surface draws flat (no rim fade, dither or dissolve discs) and without its "
+                + "vapour. See the earlier Fogged log lines from the pack's compile for why.");
     }
 
     /**

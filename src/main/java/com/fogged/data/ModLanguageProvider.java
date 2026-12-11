@@ -210,8 +210,6 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Height added to the schedule at midnight -- the high point of the daily rise and fall.");
         cfg("fogDistance", "Under-Plane Fog Distance",
                 "How far you can see (in blocks) once the camera is under the surface. Lower = denser murk.");
-        cfg("fogStartRaise", "Murk Start Offset",
-                "Where the murk begins, from the plane: above it, 0 at it, or below it.");
         cfg("enableWorldChanges", "Change The World",
                 "Master switch over everything the murk does to blocks and items below the surface: "
                         + "putting fire out, taking things, turning them into other things. Off leaves "
@@ -240,18 +238,10 @@ public class ModLanguageProvider extends LanguageProvider {
                 "FE an FE compressor spends for each block of air it pumps in. A full room costs nothing.");
         cfg("kineticStress", "Stress While Pumping",
                 "Stress (SU) a kinetic air compressor puts on its network while it pumps, at any speed. None once its room is full.");
-        cfg("airtightGraceSeconds", "Air Carried Out Of A Room",
-                "Seconds a player keeps breathing a sealed room's air after leaving it. It fades out, so doorways and swinging doors don't flicker the air bar. 0 = none.");
         cfg("enableAirPockets", "Trapped Air Pockets",
                 "When the murk rises over a space holding air -- a house, a diving bell, a cave -- the air stays in it above the top of its lowest opening, with no compressor. Off, only a compressor's room holds air under the surface.");
-        cfg("pocketDepthPerAtmosphere", "Depth Per Atmosphere",
-                "Blocks of murk over a pocket's air line that add one atmosphere of pressure. One of these deep, its air is squeezed into half its room, as far as the floor below allows. Lower squeezes harder.");
-        cfg("pocketMinVolume", "Least A Pocket Is Squeezed To",
-                "The least share of its trapped room a pocket's air is squeezed into, however deep. 0.75 = the murk floods at most its bottom quarter. 1 = never squeezed.");
         cfg("pocketMaxVolume", "Biggest Space That Traps Air",
                 "Blocks of room in the biggest space that keeps its air when the murk rises over it. Bigger ones flood.");
-        cfg("pocketScanBudget", "Trapped Air Search Per Tick",
-                "Blocks of room the search for trapped air walks per tick, at most, so a surface rising over a town is spread over several ticks.");
         add("fogged.configuration.compat.tooltip", "What the murk does inside other mods: to the survival mods that measure a player, and to Sable's ships and contraptions -- whether it floats them, how heavily it carries them, and how it marks where they cut the surface. Each value is read only when its mod is installed.");
         cfg("sableBuoyancy", "Float Ships On The Murk",
                 "Ships and contraptions float on the murk as they would on water: every float block under "
@@ -273,12 +263,6 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("sableMurkDrag", "Murk Drag",
                 "How much of a submerged hull's speed the murk takes per second, at the point where all "
                         + "its float blocks are under. 0 and a ship dropped in bobs forever. Hulls only.");
-        cfg("sableMurkSpinDrag", "Murk Spin Drag",
-                "The same for a submerged hull's spin -- what stops a ship rolling on once the murk has "
-                        + "righted it.");
-        cfg("sableBuoyancyProbes", "Hull Sample Limit",
-                "How many float blocks of one hull the murk is measured against at most. A ship with more "
-                        + "is sampled instead, so this is the cost per ship per physics step, not a size limit.");
         add("fogged.configuration.pillars.tooltip", "Stone towers raised from bedrock to around the murk's high-water mark, in groups. Worldgen: changes here only reach chunks generated afterwards.");
         add("fogged.configuration.layout.tooltip", "Where the groups stand and how often you meet them.");
         add("fogged.configuration.shape.tooltip", "What one tower is built out of, and the range of builds a group draws from.");
@@ -289,11 +273,6 @@ public class ModLanguageProvider extends LanguageProvider {
                 "How many specks are cast into the murk each tick while you are inside it. Each lives about "
                         + "half a second, so this is roughly a tenth of what hangs in the air at once. 0 "
                         + "leaves the murk empty.");
-        cfg("motesRange", "Speck Range",
-                "How far out from you specks are cast, in blocks, capped at the murk's own fog distance.");
-        cfg("motesDrift", "Speck Drift",
-                "How fast a speck drifts, in blocks per tick -- mostly sideways with a slight sink. 0 leaves "
-                        + "them hanging still.");
         add("fogged.configuration.dither.tooltip", "The pixel dither: how the plane thins out around the camera, and the grain of every dithered edge. Under an Iris shader pack this is also how the whole murk is drawn.");
         add("fogged.configuration.vapor.tooltip", "The cold-vapour layer: stacked mist sheets over the surface, terraced by a noise field so the plane never reads as dead flat.");
         add("fogged.configuration.debug.tooltip", "Ways of seeing what the renderer is doing: raw views of the buffers behind the murk, a readout of its state, and whether compatibility trouble is logged.");
@@ -369,8 +348,6 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Players drown under the surface: air drains, then drowning damage.");
         cfg("airLossPerTick", "Air Loss Per Tick",
                 "Air a player loses per tick, out of 300. Higher = drown faster.");
-        cfg("depthScaling", "Depth Scaling",
-                "The murk bites harder the deeper you go: air drains faster and breathing spheres shrink.");
         cfg("depthScalingBlocks", "Depth Step",
                 "How many blocks below the surface make up one step of scaling. 0 disables it.");
         cfg("depthScalingPercent", "Depth Step Percent",
@@ -391,28 +368,14 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Always place one group within a hundred blocks of the world spawn, however rare they are set to be elsewhere.");
         cfg("pillarRidgeChance", "Pillar Ridges",
                 "Share of groups that string their towers along one line, as a ridge, instead of scattering them as a cluster of isles.");
-        cfg("pillarRidgeLengthMin", "Shortest Ridge",
-                "Shortest a ridge may run, end to end, in blocks.");
-        cfg("pillarRidgeLengthMax", "Longest Ridge",
-                "Longest a ridge may run, in blocks. A ridge may be longer than the spacing between groups.");
-        cfg("pillarIsleRadius", "Isle Cluster Radius",
-                "How far from its middle a cluster scatters its isles, in blocks.");
-        cfg("pillarDensity", "Isle Density",
-                "How thickly a cluster packs its isles. Ridges ignore this -- a crest is continuous.");
         cfg("pillarRadiusMin", "Thinnest Pillar",
                 "Radius in blocks of the thinnest tower.");
         cfg("pillarRadiusMax", "Thickest Pillar",
                 "Radius in blocks of the thickest tower.");
-        cfg("pillarLedges", "Pillar Shelves",
-                "Most flat benches a tower may carry on its flanks. These are what greenery grows on.");
         cfg("pillarGreenery", "Pillar Greenery",
                 "Grass the level ground on a tower -- its cap and its shelves -- and scatter foliage over it. Sheer faces stay bare.");
-        cfg("pillarGreeneryDepth", "Pillar Greenery Depth",
-                "How far below the murk's high-water mark greenery still grows. Deeper shelves are left bare.");
         cfg("pillarClimate", "Pillar Climate Dressing",
                 "Snow and icicles on cold towers, leaves and vines and bushes on warm wet ones, grass on the rest.");
-        cfg("pillarBaseErosion", "Pillar Base Erosion",
-                "How far the scree skirt spreads where a tower meets the ground, so it runs into the landscape instead of being stamped through it.");
         cfg("pillarStoneBands", "Pillar Stone Bands",
                 "Band the towers with granite, diorite, andesite, tuff and deepslate. The beds roll, dip and thin out rather than running as stripes.");
         cfg("pillarTopMin", "Pillar Top, Lowest",
@@ -446,11 +409,6 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Colour of the foam ring around everything crossing the surface. Alpha scales how strongly it shows.");
         cfg("foamWidth", "Foam Width",
                 "How far the foam reaches (in blocks) from every edge. 0 disables it.");
-        cfg("foamReach", "Foam Reach",
-                "How far above and below the plane something still raises foam. Full strength at the "
-                        + "plane, fading to nothing at this distance. 0 restricts the foam to what the "
-                        + "plane actually cuts through. The plane sits at a fractional height in its "
-                        + "block row, so a reach under about 0.65 never reaches the row below it.");
         cfg("sableFoam", "Sable Sub-Level Foam",
                 "Also ring Sable ships and contraptions with foam. No effect without Sable installed.");
         cfg("planeSoftOcclusion", "Soft Occlusion Edge",
@@ -465,47 +423,17 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Draw the murk under the surface as a volume: the air in sealed rooms and nozzle filters' "
                         + "spheres stays clear, and the murk darkens with depth instead of dimming everything "
                         + "under the surface. Without a shader pack only.");
-        cfg("murkMarchSteps", "Murk March Steps",
-                "Most steps the volumetric murk takes along a line of sight. Fewer is cheaper.");
-        cfg("murkLightDepth", "Murk Light Depth",
-                "How many blocks under the surface the murk's light is fully dimmed (by Murk Darkness).");
-        cfg("waterlineCellsPerBlock", "Foam Grid Resolution",
-                "Cells per block in the foam distance field. Lower is coarser foam and noticeably cheaper.");
         cfg("planeNearDither", "Near-Camera Dither",
                 "Dissolve the plane into a pixel dither as the camera comes close, so the surface opens "
                         + "up around the eye instead of snapping in as a hard sheet when the head crosses it.");
-        cfg("nearDitherStart", "Dither Start Distance",
-                "Inside this many blocks of the camera the plane is thinned all the way to its minimum visibility.");
-        cfg("nearDitherEnd", "Dither End Distance",
-                "Beyond this many blocks the plane is solid again.");
-        cfg("nearDitherMinVisibility", "Dither Minimum Visibility",
-                "How much of the plane is left right at the camera: 0 opens it fully, 1 never thins it.");
-        cfg("ditherPixelSize", "Dither Pixel Size",
-                "Screen pixels per dither cell. 1 is a fine screen-door; larger is chunkier, closer to the foam's look.");
-        cfg("vaporColorOffsetRed", "Vapour Red Offset",
-                "Red added to the plane colour to get the vapour colour.");
-        cfg("vaporColorOffsetGreen", "Vapour Green Offset",
-                "Green added to the plane colour to get the vapour colour.");
-        cfg("vaporColorOffsetBlue", "Vapour Blue Offset",
-                "Blue added to the plane colour to get the vapour colour.");
         cfg("vaporStrength", "Vapour Strength",
                 "Overall mist alpha. 0 hides the vapour entirely.");
-        cfg("vaporSheets", "Vapour Sheets",
-                "How many mist sheets are stacked over the plane.");
-        cfg("vaporUndulation", "Vapour Undulation",
-                "How high (in blocks) the mist sheets rise off the plane. 0 = flat.");
-        cfg("vaporUnderside", "Mist Under The Plane",
-                "Mirror the mist sheets below the surface too, so the layer reads the same from either side.");
-        cfg("vaporUnderwater", "Mist Under Water",
-                "Also draw the mist before the water pass, so a lake veils it instead of it floating on top.");
         cfg("debugView", "Render Debug View",
                 "Replace the plane with a raw view of one of the buffers behind it.");
         cfg("debugHud", "Debug Readout",
                 "Draw the render state (surface, fade range, depth capture, hole count) in the corner.");
         cfg("distantHorizons", "Murk Over Distant Horizons",
                 "Carry the surface, its foam and the mist out over Distant Horizons' LODs, and hide them while in the murk. Needs Distant Horizons 3.3.0 or newer, and no shader pack.");
-        cfg("logRenderCompatWarnings", "Log Compatibility Warnings",
-                "Log once when this mod detects it cannot work with the current rendering setup.");
     }
 
     // The zone wand: its name, what it says as it is used, and its help lines.

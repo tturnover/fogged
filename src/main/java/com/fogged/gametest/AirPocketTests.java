@@ -103,7 +103,7 @@ public final class AirPocketTests {
                     check(p.line() > yb && p.line() < yb + 4,
                             "bell air line " + p.line() + " not inside the room " + yb + ".." + (yb + 4));
                     double full = p.fullness();
-                    double floor = Config.POCKET_MIN_VOLUME.get();
+                    double floor = AirPockets.MIN_VOLUME;
                     check(full >= floor - 1.0e-6 && full < 1.0,
                             "bell squeezed to " + full + ", expected below 1 and not under " + floor);
                     Vec3 above = new Vec3(bellTop.getX() + 0.5, p.line() + 0.2, bellTop.getZ() + 0.5);

@@ -129,14 +129,6 @@ public class Config {
                     "surface. Lower = denser fog / shorter view, like being underwater.")
             .defineInRange("fogDistance", 24, 4, 256);
 
-    public static final ModConfigSpec.DoubleValue FOG_START_RAISE = COMMON
-            .comment("Where the murk starts, measured from the visible plane in blocks: positive begins it",
-                    "that far ABOVE the surface, 0 exactly at it, negative that far under it. This is the",
-                    "line everything asks about which side of the surface something is on -- the fog, the",
-                    "plane, the weather suppression and mob suffocation all move together with it. The",
-                    "surface itself does not move; that is the plane's own height.")
-            .defineInRange("fogStartRaise", 0.15, -8.0, 8.0);
-
     public static final ModConfigSpec.BooleanValue ENABLE_WORLD_CHANGES = COMMON
             .comment("Whether the murk works on the world at all under the surface. This is the master",
                     "switch over the three below it -- enableExtinguish, enableScour and",
@@ -427,18 +419,6 @@ public class Config {
                     "forever. Only hulls: what swims and walks through the murk is not held back by it.")
             .defineInRange("sableMurkDrag", 2.0, 0.0, 20.0);
 
-    public static final ModConfigSpec.DoubleValue SABLE_MURK_SPIN_DRAG = COMMON
-            .comment("The same for a submerged hull's spin: what stops a ship rolling on once the murk has",
-                    "righted it.")
-            .defineInRange("sableMurkSpinDrag", 3.0, 0.0, 20.0);
-
-    public static final ModConfigSpec.IntValue SABLE_BUOYANCY_PROBES = COMMON
-            .comment("How many float blocks of one hull the murk is measured against at most; a ship with more",
-                    "sampled instead of walked block by block. The cost ceiling per ship per physics step,",
-                    "not a size limit: lower it if ships cost too much tick time, raise it if a large hull",
-                    "floats unevenly.")
-            .defineInRange("sableBuoyancyProbes", 512, 16, 8192);
-
     static { COMMON.pop(); }   // [compat]
 
     // ==== client [compat] : how other mods' things are drawn at the surface ====
@@ -481,12 +461,6 @@ public class Config {
             .comment("Air a player loses per tick (out of 300) while below the surface.",
                     "Higher = drown faster.")
             .defineInRange("airLossPerTick", 1, 1, 300);
-
-    public static final ModConfigSpec.BooleanValue DEPTH_SCALING = COMMON
-            .comment("Make the murk bite harder the deeper you go: air drains faster and nozzle-filter",
-                    "breathing spheres shrink, by depthScalingPercent for every depthScalingBlocks below",
-                    "the surface. Off = the same everywhere below it.")
-            .define("depthScaling", true);
 
     public static final ModConfigSpec.DoubleValue DEPTH_SCALING_BLOCKS = COMMON
             .comment("How many blocks below the surface count as one step of depth. Each step makes the",
@@ -697,12 +671,6 @@ public class Config {
                     "and not at all below. Only with Create installed.")
             .defineInRange("kineticStress", 256.0, 0.0, 1_000_000.0);
 
-    public static final ModConfigSpec.DoubleValue AIRTIGHT_GRACE = COMMON
-            .comment("Seconds a player keeps breathing a sealed room's air after leaving it -- out of the",
-                    "door, or the room flooding round them. It fades out exponentially, so a doorway or",
-                    "a door swinging does not flicker the air bar. 0 = the murk bites the moment they leave.")
-            .defineInRange("airtightGraceSeconds", 2.0, 0.0, 60.0);
-
     static { COMMON.pop(); }   // [compressor]
 
     // ==== common [pockets] : air the rising murk traps on its own ====
@@ -720,28 +688,10 @@ public class Config {
                     "under the surface, as before.")
             .define("enableAirPockets", true);
 
-    public static final ModConfigSpec.DoubleValue POCKET_DEPTH_PER_ATMOSPHERE = COMMON
-            .comment("Blocks of murk over a pocket's air line that add one more atmosphere of pressure on it.",
-                    "Air takes up as much less room as the pressure is more (Boyle's law): one of these deep,",
-                    "a pocket's air is squeezed into half its room -- or as far as pocketMinVolume lets it.",
-                    "Lower squeezes pockets harder, closer to the surface.")
-            .defineInRange("pocketDepthPerAtmosphere", 24.0, 1.0, 1024.0);
-
-    public static final ModConfigSpec.DoubleValue POCKET_MIN_VOLUME = COMMON
-            .comment("The least share of the room its trapped air first took up that a pocket's air is",
-                    "squeezed into, however deep it goes. 0.75 = the murk floods at most the bottom quarter of",
-                    "it. 1 = air is never squeezed.")
-            .defineInRange("pocketMinVolume", 0.75, 0.05, 1.0);
-
     public static final ModConfigSpec.IntValue POCKET_MAX_VOLUME = COMMON
             .comment("Blocks of room in the biggest space that traps air. A bigger one -- a cave system, a",
                     "whole mountain hollowed out -- floods as before.")
             .defineInRange("pocketMaxVolume", 4096, 1, 262_144);
-
-    public static final ModConfigSpec.IntValue POCKET_SCAN_BUDGET = COMMON
-            .comment("Blocks of room the search for trapped air walks per tick, at most. A rising surface",
-                    "over a whole town is worked through over several ticks rather than all in one.")
-            .defineInRange("pocketScanBudget", 20_000, 256, 1_000_000);
 
     static { COMMON.pop(); }   // [pockets]
 
@@ -837,27 +787,6 @@ public class Config {
                     "you can follow; a cluster scatters them over open ground as separate sea stacks.")
             .defineInRange("pillarRidgeChance", 0.33, 0.0, 1.0);
 
-    public static final ModConfigSpec.IntValue PILLAR_RIDGE_LENGTH_MIN = COMMON
-            .comment("Shortest a ridge may run, in blocks, end to end.")
-            .defineInRange("pillarRidgeLengthMin", 400, 32, 20000);
-
-    public static final ModConfigSpec.IntValue PILLAR_RIDGE_LENGTH_MAX = COMMON
-            .comment("Longest a ridge may run, in blocks. Clamped up to the minimum if set below it.",
-                    "A ridge is free to be longer than the spacing between groups -- it is laid out from",
-                    "its own midpoint rather than inside a patch -- so a long one will run past its",
-                    "neighbours, which is what makes it read as a coastline rather than a clump.")
-            .defineInRange("pillarRidgeLengthMax", 1000, 32, 20000);
-
-    public static final ModConfigSpec.IntValue PILLAR_ISLE_RADIUS = COMMON
-            .comment("How far from its middle a cluster of isles scatters its towers, in blocks.")
-            .defineInRange("pillarIsleRadius", 80, 16, 2000);
-
-    public static final ModConfigSpec.DoubleValue PILLAR_DENSITY = COMMON
-            .comment("How thickly a CLUSTER packs its isles, 0 to 1 -- the chance that any one spot in it",
-                    "raises a tower. Ridges ignore this: a crest is continuous by definition, and only",
-                    "notches itself here and there.")
-            .defineInRange("pillarDensity", 0.45, 0.0, 1.0);
-
     static { COMMON.pop(); }   // [pillars.layout]
 
     static {
@@ -898,12 +827,6 @@ public class Config {
                     "in a random direction. 0 stands them all straight up.")
             .defineInRange("pillarTilt", 5.0, 0.0, 20.0);
 
-    public static final ModConfigSpec.IntValue PILLAR_LEDGES = COMMON
-            .comment("Most flat shelves a tower may carry on its flanks. Each is a level bench a few",
-                    "blocks thick jutting from one side, which is where the greenery below gets a footing;",
-                    "0 leaves the flanks sheer.")
-            .defineInRange("pillarLedges", 4, 0, 12);
-
     static { COMMON.pop(); }   // [pillars.shape]
 
     static {
@@ -922,16 +845,6 @@ public class Config {
                     "Only applies when pillarBlock is left at stone; any other choice is used as given.")
             .define("pillarStoneBands", true);
 
-    public static final ModConfigSpec.IntValue PILLAR_BASE_EROSION = COMMON
-            .comment("How far a tower's debris skirt spreads where it meets the ground, in blocks.",
-                    "Without one a tower is a shape stamped through the landscape, meeting it at a hard",
-                    "vertical seam that reads as a build rather than as rock; the skirt is the scree that",
-                    "would have come off it, piled where it fell so the two run into each other.",
-                    "It beds on the sea floor, not on the water or the ice above it, so a tower standing",
-                    "out of a lake or a frozen ocean gets its skirt down where the rock is.",
-                    "0 leaves the seam bare.")
-            .defineInRange("pillarBaseErosion", 6, 0, 16);
-
     public static final ModConfigSpec.BooleanValue PILLAR_CLIMATE = COMMON
             .comment("Dress each tower to the climate it stands in, instead of giving them all the same",
                     "temperate grass: snow over the level ground and icicles hung from the undercut where",
@@ -945,12 +858,6 @@ public class Config {
             .comment("Grass the level ground on a tower -- its cap and its shelves -- and scatter foliage",
                     "over it. Sheer faces are always left as bare stone. Off leaves the whole tower bare.")
             .define("pillarGreenery", true);
-
-    public static final ModConfigSpec.IntValue PILLAR_GREENERY_DEPTH = COMMON
-            .comment("How far below the murk's high-water mark greenery still grows, in blocks. Deeper",
-                    "shelves are left bare: the murk scours flora under the surface anyway, so growing it",
-                    "down there only to have it stripped is wasted worldgen.")
-            .defineInRange("pillarGreeneryDepth", 24, 0, 384);
 
     static { COMMON.pop(); }   // [pillars.surface]
 
@@ -983,15 +890,6 @@ public class Config {
                     "entities. 0 disables the foam; larger = wider foam band around every edge.")
             .defineInRange("foamWidth", 2.25, 0.0, 8.0);
 
-    public static final ModConfigSpec.DoubleValue FOAM_REACH = CLIENT
-            .comment("How far (in blocks) above and below the plane something still raises foam. At the",
-                    "plane itself the ring is full strength and it fades to nothing at this distance, so",
-                    "a block or a mob just clear of the surface still marks it, faintly. 0 restricts the",
-                    "foam to what the plane actually cuts through.",
-                    "Note that the plane sits at a fractional height inside its block row, so a reach",
-                    "under ~0.65 will not reach the block row below it at all.")
-            .defineInRange("foamReach", 1.0, 0.0, 4.0);
-
     public static final ModConfigSpec.BooleanValue PLANE_SOFT_OCCLUSION = CLIENT
             .comment("Soft-fade the plane and vapour against the silhouettes of blocks, mobs and machines",
                     "instead of a hard depth cut (uses a per-frame scene-depth snapshot -- see SceneDepth),",
@@ -1021,22 +919,6 @@ public class Config {
                     "off is the plain distance fog.")
             .define("volumetricMurk", true);
 
-    public static final ModConfigSpec.IntValue MURK_MARCH_STEPS = CLIENT
-            .comment("Most steps the volumetric murk takes along a line of sight (half a block each, longer",
-                    "far off). Fewer is cheaper; too few and the far murk is judged by fewer samples.")
-            .defineInRange("murkMarchSteps", 96, 16, 256);
-
-    public static final ModConfigSpec.DoubleValue MURK_LIGHT_DEPTH = CLIENT
-            .comment("With volumetricMurk: how many blocks under the surface the murk's light is dimmed all",
-                    "the way (by murkDarkness), easing in from the surface.")
-            .defineInRange("murkLightDepth", 12.0, 1.0, 64.0);
-
-    public static final ModConfigSpec.IntValue WATERLINE_CELLS_PER_BLOCK = CLIENT
-            .comment("Sub-block resolution of the foam distance-field grid (see WaterlineMap), in cells",
-                    "per block. Lower trades a coarser foam ring for a smaller grid: halving this quarters",
-                    "the cost of every per-tick foam pass (recompute / chamfer / ease / upload).")
-            .defineInRange("waterlineCellsPerBlock", 4, 1, 4);
-
     // ---- client [plane.dither] : the screen-door dither ----
     static {
         CLIENT.comment("The pixel dither: how the plane thins out around the camera, and the grain of every",
@@ -1050,26 +932,6 @@ public class Config {
                     "the head crosses it. The same near-camera dither Block Dithering gives blocks.")
             .define("planeNearDither", true);
 
-    public static final ModConfigSpec.DoubleValue NEAR_DITHER_START = CLIENT
-            .comment("Distance from the camera (in blocks) inside which the plane is thinned all the way",
-                    "down to nearDitherMinVisibility.")
-            .defineInRange("nearDitherStart", 0.5, 0.0, 32.0);
-
-    public static final ModConfigSpec.DoubleValue NEAR_DITHER_END = CLIENT
-            .comment("Distance from the camera (in blocks) beyond which the plane is solid again. Clamped",
-                    "up to nearDitherStart if set below it.")
-            .defineInRange("nearDitherEnd", 4.0, 0.0, 64.0);
-
-    public static final ModConfigSpec.DoubleValue NEAR_DITHER_MIN_VISIBILITY = CLIENT
-            .comment("How much of the plane is left right at the camera, 0 to 1: 0 opens it fully, 1",
-                    "never thins it at all.")
-            .defineInRange("nearDitherMinVisibility", 0.25, 0.0, 1.0);
-
-    public static final ModConfigSpec.IntValue DITHER_PIXEL_SIZE = CLIENT
-            .comment("Screen pixels per dither cell. 1 is a fine screen-door; larger is chunkier and",
-                    "closer to the blocky look of the foam.")
-            .defineInRange("ditherPixelSize", 2, 1, 8);
-
     static { CLIENT.pop(); }   // [plane.dither]
 
     // ---- client [plane.vapor] : cold-vapour ("liquid nitrogen") layer ----
@@ -1079,49 +941,9 @@ public class Config {
         CLIENT.push("vapor");
     }
 
-    public static final ModConfigSpec.DoubleValue VAPOR_OFFSET_RED = CLIENT
-            .comment("Red offset from the plane colour to the vapour colour (-1..1, added then clamped),",
-                    "so the vapour tracks the plane but still reads distinct.")
-            .defineInRange("vaporColorOffsetRed", 0.45, -1.0, 1.0);
-
-    public static final ModConfigSpec.DoubleValue VAPOR_OFFSET_GREEN = CLIENT
-            .comment("Green offset from the plane colour to the vapour colour (-1..1).")
-            .defineInRange("vaporColorOffsetGreen", 0.50, -1.0, 1.0);
-
-    public static final ModConfigSpec.DoubleValue VAPOR_OFFSET_BLUE = CLIENT
-            .comment("Blue offset from the plane colour to the vapour colour (-1..1). The defaults together",
-                    "lighten the plane colour toward an icy white-blue.")
-            .defineInRange("vaporColorOffsetBlue", 0.55, -1.0, 1.0);
-
     public static final ModConfigSpec.DoubleValue VAPOR_STRENGTH = CLIENT
             .comment("Overall vapour strength (alpha). Lower for a fainter mist, 0 to hide it entirely.")
             .defineInRange("vaporStrength", 0.95, 0.0, 1.0);
-
-    public static final ModConfigSpec.IntValue VAPOR_SHEETS = CLIENT
-            .comment("Number of stacked mist sheets over the plane. Each is a grid that rises and falls",
-                    "(see vaporUndulation) so the plane never looks dead flat. More sheets = thicker, more",
-                    "layered mist (and a touch more cost).",
-                    "0 is how the mist is turned off: nothing is drawn and nothing is computed for it.")
-            .defineInRange("vaporSheets", 5, 0, 8);
-
-    public static final ModConfigSpec.DoubleValue VAPOR_UNDULATION = CLIENT
-            .comment("Maximum height (in blocks) the mist sheets rise off the plane, giving the flat plane",
-                    "rolling rises and falls. 0 = flat sheets.")
-            .defineInRange("vaporUndulation", 1.5, 0.0, 16.0);
-
-    public static final ModConfigSpec.BooleanValue VAPOR_UNDERSIDE = CLIENT
-            .comment("Hang the mist sheets under the plane as well as over it, mirrored. On, the layer looks",
-                    "the same from either side and does not flip across as you cross the surface. Off (the",
-                    "default), the mist sits on top only: from beneath, the murk is a clean ceiling. Distinct",
-                    "from vaporUnderwater, which is about the water pass rather than the side of the plane.")
-            .define("vaporUnderside", false);
-
-    public static final ModConfigSpec.BooleanValue VAPOR_UNDERWATER = CLIENT
-            .comment("Draw a second copy of the mist before the water pass, so water composites OVER it",
-                    "and the layer reads as lying beneath the surface of a lake instead of floating on",
-                    "top of it. The copy after the water pass is always drawn; together they keep the mist",
-                    "continuous across a shoreline. Off = the single pass over water, and half the cost.")
-            .define("vaporUnderwater", true);
 
     static { CLIENT.pop(); }   // [plane.vapor]
 
@@ -1138,17 +960,6 @@ public class Config {
                     "one lives about half a second, so this is roughly a tenth of how many hang in the air",
                     "at once. 0 leaves the murk empty.")
             .defineInRange("motesPerTick", 6, 0, 64);
-
-    public static final ModConfigSpec.DoubleValue MOTES_RANGE = CLIENT
-            .comment("How far out from the camera specks are cast, in blocks, capped at the murk's own fog",
-                    "distance -- past that they would be cast into fog too thick to show them.")
-            .defineInRange("motesRange", 12.0, 1.0, 64.0);
-
-    public static final ModConfigSpec.DoubleValue MOTES_DRIFT = CLIENT
-            .comment("How fast a speck drifts, in blocks per tick. The drift is mostly sideways with a",
-                    "slight sink, so the murk looks like it is settling rather than boiling. 0 leaves them",
-                    "hanging still.")
-            .defineInRange("motesDrift", 0.01, 0.0, 0.5);
 
     static { CLIENT.pop(); }   // [plane.motes]
 
@@ -1177,14 +988,6 @@ public class Config {
                     "which side the camera is on, the plane's fade range, whether the scene-depth snapshot",
                     "was captured, how many entity dissolve holes are active, and the foam map's size.")
             .define("debugHud", false);
-
-    public static final ModConfigSpec.BooleanValue LOG_RENDER_COMPAT_WARNINGS = CLIENT
-            .comment("Log a one-time warning when this mod detects it can't work correctly with the",
-                    "current rendering setup (e.g. the scene-depth snapshot failed, or a sky/weather-",
-                    "suppression hook never fired) -- see SceneDepth and LevelRendererMixin. These are",
-                    "diagnostics only; turning this off does not change any fallback behaviour, only",
-                    "whether it is logged.")
-            .define("logRenderCompatWarnings", true);
 
     static { CLIENT.pop(); }   // [debug]
 
@@ -1375,26 +1178,22 @@ public class Config {
     // Vapour colour = plane colour + per-channel offset (clamped), with the configured strength as alpha.
     private static float[] vaporColorCache;
     private static float[] planeColorForVapor;
-    private static double vaporOffsetRaw = Double.NaN;
     private static double vaporStrengthRaw = Double.NaN;
+
+    // The vapour is the plane's colour lightened toward an icy white-blue, so it tracks the plane but
+    // reads apart from it.
+    private static final float[] VAPOR_OFFSET = { 0.45F, 0.50F, 0.55F };
 
     public static float[] vaporColor() {
         float[] plane = planeColor();
-        double dr = VAPOR_OFFSET_RED.get();
-        double dg = VAPOR_OFFSET_GREEN.get();
-        double db = VAPOR_OFFSET_BLUE.get();
         double strength = VAPOR_STRENGTH.get();
-        // One cheap fingerprint of the three offsets: they only ever change together, from the config.
-        double offsetKey = dr * 4.0 + dg * 2.0 + db;
-        if (vaporColorCache == null || plane != planeColorForVapor || offsetKey != vaporOffsetRaw
-                || strength != vaporStrengthRaw) {
+        if (vaporColorCache == null || plane != planeColorForVapor || strength != vaporStrengthRaw) {
             planeColorForVapor = plane;
-            vaporOffsetRaw = offsetKey;
             vaporStrengthRaw = strength;
             vaporColorCache = new float[] {
-                    clamp01(plane[0] + (float) dr),
-                    clamp01(plane[1] + (float) dg),
-                    clamp01(plane[2] + (float) db),
+                    clamp01(plane[0] + VAPOR_OFFSET[0]),
+                    clamp01(plane[1] + VAPOR_OFFSET[1]),
+                    clamp01(plane[2] + VAPOR_OFFSET[2]),
                     (float) strength };
         }
         return vaporColorCache;
@@ -1427,9 +1226,9 @@ public class Config {
     static final List<ModConfigSpec.ConfigValue<?>> SYNCED = List.of(
             DIMENSIONS, PLANE_HEIGHT_SCHEDULE, PLANE_HEIGHT_CYCLE,
             OVERDAY_OFFSET_NOON, OVERDAY_OFFSET_MIDNIGHT,
-            FOG_DISTANCE, FOG_START_RAISE,
+            FOG_DISTANCE,
             PLAYER_SUFFOCATION, AIR_LOSS_PER_TICK, FOG_WALKER_FILTER_BLACKLIST,
-            DEPTH_SCALING, DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT,
+            DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT,
             CLEARINGS, CLEARING_SPACING, CLEARING_CHANCE, CLEARING_MIN_RADIUS, CLEARING_MAX_RADIUS,
             CLEARING_GORGE_CHANCE, CLEARING_OPEN_CHANCE, CLEARING_FLOOR);
 

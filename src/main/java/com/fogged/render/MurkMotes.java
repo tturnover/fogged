@@ -33,6 +33,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MurkMotes {
+    /** How far out from the camera specks are cast, in blocks. */
+    public static final double RANGE = 12.0;
+    /** How fast a speck drifts, in blocks per tick. */
+    public static final double DRIFT = 0.01;
+
     private MurkMotes() {}
 
     // Nothing is cast nearer than this: a puff at arm's length is a blot across the screen, and the
@@ -59,14 +64,14 @@ public final class MurkMotes {
             return; // the camera is on the dry side: the murk is a surface over there, not a place
         }
 
-        double range = Math.min(Config.MOTES_RANGE.get(), Config.synced(Config.FOG_DISTANCE) * FOG_SHARE);
+        double range = Math.min(RANGE, Config.synced(Config.FOG_DISTANCE) * FOG_SHARE);
         if (range <= MIN_RANGE) {
             return;
         }
         float[] colour = Config.foamColor();
         ParticleOptions mote = ColorParticleOption.create(ModParticles.PUFF.get(),
                 colour[0], colour[1], colour[2]);
-        double drift = Config.MOTES_DRIFT.get();
+        double drift = DRIFT;
         RandomSource rand = level.random;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
 

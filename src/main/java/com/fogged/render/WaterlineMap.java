@@ -38,6 +38,11 @@ import net.minecraft.world.phys.Vec3;
 //
 // The map's block edge length tracks the game's *simulation distance*.
 public final class WaterlineMap {
+    /** Sub-block resolution of the foam distance field, cells per block (1 to 4). */
+    public static final int CELLS_PER_BLOCK = 4;
+    /** How far above and below the plane something still raises foam, in blocks. */
+    public static final double FOAM_REACH = 1.0;
+
 
     public static final float MAX_DIST = 8.0F;       // distances are clamped/stored up to this many blocks
     private static final int RECOMPUTE_INTERVAL = 5;  // ticks between starting full target rebuilds
@@ -50,7 +55,7 @@ public final class WaterlineMap {
     // surface the ring is full strength; at the edge of the band there is none left. Read once per
     // rescan rather than per column -- it is a config lookup.
     static double foamBand() {
-        return Config.FOAM_REACH.get();
+        return FOAM_REACH;
     }
 
     // Cost of a diagonal step, against 1.0 for an orthogonal one. Used by BOTH the distance transform
@@ -79,7 +84,7 @@ public final class WaterlineMap {
     // when the distance field itself is unchanged.
     private static int lastFoamSignature = 0;
     private static int size = 0;          // current block edge length of the map
-    private static int cellsPerBlock = 4; // sub-block grid resolution; see Config.WATERLINE_CELLS_PER_BLOCK
+    private static int cellsPerBlock = 4; // sub-block grid resolution; see CELLS_PER_BLOCK
     private static int cells = 0;         // texel/cell edge length = size * cellsPerBlock
     // Two independent foam fields so full-strength (solid/entity) foam and half-strength plant foam
     // form separately and never override one another -- they are combined by max in the shader.
@@ -363,7 +368,7 @@ public final class WaterlineMap {
     }
 
     // Current sub-block grid resolution (cells per block); read by the plane/vapour shaders' pixel-snap
-    // uniforms so their pixelation always matches the map's actual resolution (see Config.WATERLINE_CELLS_PER_BLOCK).
+    // uniforms so their pixelation always matches the map's actual resolution (see CELLS_PER_BLOCK).
     public static int cellsPerBlock() {
         return cellsPerBlock;
     }
@@ -386,7 +391,7 @@ public final class WaterlineMap {
         // the foam band is measured in half blocks (see bandSeedCells).
         double surfaceY = MurkField.openSurface(level);
         int want = Mth.clamp(mapBlocks, MIN_SIZE, MAX_SIZE);
-        int wantC = Mth.clamp(Config.WATERLINE_CELLS_PER_BLOCK.getAsInt(), 1, 4);
+        int wantC = Mth.clamp(CELLS_PER_BLOCK, 1, 4);
         if (texture == null || want != size || wantC != cellsPerBlock) {
             rebuild(want, wantC);
         }

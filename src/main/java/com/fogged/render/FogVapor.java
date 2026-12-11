@@ -43,6 +43,15 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 // where a lake meets the shore.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class FogVapor {
+    /** Stacked mist sheets over the plane. */
+    public static final int SHEETS = 5;
+    /** Most height the mist sheets rise off the plane, in blocks. */
+    public static final double UNDULATION = 1.5;
+    /** Whether the mist hangs under the plane too, mirrored. */
+    public static final boolean UNDERSIDE = false;
+    /** Whether a second copy of the mist draws before water, so a lake's surface lies over it. */
+    public static final boolean UNDERWATER = true;
+
 
     // World-space frequency of the terrace/wisp noise. Chosen so NOISE_ANCHOR * WISP_SCALE (4096 *
     // 0.09375 = 384) is a whole number: the tileable noise wraps at that integer lattice period, so the
@@ -62,7 +71,7 @@ public final class FogVapor {
     // the depth snapshot the plane captures there), not be painted out by it.
     @SubscribeEvent(priority = EventPriority.LOW)
     static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (!Config.RENDER_PLANE.getAsBoolean() || Config.VAPOR_SHEETS.getAsInt() <= 0) {
+        if (!Config.RENDER_PLANE.getAsBoolean() || Config.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
         // The mist is drawn at up to TWO stages, and the same sheets at that.
@@ -76,7 +85,7 @@ public final class FogVapor {
         // second, and neither has to know where the water ends.
         over = event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS;
         boolean under = event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES
-                && Config.VAPOR_UNDERWATER.getAsBoolean();
+                && UNDERWATER;
         if (!over && !under) {
             return;
         }
@@ -162,7 +171,7 @@ public final class FogVapor {
      * the same scale, with no change for the eye to catch, and hands over in turn to the coarse one.
      */
     public static void drawFar(Minecraft mc, Vec3 cam, float lodStart, float outer) {
-        if (Config.VAPOR_SHEETS.getAsInt() <= 0) {
+        if (Config.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
         double surfaceY = MurkField.openSurface(mc.level);
@@ -190,8 +199,8 @@ public final class FogVapor {
         float vb = vapor[2];
         float va = vapor[3]; // overall strength multiplier
 
-        int sheets = Config.VAPOR_SHEETS.getAsInt();
-        double undulation = Config.VAPOR_UNDULATION.get();
+        int sheets = SHEETS;
+        double undulation = UNDULATION;
         if (sheets <= 0) {
             return;
         }
@@ -267,7 +276,7 @@ public final class FogVapor {
         shader.safeGetUniform("VaporColor").set(vr, vg, vb);
         MurkFrame.bind(shader, ax, 0.0, az, far == null); // in DH's buffers the peel is not this frame's
         shader.safeGetUniform("SurfaceRelY").set(relY);
-        shader.safeGetUniform("DitherPixelSize").set((float) Config.DITHER_PIXEL_SIZE.getAsInt());
+        shader.safeGetUniform("DitherPixelSize").set((float) FogPlaneRenderer.DITHER_PIXEL_SIZE);
 
         // Fade the vapour out across the visible range (the shader dissolves its alpha by FogStart/End;
         // it keeps its own vertex colour, so no fog colour is needed here). On the dry side that range
@@ -312,13 +321,13 @@ public final class FogVapor {
         // the one moment both sides are in view at once. Whichever side is hidden is hidden by the
         // plane's own depth, so the pair costs a draw's worth of quads and nothing else.
         // The mist lies on the surface from the clear side, the way fog sits over water.
-        for (float face : far == null && Config.VAPOR_UNDERSIDE.getAsBoolean() ? BOTH_SIDES : CLEAR_ONLY) {
+        for (float face : far == null && UNDERSIDE ? BOTH_SIDES : CLEAR_ONLY) {
             float side = face;
             for (int i = 0; i < sheets; i++) {
                 // Bottom plane carries most of the alpha (so the mist reads up close, face-on); higher
                 // planes fall off fast so grazing overlaps at distance don't pile into a solid wall.
                 float baseA = va * 0.5F * (float) Math.pow(0.55, i);
-                if (far != null && Config.VAPOR_UNDERWATER.getAsBoolean()) {
+                if (far != null && UNDERWATER) {
                     // The near copy is drawn at two stages, so it lies twice over. The far one is drawn
                     // once, and this is the same density without a second screen of noise.
                     baseA = 1.0F - (1.0F - baseA) * (1.0F - baseA);
@@ -686,8 +695,8 @@ public final class FogVapor {
             SceneDepth depth) {
         float[] vapor = Config.vaporColor();
         float va = vapor[3];
-        int sheets = Config.VAPOR_SHEETS.getAsInt();
-        double undulation = Config.VAPOR_UNDULATION.get();
+        int sheets = SHEETS;
+        double undulation = UNDULATION;
         if (sheets <= 0) {
             return;
         }
@@ -711,7 +720,7 @@ public final class FogVapor {
         double az = Math.rint(cam.z / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         float worldX = (float) (cam.x - ax);
         float worldZ = (float) (cam.z - az);
-        float pixelSize = Config.DITHER_PIXEL_SIZE.getAsInt();
+        float pixelSize = FogPlaneRenderer.DITHER_PIXEL_SIZE;
         float pixelsPerBlock = WaterlineMap.cellsPerBlock();
         // The clock the fallback evaluation runs at: the texture's own, so the seam is invisible.
         float time = NoiseField.valid() ? NoiseField.time() : (float) timeSeconds;
@@ -719,7 +728,7 @@ public final class FogVapor {
         int depthTex = depth.depthTextureId();
 
         double spacing = undulation / sheets;
-        for (float face : Config.VAPOR_UNDERSIDE.getAsBoolean() ? BOTH_SIDES : CLEAR_ONLY) {
+        for (float face : UNDERSIDE ? BOTH_SIDES : CLEAR_ONLY) {
             float side = face;
             for (int i = 0; i < sheets; i++) {
                 float baseA = va * 0.5F * (float) Math.pow(0.55, i);

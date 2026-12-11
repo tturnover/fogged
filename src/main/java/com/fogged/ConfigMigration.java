@@ -79,8 +79,6 @@ public final class ConfigMigration {
         rename("breathHeight", 100.0, (v, s, out) -> out.accept("planeHeightSchedule", List.of("0=" + number(v))));
         split("overdayOffset", List.of(0.0, 4.0), "overdayOffsetNoon", "overdayOffsetMidnight");
         split("depthScalingStep", List.of(10.0, 5.0), "depthScalingBlocks", "depthScalingPercent");
-        split("vaporColorOffset", List.of(0.45, 0.50, 0.55),
-                "vaporColorOffsetRed", "vaporColorOffsetGreen", "vaporColorOffsetBlue");
         rename("renderVapor", true, (v, s, out) -> out.accept("vaporStrength", 0.0));
         // The towers' tops either side of the high-water mark, one spread for both.
         rename("pillarTopVariance", 20, (v, s, out) -> {
@@ -173,6 +171,10 @@ public final class ConfigMigration {
 
             for (Map.Entry<String, Object> e : moved.entrySet()) {
                 String key = e.getKey();
+                if (!commonKeys.containsKey(key) && !clientKeys.containsKey(key)) {
+                    LOGGER.info("Fogged: dropped old config setting {}: it is fixed now", key);
+                    continue; // renamed once, then cut: nothing left to carry it to
+                }
                 boolean toCommon = commonKeys.containsKey(key);
                 if (!toCommon && clientFile == null) {
                     continue; // a client setting on a server: there is no client file to put it in

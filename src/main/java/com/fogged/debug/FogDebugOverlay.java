@@ -98,11 +98,11 @@ public final class FogDebugOverlay {
                 WaterlineMap.size(), WaterlineMap.cellsPerBlock(), WaterlineMap.textureId(),
                 fade[0], fade[1]), PLAIN));
         lines.add(new Line("foam sites in " + FoamSites.cachedChunks() + " chunks", PLAIN));
-        lines.add(new Line("vapor " + (Config.VAPOR_SHEETS.getAsInt() > 0
-                ? Config.VAPOR_SHEETS.getAsInt() + " sheets"
-                        + (Config.VAPOR_UNDERSIDE.getAsBoolean() ? " both sides" : "")
-                        + (Config.VAPOR_UNDERWATER.getAsBoolean() ? " x2 (under water)" : "")
-                : "off (vaporSheets 0)"), PLAIN));
+        lines.add(new Line("vapor " + (Config.VAPOR_STRENGTH.get() > 0.0
+                ? FogVapor.SHEETS + " sheets"
+                        + (FogVapor.UNDERSIDE ? " both sides" : "")
+                        + (FogVapor.UNDERWATER ? " x2 (under water)" : "")
+                : "off (vaporStrength 0)"), PLAIN));
         lines.add(fogLine());
         lines.add(mixinLine());
 

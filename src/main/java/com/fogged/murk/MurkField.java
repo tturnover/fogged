@@ -29,6 +29,9 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public final class MurkField {
+    /** Where the drawn fog starts over the surface, in blocks: a little above it, so the plane is never seen from under the fog's start. */
+    public static final double FOG_START_RAISE = 0.15;
+
 
     private MurkField() {}
 
@@ -127,7 +130,7 @@ public final class MurkField {
      * over it, fractional, so the depth scaling eases in instead of jumping at every step.
      */
     private static double depthSteps(Level level, Vec3 p) {
-        if (!Config.synced(Config.DEPTH_SCALING) || !Config.dimensionEnabled(level)) {
+        if (!Config.dimensionEnabled(level)) {
             return 0.0;
         }
         double step = Config.synced(Config.DEPTH_SCALING_BLOCKS);
@@ -166,7 +169,7 @@ public final class MurkField {
         if (!Config.dimensionEnabled(level)) {
             return false;
         }
-        return y < surface(level, x, z) + Config.synced(Config.FOG_START_RAISE);
+        return y < surface(level, x, z) + FOG_START_RAISE;
     }
 
     public static boolean foggedView(Level level, Vec3 p) {

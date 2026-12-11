@@ -57,6 +57,15 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 // program.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogPlaneRenderer {
+    /** Distance from the camera inside which the plane is thinned all the way. */
+    public static final float NEAR_DITHER_START = 0.5F;
+    /** Distance beyond which the plane is solid again. */
+    public static final float NEAR_DITHER_END = 4.0F;
+    /** How much of the plane is left right at the camera, 0 to 1. */
+    public static final float NEAR_DITHER_MIN_VISIBILITY = 0.25F;
+    /** Screen pixels per dither cell. */
+    public static final int DITHER_PIXEL_SIZE = 2;
+
 
     // Period (blocks) of the world-space anchor tile used to keep shader noise/foam coords small and
     // precise far from spawn (see the WorldOffset note below). A power of two and a multiple of the
@@ -274,7 +283,7 @@ public class FogPlaneRenderer {
             // Near-camera dither (see the shader), as the pack path gets it too.
             float[] nd = nearDither();
             shader.safeGetUniform("NearDither").set(nd[0], nd[1], nd[2], nd[3]);
-            shader.safeGetUniform("DitherPixelSize").set((float) Config.DITHER_PIXEL_SIZE.getAsInt());
+            shader.safeGetUniform("DitherPixelSize").set((float) DITHER_PIXEL_SIZE);
         } else {
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
         }
@@ -424,7 +433,7 @@ public class FogPlaneRenderer {
         shader.safeGetUniform("ShipPeel").set(0.0F);
         shader.safeGetUniform("EntityHoleCount").set(0);
         shader.safeGetUniform("NearDither").set(0.0F, 1.0F, 0.0F, 0.0F);
-        shader.safeGetUniform("DitherPixelSize").set((float) Config.DITHER_PIXEL_SIZE.getAsInt());
+        shader.safeGetUniform("DitherPixelSize").set((float) DITHER_PIXEL_SIZE);
         shader.safeGetUniform("FarInner").set(inner);
 
         float savedFogStart = RenderSystem.getShaderFogStart();
@@ -463,9 +472,9 @@ public class FogPlaneRenderer {
     // The near-camera dither's shader parameters: start, end, min visibility, enabled. The end is kept
     // past the start so the smoothstep between them is well defined.
     static float[] nearDither() {
-        float start = (float) (double) Config.NEAR_DITHER_START.get();
-        float end = Math.max((float) (double) Config.NEAR_DITHER_END.get(), start + 0.01F);
-        return new float[] { start, end, (float) (double) Config.NEAR_DITHER_MIN_VISIBILITY.get(),
+        float start = NEAR_DITHER_START;
+        float end = Math.max(NEAR_DITHER_END, start + 0.01F);
+        return new float[] { start, end, NEAR_DITHER_MIN_VISIBILITY,
                 Config.PLANE_NEAR_DITHER.getAsBoolean() ? 1.0F : 0.0F };
     }
 
@@ -544,7 +553,7 @@ public class FogPlaneRenderer {
         bb.addVertex(s, relY, -s).setUv(u1, v0).setColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         float[] nd = nearDither();
-        float pixelSize = Config.DITHER_PIXEL_SIZE.getAsInt();
+        float pixelSize = DITHER_PIXEL_SIZE;
         // World anchoring as the core path does it (see NOISE_ANCHOR there), for the waterline lookup.
         double ax = Math.rint(cam.x / NOISE_ANCHOR) * NOISE_ANCHOR;
         double az = Math.rint(cam.z / NOISE_ANCHOR) * NOISE_ANCHOR;

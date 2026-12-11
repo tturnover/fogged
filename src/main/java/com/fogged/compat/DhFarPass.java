@@ -135,9 +135,7 @@ public final class DhFarPass {
 
     private static void fail(String what, Throwable e) {
         failed = true;
-        if (Config.LOG_RENDER_COMPAT_WARNINGS.getAsBoolean()) {
-            Fogged.LOGGER.warn("Fogged: could not {} Distant Horizons; the plane stops at the render distance", what, e);
-        }
+        Fogged.LOGGER.warn("Fogged: could not {} Distant Horizons; the plane stops at the render distance", what, e);
     }
 
     // In the murk the fog closes in long before the render distance, so every LOD on screen would be

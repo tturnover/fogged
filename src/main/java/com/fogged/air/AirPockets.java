@@ -63,7 +63,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  * below the line lets the air out a little at a time ({@link Config#AIR_LEAK_RATE}) until the line is
  * up at the hole; a hole in the roof, or one to the open air, lets it all go the same way.</li>
  * <li><b>The murk weighs on it.</b> The deeper its line, the smaller its air is pressed (Boyle's law):
- * {@code P = 1 + depth / pocketDepthPerAtmosphere}, never under {@link Config#POCKET_MIN_VOLUME} of its
+ * {@code P = 1 + depth / pocketDepthPerAtmosphere}, never under {@link #MIN_VOLUME} of its
  * room. A sealed one cannot be pressed: the murk cannot get in. The press only goes one way: a falling
  * surface does not let the air back out, a compressor has to push the murk out again.</li>
  * </ul>
@@ -74,7 +74,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  * the murk's top layer climbs a block, the chunks about each player are searched in the layers it climbed
  * through, for open cells under a roof; each is the seed of one {@link AirFill}, whose walk marks the
  * whole space at once. A chunk away from every player when the surface rose is searched when one comes
- * back ({@link ModAttachments#POCKET_TOP}). The work is spread over ticks ({@link Config#POCKET_SCAN_BUDGET}).
+ * back ({@link ModAttachments#POCKET_TOP}). The work is spread over ticks ({@link #SCAN_BUDGET}).
  * A body whose way out the falling surface leaves in the open air lets go: its space is ordinary air.
  *
  * <h2>Ships</h2>
@@ -87,6 +87,13 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirPockets {
+    /** Blocks of room the search for trapped air walks per tick, at most. */
+    public static final int SCAN_BUDGET = 20_000;
+    /** The least share of its first room a pocket's air is squeezed into. */
+    public static final double MIN_VOLUME = 0.75;
+    /** Blocks of murk over a pocket's air line that add one atmosphere of pressure. */
+    public static final double DEPTH_PER_ATMOSPHERE = 24.0;
+
 
     private AirPockets() {}
 
@@ -728,7 +735,7 @@ public final class AirPockets {
         if (p.sealed()) {
             return room;
         }
-        return room / Math.max(1.0 / pressure(line, s), Config.POCKET_MIN_VOLUME.get());
+        return room / Math.max(1.0 / pressure(line, s), MIN_VOLUME);
     }
 
     // The room the air of `p` takes up with its line at `line`: a sealed body's is fixed.
@@ -736,14 +743,14 @@ public final class AirPockets {
         if (p.sealed()) {
             return p.air;
         }
-        return Math.max(p.air / pressure(line, s), p.air * Config.POCKET_MIN_VOLUME.get());
+        return Math.max(p.air / pressure(line, s), p.air * MIN_VOLUME);
     }
 
     private static double pressure(double line, double s) {
         if (Double.isNaN(s)) {
             return 1.0;
         }
-        return 1.0 + Math.max(0.0, s - line) / Config.POCKET_DEPTH_PER_ATMOSPHERE.get();
+        return 1.0 + Math.max(0.0, s - line) / DEPTH_PER_ATMOSPHERE;
     }
 
     // ================================================================================================
@@ -977,7 +984,7 @@ public final class AirPockets {
             dim.tooBig.clear();
             return;
         }
-        int budget = Config.POCKET_SCAN_BUDGET.get();
+        int budget = SCAN_BUDGET;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         java.util.function.LongPredicate tooBig = dim.tooBig::contains;
         while (budget > 0) {

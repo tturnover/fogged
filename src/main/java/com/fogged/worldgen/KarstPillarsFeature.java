@@ -53,6 +53,21 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
  * config screen as the rest of the mod rather than by writing datapack JSON.
  */
 public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
+    /** Shortest a ridge runs, end to end, in blocks. */
+    public static final int RIDGE_LENGTH_MIN = 400;
+    /** Longest a ridge runs, in blocks. */
+    public static final int RIDGE_LENGTH_MAX = 1000;
+    /** How far from its middle a cluster of isles scatters its towers, in blocks. */
+    public static final int ISLE_RADIUS = 80;
+    /** Chance any one spot in a cluster holds a tower. */
+    public static final double DENSITY = 0.45;
+    /** Most shelves a tower carries on its flanks. */
+    public static final int LEDGES = 4;
+    /** How far a tower's debris skirt spreads at its foot, in blocks. */
+    public static final int BASE_EROSION = 6;
+    /** How far below the high-water mark greenery still grows, in blocks. */
+    public static final int GREENERY_DEPTH = 24;
+
 
     // Angular buckets the cross-section is sampled into. The harmonics are evaluated once per bucket
     // per layer instead of once per block, which is what keeps a 180-block tower cheap to raise.
@@ -213,7 +228,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         // The natural surface of this chunk, read BEFORE a single tower block is placed. Once one is
         // up it is itself the highest thing in the column, so asking later would put every skirt on top
         // of the tower rather than round its foot.
-        int erosion = Config.PILLAR_BASE_EROSION.getAsInt();
+        int erosion = BASE_EROSION;
         // Wanted by the skirt (where to pile it, and what to blend it into) and by the dressing (which
         // only belongs above the surface), so it is gathered whenever any of the three is switched on.
         boolean needGround = erosion > 0 || Config.PILLAR_GREENERY.get() || Config.PILLAR_CLIMATE.get();
@@ -368,11 +383,11 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         boolean ridge = rnd.nextDouble() < Config.PILLAR_RIDGE_CHANCE.get();
 
         double angle = rnd.nextDouble() * Math.PI; // a line, so half a turn covers every direction
-        int lengthMin = Config.PILLAR_RIDGE_LENGTH_MIN.getAsInt();
-        int lengthMax = Math.max(lengthMin, Config.PILLAR_RIDGE_LENGTH_MAX.getAsInt());
+        int lengthMin = RIDGE_LENGTH_MIN;
+        int lengthMax = Math.max(lengthMin, RIDGE_LENGTH_MAX);
         double length = lengthMin + rnd.nextDouble() * (lengthMax - lengthMin);
         return new Group(anchorX, anchorZ, ridge, Math.cos(angle), Math.sin(angle), length * 0.5,
-                Config.PILLAR_ISLE_RADIUS.getAsInt(), mix(seed, gx, gz, 0x6C0A9DL));
+                ISLE_RADIUS, mix(seed, gx, gz, 0x6C0A9DL));
     }
 
     private static int towerCount(Group group) {
@@ -400,7 +415,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
             if (rnd.nextDouble() < RIDGE_GAP_CHANCE) {
                 return null; // a notch in the crest
             }
-        } else if (rnd.nextDouble() >= Config.PILLAR_DENSITY.get()) {
+        } else if (rnd.nextDouble() >= DENSITY) {
             return null;
         }
 
@@ -484,14 +499,14 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // has tower above and below it and reads as a step rather than a skirt or a brim.
     private static Ledge[] rollLedges(RandomSource rnd, int bottomY, int topY, double radius,
             double waterMark) {
-        int most = Config.PILLAR_LEDGES.getAsInt();
+        int most = LEDGES;
         if (most <= 0) {
             return NO_LEDGES;
         }
         // Only along the stretch that is actually seen and can actually be green. Spread evenly from
         // bedrock up, nearly every bench landed a hundred blocks down -- buried in the terrain the
         // tower was driven through, and far below the line where anything grows.
-        int low = Math.max(bottomY + 8, Mth.floor(waterMark) - Config.PILLAR_GREENERY_DEPTH.getAsInt() - 8);
+        int low = Math.max(bottomY + 8, Mth.floor(waterMark) - GREENERY_DEPTH - 8);
         int high = topY - 6;
         if (high <= low) {
             return NO_LEDGES;
@@ -677,7 +692,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         boolean placedAny = false;
 
         boolean greenery = Config.PILLAR_GREENERY.get();
-        double greenLine = waterMark - Config.PILLAR_GREENERY_DEPTH.getAsInt();
+        double greenLine = waterMark - GREENERY_DEPTH;
         // The flanks are dressed further down than the level ground is: greenery belongs near the top
         // where the light is, but ice and vines run right down the visible face of the rock.
         double faceLine = waterMark - FACE_DRESS_DEPTH;
@@ -981,9 +996,9 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // The furthest a group can put a tower's centre from its own anchor: half the longest ridge, or a
     // cluster's radius, whichever the settings allow to be bigger.
     private static double maxGroupExtent() {
-        double ridge = Math.max(Config.PILLAR_RIDGE_LENGTH_MIN.getAsInt(),
-                Config.PILLAR_RIDGE_LENGTH_MAX.getAsInt()) * 0.5 + RIDGE_WANDER;
-        return Math.max(ridge, Config.PILLAR_ISLE_RADIUS.getAsInt());
+        double ridge = Math.max(RIDGE_LENGTH_MIN,
+                RIDGE_LENGTH_MAX) * 0.5 + RIDGE_WANDER;
+        return Math.max(ridge, ISLE_RADIUS);
     }
 
     /**

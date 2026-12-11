@@ -1,6 +1,5 @@
 package com.fogged.debug;
 
-import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.compat.SodiumCompatibility;
 
@@ -62,9 +61,6 @@ public final class MixinHealthCheck {
             return;
         }
         checked = true;
-        if (!Config.LOG_RENDER_COMPAT_WARNINGS.getAsBoolean()) {
-            return;
-        }
         warnIfNotFired("renderSky", skyFired, "sky suppression under the murk");
         warnIfNotFired("renderSnowAndRain", weatherFired, "rain/snow suppression under the murk");
         warnIfNotFired("tickRain", rainTickFired, "rain-splash suppression under the murk");

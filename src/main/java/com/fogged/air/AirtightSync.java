@@ -1,6 +1,5 @@
 package com.fogged.air;
 
-import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.render.AirtightView;
 import com.fogged.render.ShipRooms;
@@ -41,6 +40,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirtightSync {
+    /** Seconds a player keeps breathing a room's air after stepping out of it. */
+    public static final double GRACE_SECONDS = 2.0;
+
 
     /** Whether the receiving player's eyes are in a sealed room's air. */
     public record Status(boolean sheltered) implements CustomPacketPayload {
@@ -206,7 +208,7 @@ public final class AirtightSync {
      * exponentially, and the player breathes while it stays above {@link #THRESHOLD}. Here every tick
      * is a sure answer rather than a lucky hit, so the decay is not hiding gaps between samples -- it
      * is the air a player carries out of a room, which keeps a doorway, a cell boundary or a door
-     * swinging from flickering the air bar. {@link Config#AIRTIGHT_GRACE} sets how long it lasts.
+     * swinging from flickering the air bar. {@link #GRACE_SECONDS} sets how long it lasts.
      */
     private static final Map<UUID, Float> SIGNAL = new ConcurrentHashMap<>();
     /** The signal a player breathes above. */
@@ -224,7 +226,7 @@ public final class AirtightSync {
 
     // Per-tick decay that takes the signal from 1 down to THRESHOLD in the configured grace time.
     private static float decay() {
-        double ticks = Config.AIRTIGHT_GRACE.get() * 20.0;
+        double ticks = GRACE_SECONDS * 20.0;
         return ticks <= 0.0 ? 0.0F : (float) Math.pow(THRESHOLD, 1.0 / ticks);
     }
 
