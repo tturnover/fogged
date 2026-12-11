@@ -280,6 +280,12 @@ public final class SableBuoyancy {
             if (AirPockets.keptFromMurk(sub.getLevel(), cell.set(hull.x[i], hull.y[i], hull.z[i]))) {
                 continue;
             }
+            // Nor where the whole ship stands in a sealed space of the world -- a pumped hangar, a bell
+            // under the murk: the block is in that room's air. keptFromMurk only knows the ship's own
+            // rooms, asked in its plot, so a ship parked in one floated as if in open murk.
+            if (AirPockets.worldBodyAt(sub.getLevel(), new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null) {
+                continue;
+            }
             // Eased over the block that straddles the surface, so a hull rising out of the murk loses
             // its lift smoothly instead of a block's worth at a time.
             double share = Math.min(1.0, depth) * hull.lift[i];
@@ -481,7 +487,9 @@ public final class SableBuoyancy {
                 pose.transformPosition(new Vector3d(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5), world);
                 double depth = MurkField.surface(server.getLevel(), world.x, world.z) - world.y;
                 cell.set(hull.x[i], hull.y[i], hull.z[i]);
-                boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell);
+                boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell)
+                        || AirPockets.worldBodyAt(server.getLevel(),
+                                new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null; // as buoy() asks
                 StringBuilder faces = new StringBuilder();
                 for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
                     BlockPos n = cell.relative(d);

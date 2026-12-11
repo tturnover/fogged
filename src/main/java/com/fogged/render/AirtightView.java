@@ -78,6 +78,15 @@ public final class AirtightView {
         return at.getY() + 0.5 > MurkField.surface(level, p.x, p.z) && inRoom(at.below());
     }
 
+    /**
+     * Whether a sealed room's air (not a breathing sphere's) holds world point {@code p}: where that is
+     * so just under a surface's height, no surface is drawn there for anything to cut a hole in.
+     */
+    public static boolean roomAirAt(Vec3 p) {
+        BlockPos at = BlockPos.containing(p);
+        return RoomAir.pocketAirAt(at, p.y) != null || inRoom(at);
+    }
+
     // Whether `room` holds the world block `pos` in its air.
     private static boolean holds(AirtightSync.ClientRoom room, BlockPos pos) {
         if (room.cells().isEmpty()) {

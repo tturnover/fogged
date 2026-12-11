@@ -240,6 +240,19 @@ public final class AirPockets {
         return bodyAt(level, point) != null;
     }
 
+    /**
+     * The world body (not a ship's) whose air holds the world-space {@code point}, or null: one lookup,
+     * cheap enough to ask per block per physics tick. Server only.
+     */
+    public static AirBody worldBodyAt(Level level, Vec3 point) {
+        Dim dim = DIMS.get(level.dimension());
+        if (dim == null || dim.index.isEmpty() || level.isClientSide) {
+            return null;
+        }
+        AirBody p = dim.index.get(BlockPos.asLong(Mth.floor(point.x), Mth.floor(point.y), Mth.floor(point.z)));
+        return p != null && !p.plot && p.airAt(point.y) ? p : null;
+    }
+
     /** The body whose air holds the world-space {@code point}, or null. A ship's is asked through its pose. */
     public static AirBody bodyAt(Level level, Vec3 point) {
         Dim dim = DIMS.get(level.dimension());
