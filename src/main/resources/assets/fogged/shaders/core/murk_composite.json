@@ -45,6 +45,7 @@
         { "name": "ColumnBoxMin", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
         { "name": "ColumnBoxMax", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "ShipBoxes", "type": "float", "count": 24, "values": [ 0.0 ] },
+        { "name": "ShipLines", "type": "float", "count": 4, "values": [ -1.0e9 ] },
         { "name": "PocketCount", "type": "int", "count": 1, "values": [ 0 ] },
         { "name": "ShipPeel", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "PeelDebug", "type": "float", "count": 1, "values": [ 0.0 ] },

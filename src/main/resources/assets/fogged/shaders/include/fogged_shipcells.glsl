@@ -31,23 +31,30 @@ bool fogged_shipCell(vec3 rel) {
 
 // Whether a camera-relative point is in a block of a ship room's air, or under one in its column on the
 // ship's own grid (up to six blocks down): inside a tilted room's walls, below its air.
+bool fogged_shipCellOrUnderIn(int i, vec3 rel) {
+    vec3 c = floor(fogged_shipPoint(i, rel));
+    if (c.x < 0.0 || c.z < 0.0 || c.x >= 64.0 || c.z >= 64.0 || c.y < -6.0 || c.y >= 64.0) {
+        return false;
+    }
+    for (int k = 0; k < 7; k++) {
+        int y = int(c.y) + k;
+        if (y < 0 || y >= 64) {
+            continue;
+        }
+        if (fogged_bit(texelFetch(Sampler7, ivec2(i * 128 + int(c.x) * 2 + (y >> 5), int(c.z)), 0), y & 31)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool fogged_shipCellOrUnder(vec3 rel) {
     for (int i = 0; i < 4; i++) {
         if (i >= ShipCount) {
             break;
         }
-        vec3 c = floor(fogged_shipPoint(i, rel));
-        if (c.x < 0.0 || c.z < 0.0 || c.x >= 64.0 || c.z >= 64.0 || c.y < -6.0 || c.y >= 64.0) {
-            continue;
-        }
-        for (int k = 0; k < 7; k++) {
-            int y = int(c.y) + k;
-            if (y < 0 || y >= 64) {
-                continue;
-            }
-            if (fogged_bit(texelFetch(Sampler7, ivec2(i * 128 + int(c.x) * 2 + (y >> 5), int(c.z)), 0), y & 31)) {
-                return true;
-            }
+        if (fogged_shipCellOrUnderIn(i, rel)) {
+            return true;
         }
     }
     return false;

@@ -262,7 +262,9 @@ void main() {
         } else {
             wl = vec3(localEdgeDist(f, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
         }
-        if (vertexColor.b < 0.5) {
+        // Not a tilted ship room's level sheet (ShipLevel): the map was taken at the world's surfaces'
+        // heights, not its line, and laid the hull's staircase where it crosses them over it.
+        if (vertexColor.b < 0.5 && ShipLevel < 0.5) {
             // The foam map was taken at this surface's height over each column (WaterlineMap,
             // MurkSurfaces): it rings what crosses it, and dithers the edge, as the open surface's.
             // A ship room's is read at the middle of this pixel on the ship's grid, so the map's foam

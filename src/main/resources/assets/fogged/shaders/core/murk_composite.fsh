@@ -66,6 +66,7 @@ uniform vec3 FarBoxMax;
 uniform vec3 ColumnBoxMin;    // the box every cut column lies in, camera-relative (empty: min > max)
 uniform vec3 ColumnBoxMax;
 uniform float ShipBoxes[24]; // the same for each ship room, in the world: min xyz, max xyz
+uniform float ShipLines[4];  // a tilted ship room's level murk line, camera-relative (ShipRooms.levelLine)
 uniform float ShipPeel;      // 1: the ship rooms' air is in Sampler8 and Sampler9 (ShipPeel), not ShipCount's lookup
 uniform sampler2D Sampler8;  // per pixel, the depth its line of sight goes into a ship room's air
 uniform sampler2D Sampler9;  // and where it comes out

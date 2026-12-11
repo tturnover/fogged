@@ -73,11 +73,14 @@ public final class ShipRooms {
     private static final float[] MATS = new float[MAX * 16];
     // Each room's box in the world this frame, camera-relative: min xyz, max xyz (min > max: none).
     private static final float[] BOXES = new float[MAX * 6];
+    // Per square, a tilted room's level line (levelLine), camera-relative; far below for any other.
+    private static final float[] LINES = new float[MAX];
     private static int count;
 
     /** Bring the rooms, their texture and this frame's matrices up to date. Render thread. */
     static void update(ClientLevel level, Vec3 cam, float partial) {
         count = 0;
+        java.util.Arrays.fill(LINES, -1.0e9F);
         if (!SABLE || level == null || !Config.dimensionEnabled(level)) {
             ships = List.of();
             return;
@@ -118,6 +121,14 @@ public final class ShipRooms {
             int at = i * 16;
             count = i + 1;
             box(s, toWorld, cam, i * 6);
+            LINES[i] = -1.0e9F;
+            if (toWorld != null) {
+                double surface = com.fogged.murk.MurkField.openSurface(level);
+                double line = levelLine(submerged(s.faces(), toWorld, surface), submergedSides(s.sides(), toWorld, surface), toWorld);
+                if (!Double.isNaN(line)) {
+                    LINES[i] = (float) (line + MurkSurfaces.LIFT - cam.y);
+                }
+            }
             if (toWorld == null) {
                 // Its ship is not here this frame: a matrix that puts everything far off its square.
                 java.util.Arrays.fill(MATS, at, at + 16, 0.0F);
@@ -292,6 +303,7 @@ public final class ShipRooms {
         apply(shader);
         RenderSystem.setShaderTexture(7, count > 0 && cells != null ? cells.getId() : 0);
         shader.safeGetUniform("ShipBoxes").set(BOXES);
+        shader.safeGetUniform("ShipLines").set(LINES);
     }
 
 
