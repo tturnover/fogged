@@ -156,7 +156,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
      * ducts, drawing {@code supply}: one compressor's fill rate ({@link Config#COMPRESSOR_FILL_RATE}), less
      * {@link Config#INTAKE_DUCT_LOSS}
      * a duct, and through a filter less again for depth under the murk, as a nozzle filter's sphere
-     * shrinks ({@link Config#depthRadiusFactor}). None for air it cannot use.
+     * shrinks ({@link com.fogged.murk.MurkField#depthRadiusFactor}). None for air it cannot use.
      */
     public static double flow(Level level, BlockPos pos, BlockState state, Supply supply, int ducts) {
         if (!supply.clean()) {

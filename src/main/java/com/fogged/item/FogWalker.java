@@ -120,7 +120,7 @@ public final class FogWalker {
 
     /**
      * The part of {@code filter}'s capacity it fills each second its wearer breathes the murk through it:
-     * one block of murk a second, more deeper down as the air loss goes ({@link Config#depthAirFactor}).
+     * one block of murk a second, more deeper down as the air loss goes ({@link com.fogged.murk.MurkField#depthAirFactor}).
      * 0 for one that never clogs.
      */
     public static double wearPerSecond(Player player, SuitFilter filter) {

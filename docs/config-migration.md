@@ -94,8 +94,7 @@ Every other removed key is deleted with the log line
 
 Fine-tuning knobs that became fixed constants at their old defaults are dropped the same way, with
 `it is fixed now` in the log when a rename led to one. These include the dither distances, vapour sheets
-and colour offsets, mote range and drift, march steps, foam reach, `fogStartRaise`, `depthScaling`
-(`depthScalingPercent = 0` turns scaling off), the pocket pressure and scan settings, the Sable spin drag
+and colour offsets, mote range and drift, march steps, foam reach, `fogStartRaise`, the pocket pressure and scan settings, the Sable spin drag
 and probe count, and the finer pillar shape settings.
 
 Other dropped keys include the removed lurker, fog eye, foggy grass and fog moss settings, the old compressor

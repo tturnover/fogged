@@ -84,7 +84,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
 
     /**
      * Breathing-sphere radius for a given (sucking) fan speed, shrunk by depth
-     * ({@link Config#depthRadiusFactor}). The depth factor applies after the speed clamp, so a deep
+     * ({@link com.fogged.murk.MurkField#depthRadiusFactor}). The depth factor applies after the speed clamp, so a deep
      * filter can fall below {@link #MIN_RADIUS} -- down to no sphere at all.
      */
     private static double radiusFor(Level level, BlockPos pos, float speed) {

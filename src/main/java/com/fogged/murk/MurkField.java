@@ -130,7 +130,7 @@ public final class MurkField {
      * over it, fractional, so the depth scaling eases in instead of jumping at every step.
      */
     private static double depthSteps(Level level, Vec3 p) {
-        if (!Config.dimensionEnabled(level)) {
+        if (!Config.synced(Config.DEPTH_SCALING) || !Config.dimensionEnabled(level)) {
             return 0.0;
         }
         double step = Config.synced(Config.DEPTH_SCALING_BLOCKS);

@@ -462,6 +462,12 @@ public class Config {
                     "Higher = drown faster.")
             .defineInRange("airLossPerTick", 1, 1, 300);
 
+    public static final ModConfigSpec.BooleanValue DEPTH_SCALING = COMMON
+            .comment("Make the murk bite harder the deeper you go: air drains faster and nozzle-filter",
+                    "breathing spheres shrink, by depthScalingPercent for every depthScalingBlocks below",
+                    "the surface. Off = the same everywhere below it.")
+            .define("depthScaling", true);
+
     public static final ModConfigSpec.DoubleValue DEPTH_SCALING_BLOCKS = COMMON
             .comment("How many blocks below the surface count as one step of depth. Each step makes the",
                     "murk bite harder by depthScalingPercent: air drains faster and nozzle-filter",
@@ -1228,7 +1234,7 @@ public class Config {
             OVERDAY_OFFSET_NOON, OVERDAY_OFFSET_MIDNIGHT,
             FOG_DISTANCE,
             PLAYER_SUFFOCATION, AIR_LOSS_PER_TICK, FOG_WALKER_FILTER_BLACKLIST,
-            DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT,
+            DEPTH_SCALING, DEPTH_SCALING_BLOCKS, DEPTH_SCALING_PERCENT,
             CLEARINGS, CLEARING_SPACING, CLEARING_CHANCE, CLEARING_MIN_RADIUS, CLEARING_MAX_RADIUS,
             CLEARING_GORGE_CHANCE, CLEARING_OPEN_CHANCE, CLEARING_FLOOR);
 
