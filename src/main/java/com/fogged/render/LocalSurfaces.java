@@ -87,6 +87,21 @@ final class LocalSurfaces {
             shader.safeGetUniform("EntityHoleCount").set(holes);
             shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
             RenderSystem.setShaderColor(plane[0], plane[1], plane[2], 1.0F);
+            if (!Double.isNaN(level)) {
+                // Tilted: one level sheet over the room at its line, which the shader keeps to the room's
+                // blocks (ShipLevel, fogged_shipCellOrUnder: its air and what is under it) -- not its faces and sides laid flat, which
+                // left seams along every step and gaps against the walls.
+                BufferBuilder sheet = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                levelSheet(sheet, ship.cells(), toWorld, cam, level);
+                // The per-block lookup, which the peel turns off for the rest (ShipPeel.apply): this
+                // sheet is cut by it, and is a ship room's own surface, which the peel leaves alone.
+                ShipRooms.applyCells(shader);
+                shader.safeGetUniform("ShipLevel").set(1.0F);
+                BufferUploader.drawWithShader(sheet.buildOrThrow());
+                shader.safeGetUniform("ShipLevel").set(0.0F);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                continue;
+            }
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             shipFaces(bb, f, toWorld, cam, false, level);
             if (AutoPilot.skip("redsides") && !sd.isEmpty()) {
@@ -126,6 +141,26 @@ final class LocalSurfaces {
         RenderSystem.setShaderFogStart(start);
         RenderSystem.setShaderFogEnd(end);
         RenderSystem.setShaderFogColor(color[0], color[1], color[2], color[3]);
+    }
+
+    // A quad at world height `level` over everything a ship room's cells take up in the world, a block
+    // spare all round: the shader cuts it to the room's blocks. Colour 0: no walls round it for the foam.
+    static void levelSheet(BufferBuilder bb, it.unimi.dsi.fastutil.longs.LongOpenHashSet cells,
+            org.joml.Matrix4d toWorld, Vec3 cam, double level) {
+        double x0 = Double.POSITIVE_INFINITY, z0 = x0, x1 = Double.NEGATIVE_INFINITY, z1 = x1;
+        org.joml.Vector3d w = new org.joml.Vector3d();
+        for (long c : cells) {
+            toWorld.transformPosition(BlockPos.getX(c) + 0.5, BlockPos.getY(c) + 0.5, BlockPos.getZ(c) + 0.5, w);
+            x0 = Math.min(x0, w.x); x1 = Math.max(x1, w.x);
+            z0 = Math.min(z0, w.z); z1 = Math.max(z1, w.z);
+        }
+        float ax = (float) (x0 - 2.0 - cam.x), bx = (float) (x1 + 2.0 - cam.x);
+        float az = (float) (z0 - 2.0 - cam.z), bz = (float) (z1 + 2.0 - cam.z);
+        float y = (float) (level + MurkSurfaces.LIFT - cam.y);
+        bb.addVertex(ax, y, az).setColor(0.0F, 0.0F, 0.0F, 0.0F);
+        bb.addVertex(ax, y, bz).setColor(0.0F, 0.0F, 0.0F, 0.0F);
+        bb.addVertex(bx, y, bz).setColor(0.0F, 0.0F, 0.0F, 0.0F);
+        bb.addVertex(bx, y, az).setColor(0.0F, 0.0F, 0.0F, 0.0F);
     }
 
     // One height's faces (x, z, neighbour bits in threes) as camera-relative quads. The core path packs

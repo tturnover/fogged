@@ -9,6 +9,7 @@ uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this sha
 // 1 while drawing the murk's surface at a sealed room's air line (RoomSurfaces) rather than the plane:
 // each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
 uniform float LocalSurface;
+uniform float ShipLevel; // 1: a tilted ship room's level sheet, kept to the room's blocks (LocalSurfaces)
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform sampler2D Sampler7; // every block of the ship rooms' air (ShipRooms, fogged_shipcells.glsl)
 uniform int ShipCount;      // how many of them, up to 4
@@ -219,6 +220,12 @@ void main() {
     bool shipRoomSurface = LocalSurface > 1.5 && LocalSurface < 2.5;
     if (fogged_columnDepth(worldXZ) > 0.0 || !shipRoomSurface && (fogged_shipAirUnderSurface(relPos, relPos.y)
             || inShipPeel())) {
+        discard;
+    }
+    // A tilted ship room's murk line: one level sheet over the room, kept where it lies in a block of the
+    // room's air or under one in its column -- the murk inside the room's walls -- so its edge follows the
+    // hull, pixel by pixel on the ship's own grid.
+    if (shipRoomSurface && ShipLevel > 0.5 && !fogged_shipCellOrUnder(relPos)) {
         discard;
     }
 

@@ -29,6 +29,30 @@ bool fogged_shipCell(vec3 rel) {
     return false;
 }
 
+// Whether a camera-relative point is in a block of a ship room's air, or under one in its column on the
+// ship's own grid (up to six blocks down): inside a tilted room's walls, below its air.
+bool fogged_shipCellOrUnder(vec3 rel) {
+    for (int i = 0; i < 4; i++) {
+        if (i >= ShipCount) {
+            break;
+        }
+        vec3 c = floor(fogged_shipPoint(i, rel));
+        if (c.x < 0.0 || c.z < 0.0 || c.x >= 64.0 || c.z >= 64.0 || c.y < -6.0 || c.y >= 64.0) {
+            continue;
+        }
+        for (int k = 0; k < 7; k++) {
+            int y = int(c.y) + k;
+            if (y < 0 || y >= 64) {
+                continue;
+            }
+            if (fogged_bit(texelFetch(Sampler7, ivec2(i * 128 + int(c.x) * 2 + (y >> 5), int(c.z)), 0), y & 31)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // Whether a ship room's air holds the murk's top block under this point: tested straight down in the
 // world's own down, through the block just under the surface (at camera-relative height surfaceRelY),
 // so a ship lying tipped over still has its surface and mist cut over its air and nowhere beside it,
