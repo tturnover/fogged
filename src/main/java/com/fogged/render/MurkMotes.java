@@ -4,7 +4,6 @@ import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.air.BreatheSpheres;
 
 import com.fogged.registry.ModParticles;
 
@@ -90,11 +89,8 @@ public final class MurkMotes {
             if (!level.getBlockState(at).isAir()) {
                 continue; // inside a block, or in water, which has its own murk
             }
-            if (AirtightView.inRoom(at) || BreatheSpheres.isBreathable(level, new Vec3(x, y, z))) {
-                continue; // a sealed room's air is clean, and so is a well's or a breathing sphere's
-            }
-            if (at.getY() > MurkField.openTopBlock(level) && AirtightView.surfaceOverRoom(level, x, z)) {
-                continue; // over a room's air up through the surface, where the murk is not either
+            if (AirtightView.breathable(level, new Vec3(x, y, z))) {
+                continue; // a sealed room's air is clean, and so is a breathing sphere's
             }
             // Mostly sideways, sinking a little: the murk settles rather than boils (the vapour layer
             // is what boils -- see FogVapor).

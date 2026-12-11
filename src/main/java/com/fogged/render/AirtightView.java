@@ -60,15 +60,22 @@ public final class AirtightView {
         if (!MurkField.foggedView(level, cam)) {
             return false; // over the murk's top here: the surface, or down a well its floor
         }
-        if (!MurkComposite.volume(IrisCompatibility.shaderPackActive())) {
+        return !MurkComposite.volume(IrisCompatibility.shaderPackActive()) || !breathable(level, cam);
+    }
+
+    /**
+     * The client's {@link com.fogged.air.Shelter#isBreathable}, from what the server sent: whether world
+     * point {@code p} is in a breathing sphere, a body's air over its line, or a ship room's. (A zone's
+     * air is over the murk's top there, which {@link MurkField} answers.)
+     */
+    public static boolean breathable(net.minecraft.world.level.Level level, Vec3 p) {
+        BlockPos at = BlockPos.containing(p);
+        if (BreatheSpheres.isBreathable(level, p) || RoomAir.pocketAirAt(at, p.y) != null || inRoom(at)) {
             return true;
         }
-        BlockPos at = BlockPos.containing(cam);
         // A room keeps no air over the surface, but the block the surface runs through is over it by
         // its middle while its lower part is still under: there the room's air is the block below.
-        boolean straddles = at.getY() > MurkField.openTopBlock(level);
-        return !(inRoom(at) || straddles && inRoom(at.below()) || BreatheSpheres.isBreathable(level, cam)
-                || RoomAir.pocketAirAt(at, cam.y) != null);
+        return at.getY() + 0.5 > MurkField.surface(level, p.x, p.z) && inRoom(at.below());
     }
 
     // Whether `room` holds the world block `pos` in its air.
