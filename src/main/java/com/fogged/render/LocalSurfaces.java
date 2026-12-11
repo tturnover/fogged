@@ -243,6 +243,47 @@ final class LocalSurfaces {
     // One well's surface (ClearWells), as shipFaces and shipSides draw a ship room's: its floor's rim a
     // block at a time with its foam bits, the rest of its floor in runs along X with none, and its sides
     // each one quad from the floor up to the open surface, so its flow runs down the whole of it.
+    // Cut the runs (world heights, lo, hi in pairs) of a well's side out of the blocks of column x, z
+    // whose face toward the well (`face`) is closed: there the side stands on a wall, not on the murk.
+    // Drawn pulled toward the camera (sideDepth), it won over the block it lay on, so a sloped bank at
+    // the well's edge showed as a sheet of fog standing straight up instead of as its blocks. Returns the
+    // new count; grows `runs` as it must.
+    private static int openRuns(int x, int z, net.minecraft.core.Direction face, double[] runs, int count) {
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || count == 0) {
+            return count;
+        }
+        double[] out = OPEN_RUNS;
+        int n = 0;
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int r = 0; r < count; r++) {
+            double lo = runs[2 * r], hi = runs[2 * r + 1];
+            double from = lo;
+            for (int y = net.minecraft.util.Mth.floor(lo); y < hi; y++) {
+                pos.set(x, y, z);
+                boolean wall = level.isLoaded(pos)
+                        && com.fogged.air.AirFill.closes(level, pos, level.getBlockState(pos), face);
+                if (!wall) {
+                    continue;
+                }
+                double top = Math.min(hi, y + 1.0);
+                if (y > from && n + 2 <= out.length) {
+                    out[n++] = from;
+                    out[n++] = Math.min(y, hi);
+                }
+                from = Math.max(from, top);
+            }
+            if (from < hi && n + 2 <= out.length) {
+                out[n++] = from;
+                out[n++] = hi;
+            }
+        }
+        System.arraycopy(out, 0, runs, 0, Math.min(n, runs.length));
+        return Math.min(n, runs.length) / 2;
+    }
+
+    private static final double[] OPEN_RUNS = new double[64];
+
     static void wellSurface(BufferBuilder bb, ClearWells.Well well, Vec3 cam, double surface) {
         float fy = (float) (well.floor() + MurkSurfaces.LIFT - cam.y); // off the block face (MurkSurfaces)
         if (well.floor() > cam.y - 4096.0) { // a well with no floor has none to draw
@@ -279,6 +320,7 @@ final class LocalSurfaces {
             // it cuts the surface (MurkSurfaces.murkRuns).
             net.minecraft.core.Direction n = ShipRooms.SIDES[d];
             int count = MurkSurfaces.murkRuns(x + n.getStepX(), z + n.getStepZ(), bottom + cam.y, up + cam.y, runs);
+            count = openRuns(x + n.getStepX(), z + n.getStepZ(), n.getOpposite(), runs, count);
             for (int r = 0; r < count; r++) {
                 float lo = (float) (runs[2 * r] - cam.y), hi = (float) (runs[2 * r + 1] - cam.y);
                 for (float[] c : corners) {
