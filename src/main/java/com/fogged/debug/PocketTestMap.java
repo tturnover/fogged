@@ -116,7 +116,8 @@ public final class PocketTestMap {
         sign(level, x + 2, yb, z0 - 2, "Sealed box", "no opening", "stays 100%", "");
         probes.add(new Probe("sealed box", new BlockPos(x + 2, yb + 2, z0 + 2), Expect.SEALED, 0));
         x += 5 + GAP;
-        // 5. Chimney up through the midnight surface: vented, floods.
+        // 5. Chimney up through the midnight surface: open to the air above, and to the murk through a
+        // door below -- held as a bell is, over the door's top, not flooded to the surface.
         shell(level, x, yb, z0, 7, 4, 7, true);
         hole(level, x + 3, yb, z0, 1, 2);
         for (int y = yb + 4; y <= chimneyTop; y++) {
@@ -127,8 +128,8 @@ public final class PocketTestMap {
                 }
             }
         }
-        sign(level, x + 3, yb, z0 - 2, "Chimney", "over the murk", "vented:", "floods");
-        probes.add(new Probe("chimney", new BlockPos(x + 1, yb + 3, z0 + 1), Expect.FLOODS, 0));
+        sign(level, x + 3, yb, z0 - 2, "Chimney", "over the murk", "air above", "the door");
+        probes.add(new Probe("chimney", new BlockPos(x + 1, yb + 3, z0 + 1), Expect.LIPPED, yb + 2));
         x += 7 + GAP;
         // 6. A window over the door: the air spills at the window, so less is kept.
         shell(level, x, yb, z0, 7, 4, 7, true);
