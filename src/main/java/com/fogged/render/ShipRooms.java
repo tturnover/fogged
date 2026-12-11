@@ -73,7 +73,7 @@ public final class ShipRooms {
     private static final float[] MATS = new float[MAX * 16];
     // Each room's box in the world this frame, camera-relative: min xyz, max xyz (min > max: none).
     private static final float[] BOXES = new float[MAX * 6];
-    // Per square, a tilted room's level line (levelLine), camera-relative; far below for any other.
+    // Per square, a tilted room's line (localLine) up its square, LIFT over it; far below for any other.
     private static final float[] LINES = new float[MAX];
     private static int count;
 
@@ -124,9 +124,9 @@ public final class ShipRooms {
             LINES[i] = -1.0e9F;
             if (toWorld != null) {
                 double surface = com.fogged.murk.MurkField.openSurface(level);
-                double line = levelLine(submerged(s.faces(), toWorld, surface), submergedSides(s.sides(), toWorld, surface), toWorld);
+                double line = localLine(submerged(s.faces(), toWorld, surface), submergedSides(s.sides(), toWorld, surface), toWorld);
                 if (!Double.isNaN(line)) {
-                    LINES[i] = (float) (line + MurkSurfaces.LIFT - cam.y);
+                    LINES[i] = (float) (line - s.oy() + MurkSurfaces.LIFT);
                 }
             }
             if (toWorld == null) {
@@ -546,32 +546,29 @@ public final class ShipRooms {
     }
 
     /** The world point a plot point of {@code ship} is at, through {@code toWorld}. */
-    /** A ship's up leaning further from the world's than this (cos of ~3 degrees) draws its rooms' air lines level. */
+    /** A ship's up leaning further from the world's than this (cos of ~3 degrees) draws its rooms' air lines as one sheet. */
     private static final double LEVEL_COS = 0.9986;
 
     /**
-     * The world height a tilted ship room's air line lies at, or NaN for a ship near enough level that
-     * its blocks' faces are the line. A room's air holds above one height of the world (AirFill orders
-     * a ship's cells by their world height), so under a tilted ship the murk's top inside it is level,
-     * as in a bell -- while the room's faces and sides, on the ship's grid, came out as a staircase
-     * whose every step stood as a sheet of murk inside the room. The line is the lowest of the faces'
-     * whole-block world heights (their centres', as the fill takes them), where an untilted room's
-     * faces lie. {@code faces} in fours, {@code sides} in fives, either may be empty.
+     * The plot height a tilted ship room's air line is drawn at, or NaN for a ship near enough level
+     * that its faces and sides draw it. On a tilted ship those stood as a staircase, a sheet of murk at
+     * every step; the line is drawn instead as one flat sheet in the ship's own frame, tilted with it, at
+     * the lowest of its faces (else of its sides), cut to the room's blocks (LocalSurfaces.localSheet).
+     * {@code faces} in fours, {@code sides} in fives, either may be empty.
      */
-    static double levelLine(IntArrayList faces, IntArrayList sides, Matrix4d toWorld) {
+    static double localLine(IntArrayList faces, IntArrayList sides, Matrix4d toWorld) {
         Vector3d up = toWorld.transformDirection(new Vector3d(0.0, 1.0, 0.0)).normalize();
         if (up.y >= LEVEL_COS || faces.isEmpty() && sides.isEmpty()) {
             return Double.NaN;
         }
-        double line = Double.POSITIVE_INFINITY;
-        Vector3d w = new Vector3d();
+        int line = Integer.MAX_VALUE;
         for (int i = 0; i < faces.size(); i += 4) {
-            toWorld.transformPosition(faces.getInt(i) + 0.5, faces.getInt(i + 1) + 0.5, faces.getInt(i + 2) + 0.5, w);
-            line = Math.min(line, Math.floor(w.y));
+            line = Math.min(line, faces.getInt(i + 1));
         }
-        for (int i = 0; i < sides.size(); i += 5) {
-            toWorld.transformPosition(sides.getInt(i) + 0.5, sides.getInt(i + 1) + 0.5, sides.getInt(i + 2) + 0.5, w);
-            line = Math.min(line, Math.floor(w.y));
+        if (faces.isEmpty()) {
+            for (int i = 0; i < sides.size(); i += 5) {
+                line = Math.min(line, sides.getInt(i + 1));
+            }
         }
         return line;
     }

@@ -88,9 +88,8 @@ bool fogged_farAir(vec3 p) {
 }
 
 // Along this pixel's line of sight through a ship room's air, as ShipPeel found it (peelIn, peelOut).
-// Not under a tilted room's level line, though: the peel follows the room's blocks, whose lowest dip
-// under the line on a tilted ship, and the murk is there, level, as in a bell -- cut per block, it
-// showed in steps through the room's own surface.
+// Not under a tilted room's line, though (its sheet, flat in the ship's own frame: ShipLines): the
+// murk is there, and cut by the peel it showed through the room's surface.
 bool fogged_peelAir(vec3 p) {
     float t = length(p);
     if (!(t > peelIn && t < peelOut)) {
@@ -100,21 +99,20 @@ bool fogged_peelAir(vec3 p) {
     for (int i = 0; i < 4; i++) {
         vec3 lo = vec3(ShipBoxes[i * 6], ShipBoxes[i * 6 + 1], ShipBoxes[i * 6 + 2]);
         vec3 hi = vec3(ShipBoxes[i * 6 + 3], ShipBoxes[i * 6 + 4], ShipBoxes[i * 6 + 5]);
-        if (all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi)) && p.y < ShipLines[i]) {
+        if (ShipLines[i] > -1.0e8 && all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi))
+                && fogged_shipPoint(i, p).y < ShipLines[i]) {
             return false;
         }
     }
     return true;
 }
 
-// Over a tilted ship room's level line, in the room's columns on its own grid (its air, and the
-// blocks under that air down to the line): its air. The room's level surface is there, and the
-// blocks the server holds as murk over it -- their middles under the line, their tops over it -- were
-// fogged in steps between the eye and the surface. Every square, not ShipCount's (the peel zeroes it);
-// a square with no tilted room has no line.
+// Over a tilted ship room's line (its sheet, flat in the ship's own frame), in the room's columns on
+// its grid: its air, between the eye and the room's surface. Every square, not ShipCount's (the peel
+// zeroes it); a square with no tilted room has no line.
 bool fogged_levelRoomAir(vec3 p) {
     for (int i = 0; i < 4; i++) {
-        if (ShipLines[i] < -1.0e8 || p.y < ShipLines[i]) {
+        if (ShipLines[i] < -1.0e8 || fogged_shipPoint(i, p).y < ShipLines[i]) {
             continue;
         }
         vec3 lo = vec3(ShipBoxes[i * 6], ShipBoxes[i * 6 + 1], ShipBoxes[i * 6 + 2]);
