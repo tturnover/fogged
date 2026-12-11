@@ -491,6 +491,22 @@ public final class AirFill {
                 if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
                     continue;
                 }
+                if (others != null && others.occupied(next)) {
+                    // Another ship's block stands in it -- a ship parked in this room, a block set on
+                    // one: no murk can be there, so it is the room's, though the air walks no further
+                    // through it. Left out, this frame's renderer found the cell empty and took it for
+                    // open murk, drawing a surface and fog walls round the block inside a room of air.
+                    w.foreign = true;
+                    w.parent.put(key, cur);
+                    if (w.worldY(next) < w.surfaceAt(next)) {
+                        w.airCells.add(key);
+                        w.airLevels.add(w.levelOf(next));
+                        if (pastTrap) {
+                            w.pastTrap.add(key);
+                        }
+                    }
+                    continue;
+                }
                 if (others != null && others.blocks(at, next)) {
                     w.foreign = true;
                     continue;
