@@ -55,7 +55,7 @@ public final class YaclCompatibility {
     private static Screen build(Screen parent) {
         return YetAnotherConfigLib.createBuilder()
                 .title(Component.translatable("fogged.configuration.title"))
-                .category(boundary())
+                .category(murk())
                 .category(suffocation())
                 .category(compressor())
                 .category(datapacks())
@@ -71,10 +71,10 @@ public final class YaclCompatibility {
                 .generateScreen(parent);
     }
 
-    private static ConfigCategory boundary() {
+    private static ConfigCategory murk() {
         return ConfigCategory.createBuilder()
-                .name(Component.translatable(KEY + "boundary"))
-                .tooltip(Component.translatable(KEY + "boundary.tooltip"))
+                .name(Component.translatable(KEY + "murk"))
+                .tooltip(Component.translatable(KEY + "murk.tooltip"))
                 .group(strings("dimensions", Config.DIMENSIONS))
                 .group(strings("planeHeightSchedule", Config.PLANE_HEIGHT_SCHEDULE))
                 .option(bool("planeHeightCycle", Config.PLANE_HEIGHT_CYCLE))

@@ -102,7 +102,7 @@ tuning keys, render stage keys (`planeStage`, `vaporStage`, ...), `transformDrop
 Every action is logged at INFO by `com.fogged.ConfigMigration`:
 
 ```
-Fogged: carried old config setting over to boundary.worldChangeSkip = 7
+Fogged: carried old config setting over to murk.worldChangeSkip = 7
 Fogged: dropped old config setting flipFog: the murk's fog is always drawn under the surface now
 Fogged: dropped old config setting foo = bar: not a value it takes now
 ```

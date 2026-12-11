@@ -35,6 +35,7 @@ public class ModLanguageProvider extends LanguageProvider {
     @Override
     protected void addTranslations() {
         addConfigTranslations();
+        zoneWandTranslations();
         add("block.fogged.fog_clearing.radius", "Radius: %s blocks");
 
         // Create-style Fogged tooltips (see FoggedTooltip / FoggedTooltips). The "Hold [Shift]" prompt
@@ -184,7 +185,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.configuration.section.fogged.common.toml.title", "Fogged Gameplay");
         add("fogged.configuration.section.fogged.client.toml", "Fogged Rendering");
         add("fogged.configuration.section.fogged.client.toml.title", "Fogged Rendering");
-        add("fogged.configuration.boundary", "Boundary");
+        add("fogged.configuration.murk", "Murk");
         add("fogged.configuration.suffocation", "Suffocation");
         add("fogged.configuration.compat", "Other Mods");
         add("fogged.configuration.pillars", "Karst Pillars");
@@ -197,10 +198,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.configuration.vapor", "Cold Vapour");
         add("fogged.configuration.debug", "Debug");
         cfg("dimensions", "Fogged Dimensions",
-                "Dimension ids the murk exists in, one per line. Anywhere unlisted has no boundary at all. "
+                "Dimension ids the murk exists in, one per line. Anywhere unlisted has no murk at all. "
                         + "\"*\" means every dimension.");
-        cfg("planeHeightSchedule", "Boundary Height Schedule",
-                "One \"day=height\" entry per line; the boundary eases between them as the days pass.");
+        cfg("planeHeightSchedule", "Surface Height Schedule",
+                "One \"day=height\" entry per line; the surface eases between them as the days pass.");
         cfg("planeHeightCycle", "Cycle Height Schedule",
                 "Loop the schedule back and forth instead of holding the last height forever.");
         cfg("overdayOffsetNoon", "Daily Offset At Noon",
@@ -208,20 +209,20 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("overdayOffsetMidnight", "Daily Offset At Midnight",
                 "Height added to the schedule at midnight -- the high point of the daily rise and fall.");
         cfg("fogDistance", "Under-Plane Fog Distance",
-                "How far you can see (in blocks) once the camera is under the boundary. Lower = denser murk.");
+                "How far you can see (in blocks) once the camera is under the surface. Lower = denser murk.");
         cfg("fogStartRaise", "Murk Start Offset",
                 "Where the murk begins, from the plane: above it, 0 at it, or below it.");
         cfg("enableWorldChanges", "Change The World",
-                "Master switch over everything the murk does to blocks and items below the boundary: "
+                "Master switch over everything the murk does to blocks and items below the surface: "
                         + "putting fire out, taking things, turning them into other things. Off leaves "
                         + "the world exactly as it was built.");
         cfg("worldChangeSkip", "Untouched Layer",
-                "How many blocks directly under the boundary the murk leaves alone.");
+                "How many blocks directly under the surface the murk leaves alone.");
         cfg("worldChangeDelaySeconds", "Working Time",
                 "Seconds a block or dropped stack steams under the murk before it changes. 0 changes it "
                         + "at once. Fires and devices go out immediately either way.");
         add("fogged.configuration.group.murkActions", "What The Murk Does");
-        add("fogged.configuration.boundary.tooltip", "Where the boundary sits, how the murk behaves at it, and what it does to the world underneath. Shared by the server and its clients: gameplay, not looks.");
+        add("fogged.configuration.murk.tooltip", "Where the surface sits, how the murk behaves at it, and what it does to the world underneath. Shared by the server and its clients: gameplay, not looks.");
         add("fogged.configuration.suffocation.tooltip", "What the murk does to the things breathing in it -- players and mobs -- and how much worse that gets with depth.");
         add("fogged.configuration.compressor", "Air Compressors");
         add("fogged.configuration.compressor.tooltip", "Air compressors and the rooms they pump: how fast they fill them, how fast a hole lets the air out, and what they run on.");
@@ -298,17 +299,17 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.configuration.debug.tooltip", "Ways of seeing what the renderer is doing: raw views of the buffers behind the murk, a readout of its state, and whether compatibility trouble is logged.");
         add("fogged.configuration.group.murkActions.tooltip", "Three switches over everything the murk does to blocks and items, each one governing the list of the same name below.");
         cfg("murkThirstScale", "Thirst Under the Murk",
-                "With Thirst Was Taken: how fast a player under the boundary loses water, as a share of "
+                "With Thirst Was Taken: how fast a player under the surface loses water, as a share of "
                         + "the usual rate. The murk is a wet place; 0.25 is a quarter of the usual thirst. "
                         + "1 leaves thirst alone. Does nothing without that mod.");
         cfg("murkColdness", "Cold Under the Murk",
-                "With Cold Sweat: how much colder it is for a player under the boundary, as the share of "
+                "With Cold Sweat: how much colder it is for a player under the surface, as the share of "
                         + "the world's warmth the murk takes away. Warmth is the world temperature's margin "
                         + "above Cold Sweat's minimum habitable temperature, so a sixth takes a sixth of "
                         + "that -- always colder, never below where the world already was. 0 leaves the "
                         + "temperature alone. Does nothing without that mod.");
         cfg("enableExtinguish", "Extinguish Fire",
-                "The murk puts fire out under the boundary: fires vanish, lava freezes, torches fall, "
+                "The murk puts fire out under the surface: fires vanish, lava freezes, torches fall, "
                         + "and the devices below are unlit and emptied of fuel.");
         cfg("snuffedDevices", "Snuffed Devices",
                 "Fire-burning devices the murk puts out: each is unlit, its burn timer zeroed and its "
@@ -323,14 +324,14 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "furnace\n"
                         + "simulated:*_portable_engine");
         cfg("enableScour", "Scour Blocks",
-                "The murk takes things out under the boundary: everything in the list below, broken "
+                "The murk takes things out under the surface: everything in the list below, broken "
                         + "without drops, and farmland, which reverts and loses what was planted on it.");
         cfg("scourAllPlants", "Wilt Every Plant",
-                "Everything that grows goes under the boundary, from any mod, judged by what a block is rather "
+                "Everything that grows goes under the surface, from any mod, judged by what a block is rather "
                         + "than by its id: flowers, saplings, grasses, crops, mushrooms, vines, leaves. Off leaves "
                         + "the list to name each one.");
         cfg("scouredBlocks", "Scoured Blocks",
-                "Extra blocks the murk breaks under the boundary, on top of the built-in scour. Broken "
+                "Extra blocks the murk breaks under the surface, on top of the built-in scour. Broken "
                         + "without drops.\n"
                         + "One block id per entry; '*' matches any run of characters and a leading '#' "
                         + "names a block tag. 'minecraft:' may be left off.\n"
@@ -344,7 +345,7 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Master switch for the transform list. Off, the murk changes nothing into anything and "
                         + "JEI stops listing the conversions; the list itself is kept.");
         cfg("transforms", "Murk Transforms",
-                "What the murk turns things into under the boundary -- placed blocks and dropped stacks "
+                "What the murk turns things into under the surface -- placed blocks and dropped stacks "
                         + "alike, from one list.\n"
                         + "Syntax: [count] from = [count] to [@depth] [!silent]\n"
                         + "from: a block id, an item id, an id with '*' wildcards, or a '#' tag. "
@@ -354,7 +355,7 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "count: how many a dropped stack gives up, and how many it gets back. 1 to 64. "
                         + "Counts are about stacks: an entry with one does not touch placed blocks, "
                         + "unless it is the number of items a broken block drops.\n"
-                        + "@depth: only this far below the surface, in blocks. Moves with the boundary. "
+                        + "@depth: only this far below the surface, in blocks. Moves with the surface. "
                         + "0 to 512.\n"
                         + "!silent: keep it out of JEI. Everything else is listed there.\n"
                         + "coal_ore=stone !silent\n"
@@ -365,21 +366,21 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("itemTransforms", "Item Transforms",
                 "\"from=to\" swaps for dropped items, by item id. All of them are listed in JEI.");
         cfg("playerSuffocation", "Player Suffocation",
-                "Players drown under the boundary: air drains, then drowning damage.");
+                "Players drown under the surface: air drains, then drowning damage.");
         cfg("airLossPerTick", "Air Loss Per Tick",
                 "Air a player loses per tick, out of 300. Higher = drown faster.");
         cfg("depthScaling", "Depth Scaling",
                 "The murk bites harder the deeper you go: air drains faster and breathing spheres shrink.");
         cfg("depthScalingBlocks", "Depth Step",
-                "How many blocks below the boundary make up one step of scaling. 0 disables it.");
+                "How many blocks below the surface make up one step of scaling. 0 disables it.");
         cfg("depthScalingPercent", "Depth Step Percent",
                 "Per step: air loss up by this percent, nozzle-filter sphere radius down by it. Steps compound.");
         cfg("mobSuffocation", "Mob Suffocation",
                 "Non-allowed mobs cannot spawn in the murk and take damage once they linger there.");
         cfg("mobSpawnsInBreathingSpheres", "Mobs Spawn In Breathing Spheres",
-                "Nozzle-filter spheres are exempt from the spawn ban: mobs spawn inside them as they would above the boundary.");
+                "Nozzle-filter spheres are exempt from the spawn ban: mobs spawn inside them as they would above the surface.");
         cfg("mobEscape", "Mobs Flee The Murk",
-                "Suffocating mobs run for the nearest breathing sphere, or climb towards the boundary.");
+                "Suffocating mobs run for the nearest breathing sphere, or climb towards the surface.");
         cfg("generatePillars", "Generate Karst Pillars",
                 "Raise groups of stone towers from bedrock towards the murk's high-water mark.");
         cfg("pillarBlock", "Pillar Block",
@@ -426,7 +427,7 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Intake filters that will not fit into a fog walker: an item id per line, or an item tag with a "
                         + "leading '#'. A fitted filter catches one block of murk per second its wearer breathes "
                         + "the murk through it, faster deeper down, so its capacity is how many seconds it lasts "
-                        + "at the boundary.");
+                        + "just under the surface.");
         cfg("allowedMobs", "Mobs Allowed Under The Fog",
                 "What may live in the murk: an entity-type id per line, or an entity-type tag with a "
                         + "leading '#'. The 'minecraft:' namespace may be omitted. The default is the "
@@ -438,7 +439,7 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("mobSuffocateDamage", "Mob Suffocation Damage",
                 "Damage dealt each second once the delay is up. 2.0 = one heart.");
         cfg("renderPlane", "Render Separation Plane",
-                "Draw the murk surface at the breathing boundary.");
+                "Draw the murk's surface.");
         cfg("planeColor", "Plane Colour",
                 "Colour of the murk surface. Its alpha is ignored -- the plane always draws opaque.");
         cfg("foamColor", "Foam Colour",
@@ -454,11 +455,11 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Also ring Sable ships and contraptions with foam. No effect without Sable installed.");
         cfg("planeSoftOcclusion", "Soft Occlusion Edge",
                 "Dissolve the plane against blocks, mobs, machines and flowing water instead of cutting them "
-                        + "hard at the boundary, and open a soft disc around everything crossing it, ships "
+                        + "hard at the surface, and open a soft disc around everything crossing it, ships "
                         + "and contraptions included. It reads the scene's depth buffer, which other "
                         + "rendering mods can move or replace, so turn it off first if the murk looks wrong.");
         cfg("murkDarkness", "Murk Darkness",
-                "The surface's shadow: how much darker the world under the boundary is drawn, by how deep under "
+                "The surface's shadow: how much darker the world under the surface is drawn, by how deep under "
                         + "it each thing lies, from either side. 0 leaves the lighting alone.");
         cfg("volumetricMurk", "Volumetric Murk",
                 "Draw the murk under the surface as a volume: the air in sealed rooms and nozzle filters' "
@@ -500,18 +501,15 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("debugView", "Render Debug View",
                 "Replace the plane with a raw view of one of the buffers behind it.");
         cfg("debugHud", "Debug Readout",
-                "Draw the render state (boundary, fade range, depth capture, hole count) in the corner.");
+                "Draw the render state (surface, fade range, depth capture, hole count) in the corner.");
         cfg("distantHorizons", "Murk Over Distant Horizons",
                 "Carry the surface, its foam and the mist out over Distant Horizons' LODs, and hide them while in the murk. Needs Distant Horizons 3.3.0 or newer, and no shader pack.");
         cfg("logRenderCompatWarnings", "Log Compatibility Warnings",
                 "Log once when this mod detects it cannot work with the current rendering setup.");
     }
 
-    /** One config option: its display name and the tooltip both screens show under it. */
-    private void cfg(String key, String name, String tooltip) {
-        add("fogged.configuration." + key, name);
-        add("fogged.configuration." + key + ".tooltip", tooltip);
-        add("item.fogged.zone_wand", "Zone Wand");
+    // The zone wand: its name, what it says as it is used, and its help lines.
+    private void zoneWandTranslations() {
         add("fogged.zone_wand.point", "Point %s at %s %s %s");
         add("fogged.zone_wand.full", "The wand holds at most %s points");
         add("fogged.zone_wand.removed", "Removed zone %s");
@@ -528,6 +526,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.zone_wand.help2", "Sneak + use on a block: make the zone (no points: remove the zone there)");
         add("fogged.zone_wand.help3", "Use in the air: next radius");
         add("fogged.zone_wand.help4", "Sneak + use in the air: clear or hold down");
+    }
+
+    /** One config option: its display name and the tooltip both screens show under it. */
+    private void cfg(String key, String name, String tooltip) {
+        add("fogged.configuration." + key, name);
+        add("fogged.configuration." + key + ".tooltip", tooltip);
     }
 
     /** Display name for a registry path: the listed name if there is one, else the path spelled out. */

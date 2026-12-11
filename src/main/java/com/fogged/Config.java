@@ -81,12 +81,12 @@ public class Config {
     // static initializer blocks and static field initializers top-to-bottom (JLS 12.4.2). The two
     // builders are independent, so COMMON and CLIENT sections can interleave freely.
 
-    // ==== common [boundary] : the murk's surface, and what it does under it ====
+    // ==== common [murk] : the murk's surface, and what it does under it ====
     static {
         COMMON.comment("Where the surface sits, how the murk behaves at it, and what it does to the",
                 "world underneath. Everything here is shared by the server and its clients: it is",
                 "gameplay, not looks.");
-        COMMON.push("boundary");
+        COMMON.push("murk");
     }
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DIMENSIONS = COMMON
@@ -294,7 +294,7 @@ public class Config {
                     o -> o instanceof String s
                             && (RuleEntries.isSequence(s) ? RuleEntries.parseSequence(s) != null : RuleEntries.parseTransform(s) != null));
 
-    static { COMMON.pop(); }   // [boundary]
+    static { COMMON.pop(); }   // [murk]
 
     // ==== common [datapacks] : the mod's own conversion packs ====
     static {
