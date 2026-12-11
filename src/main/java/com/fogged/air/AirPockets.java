@@ -1183,7 +1183,7 @@ public final class AirPockets {
                 double lip = t.getBoolean("Drains") ? Double.POSITIVE_INFINITY
                         : t.contains("Lip") ? t.getDouble("Lip") : Double.NaN;
                 AirBody p = new AirBody(dim.nextId++, new LongOpenHashSet(LongArrayList.wrap(cells)), lip,
-                        t.getDouble("Air"), t.getBoolean("Plot"), t.getBoolean("Foreign"), new long[0]);
+                        t.getDouble("Air"), t.getBoolean("Plot"), t.getBoolean("Foreign"), t.getLongArray("Way"));
                 if (t.contains("Line")) {
                     p.line = t.getDouble("Line");
                 } else {
@@ -1192,6 +1192,14 @@ public final class AirPockets {
                 dim.byId.put(p.id, p);
                 for (long c : p.cells) {
                     dim.index.put(c, p);
+                }
+                // Its way out, so a door shut on it after the load is noticed at once (install does this
+                // for a live body). Saved before ways were: walked again on the first ticks to find it.
+                for (long c : p.leakPath) {
+                    dim.ways.put(c, p);
+                }
+                if (!p.sealed() && !t.contains("Way")) {
+                    dim.dirty.add(p.id);
                 }
             }
             // settled on the first tick: every body's pressedBy starts NaN
@@ -1211,6 +1219,7 @@ public final class AirPockets {
                 }
                 t.putDouble("Air", p.air);
                 t.putDouble("Line", p.line);
+                t.putLongArray("Way", p.leakPath); // always, so its absence means a save from before ways
                 if (p.plot) {
                     t.putBoolean("Plot", true);
                 }
