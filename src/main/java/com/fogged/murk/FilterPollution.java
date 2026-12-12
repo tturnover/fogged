@@ -96,7 +96,7 @@ public final class FilterPollution {
     // A filter's capacity in blocks of murk, to turn steps into blocks and back; one that never clogs is
     // reckoned at a nominal size, so its steps still come back as they went down.
     private static int capacityOf(net.minecraft.world.item.Item item) {
-        int capacity = Config.filterCapacity(new ItemStack(item));
+        int capacity = Config.filterCapacity(item);
         return capacity > 0 ? capacity : 1000;
     }
 
@@ -211,7 +211,7 @@ public final class FilterPollution {
                 java.util.Map.Entry<Long, Integer> e = entries.next();
                 net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(e.getKey());
                 net.minecraft.world.item.Item item = level.getBlockState(pos).getBlock().asItem();
-                if (Config.filterCapacity(new ItemStack(item)) < 0) {
+                if (Config.filterCapacity(item) < 0) {
                     entries.remove();
                     dirty = true;
                     continue;

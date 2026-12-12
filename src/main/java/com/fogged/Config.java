@@ -591,7 +591,7 @@ public class Config {
         return ((int) (c[0] * 255) << 16) | ((int) (c[1] * 255) << 8) | (int) (c[2] * 255);
     }
 
-    private record FilterEntry(ResourceLocation id, boolean tag, int capacity) {}
+    private record FilterEntry(ResourceLocation id, TagKey<net.minecraft.world.item.Item> tag, int capacity) {}
 
     // "id=capacity" or "#tag=capacity"; null when it does not read.
     private static FilterEntry parseFilter(String raw) {
@@ -608,7 +608,7 @@ public class Config {
         } catch (NumberFormatException e) {
             return null;
         }
-        return id == null || capacity < 0 ? null : new FilterEntry(id, tag, capacity);
+        return id == null || capacity < 0 ? null : new FilterEntry(id, tag ? TagKey.create(Registries.ITEM, id) : null, capacity);
     }
 
     private static List<? extends String> cachedFilterList;
@@ -619,7 +619,13 @@ public class Config {
      * for one that never clogs, -1 when it is no filter at all -- not listed, or not a full block.
      */
     public static int filterCapacity(net.minecraft.world.item.ItemStack stack) {
-        if (stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem block)
+        return stack.isEmpty() ? -1 : filterCapacity(stack.getItem());
+    }
+
+    /** {@link #filterCapacity(net.minecraft.world.item.ItemStack)} for an item, without making a stack. */
+    @SuppressWarnings("deprecation") // builtInRegistryHolder is the allocation-free tag test for an item
+    public static int filterCapacity(net.minecraft.world.item.Item item) {
+        if (!(item instanceof net.minecraft.world.item.BlockItem block)
                 || !block.getBlock().defaultBlockState().isCollisionShapeFullBlock(
                         net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) {
             return -1;
@@ -636,9 +642,9 @@ public class Config {
             filterEntries = List.copyOf(entries);
             cachedFilterList = raw;
         }
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         for (FilterEntry e : filterEntries) {
-            if (e.tag() ? stack.is(TagKey.create(Registries.ITEM, e.id())) : e.id().equals(id)) {
+            if (e.tag() != null ? item.builtInRegistryHolder().is(e.tag()) : e.id().equals(id)) {
                 return e.capacity();
             }
         }
