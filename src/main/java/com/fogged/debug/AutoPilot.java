@@ -3,6 +3,7 @@ package com.fogged.debug;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 import com.fogged.air.AirtightSync;
 import com.fogged.compat.SableClientCompat;
@@ -160,7 +161,7 @@ public final class AutoPilot {
             case "gui" -> mc.options.hideGui = arg.trim().equalsIgnoreCase("off");
             case "shot" -> Screenshot.grab(mc.gameDirectory, arg.trim() + ".png", mc.getMainRenderTarget(),
                     c -> LOGGER.info("[autopilot] {}", c.getString()));
-            case "view" -> Config.DEBUG_VIEW.set(Config.DebugView.valueOf(arg.trim().toUpperCase(Locale.ROOT)));
+            case "view" -> RenderConfig.DEBUG_VIEW.set(Config.DebugView.valueOf(arg.trim().toUpperCase(Locale.ROOT)));
             case "ships" -> logShips(mc);
             case "state" -> logState(mc);
             case "floats" -> logFloats(mc);

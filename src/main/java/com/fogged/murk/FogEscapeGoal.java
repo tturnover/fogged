@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.air.BreatheSpheres;
 
 import java.util.EnumSet;
@@ -88,8 +89,8 @@ public final class FogEscapeGoal extends Goal {
     // The same test MobSuppressor damages on, so a mob starts running exactly when the murk starts on it.
     private boolean drowning() {
         Level level = mob.level();
-        return Config.MOB_SUFFOCATION.get()
-                && Config.MOB_ESCAPE.get()
+        return AirConfig.MOB_SUFFOCATION.get()
+                && AirConfig.MOB_ESCAPE.get()
                 && !Config.mobAllowedUnderFog(mob.getType())
                 && MurkField.breathing(mob);
     }

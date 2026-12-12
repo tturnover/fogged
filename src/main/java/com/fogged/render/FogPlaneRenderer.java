@@ -3,6 +3,7 @@ package com.fogged.render;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.DhFarPass;
 import com.fogged.compat.DistantHorizonsCompatibility;
@@ -115,7 +116,7 @@ public class FogPlaneRenderer {
         if (!drawsThisStage(mc, event)) {
             return;
         }
-        boolean hud = Config.DEBUG_HUD.getAsBoolean();
+        boolean hud = RenderConfig.DEBUG_HUD.getAsBoolean();
         long stageStart = System.nanoTime();
         if (hud) {
             gpu.begin();
@@ -141,7 +142,7 @@ public class FogPlaneRenderer {
                 event.getProjectionMatrix(), surfaceY, mc.options.getEffectiveRenderDistance() * 16, pack);
         lastMapMs = MurkFrame.mapMs();
 
-        boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
+        boolean softEdges = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean();
         float depthValid = captureScene(mc, event.getModelViewMatrix(), cam, surfaceY, softEdges, pack);
         // Per-entity dissolve discs so crossing mobs and machines poke through instead of being
         // hard-cut. They ride the same switch as the depth-buffer fade (planeSoftOcclusion): both are
@@ -183,7 +184,7 @@ public class FogPlaneRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return false;
         }
-        if (!Config.RENDER_PLANE.getAsBoolean() || !Config.dimensionEnabled(mc.level)) {
+        if (!RenderConfig.RENDER_PLANE.getAsBoolean() || !Config.dimensionEnabled(mc.level)) {
             lastDrawn = false;
             return false;
         }
@@ -386,8 +387,8 @@ public class FogPlaneRenderer {
         // Float32 world coords far from spawn make the snapped noise boil, so coords are anchored to a tile
         // (NOISE_ANCHOR), rounded so its seams fall at +/-2048 rather than on spawn.
         shader.safeGetUniform("WorldOffset").set((float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
-        shader.safeGetUniform("FoamWidth").set((float) (double) Config.FOAM_WIDTH.get());
-        shader.safeGetUniform("DebugView").set(Config.DEBUG_VIEW.get().ordinal());
+        shader.safeGetUniform("FoamWidth").set((float) (double) RenderConfig.FOAM_WIDTH.get());
+        shader.safeGetUniform("DebugView").set(RenderConfig.DEBUG_VIEW.get().ordinal());
         // The baked noise fields, for the surface spots (see NoiseField).
         RenderSystem.setShaderTexture(1, NoiseField.textureId());
         setNoiseUniforms(shader, ax, az);
@@ -479,7 +480,7 @@ public class FogPlaneRenderer {
         float start = NEAR_DITHER_START;
         float end = Math.max(NEAR_DITHER_END, start + 0.01F);
         return new float[] { start, end, NEAR_DITHER_MIN_VISIBILITY,
-                Config.PLANE_NEAR_DITHER.getAsBoolean() ? 1.0F : 0.0F };
+                RenderConfig.PLANE_NEAR_DITHER.getAsBoolean() ? 1.0F : 0.0F };
     }
 
     // The plane under a shader pack: drawn through the pack's own program with our code spliced in, the
@@ -595,7 +596,7 @@ public class FogPlaneRenderer {
     private static void drawPackRooms(Minecraft mc, PackPass pass) {
         assert mc != null && pass != null : "rooms without a pass";
         assert pass.cam != null : "pass without a camera";
-        boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
+        boolean softEdges = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean();
         Vec3 cam = pass.cam;
         for (RoomSurfaces.Surface surface : RoomSurfaces.surfaces(mc.level)) {
             double y = surface.y();
@@ -610,7 +611,7 @@ public class FogPlaneRenderer {
 
     // Ship rooms' surfaces, faces and sides on the ship's grid, likewise bare.
     private static void drawPackShips(Minecraft mc, PackPass pass, float partial) {
-        boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
+        boolean softEdges = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean();
         Vec3 cam = pass.cam;
         double surface = MurkField.openSurface(mc.level);
         for (ShipRooms.Ship ship : ShipRooms.ships()) {
@@ -651,7 +652,7 @@ public class FogPlaneRenderer {
         float pixelSize = DITHER_PIXEL_SIZE;
         float depthValid = pass.depthValid;
         IrisCompatibility.uniform1f(program, "fogged_PixelSize", pixelSize);
-        IrisCompatibility.uniform1i(program, "fogged_DebugView", Config.DEBUG_VIEW.get().ordinal());
+        IrisCompatibility.uniform1i(program, "fogged_DebugView", RenderConfig.DEBUG_VIEW.get().ordinal());
         IrisCompatibility.uniform3f(program, "fogged_WorldOffset", (float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
         IrisCompatibility.sampler(program, "fogged_Waterline", WaterlineMap.textureId(), 1);
         IrisCompatibility.uniform4f(program, "fogged_WaterlineInfo", (float) (WaterlineMap.originX() - ax),

@@ -3,6 +3,7 @@ package com.fogged.air;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.murk.PlaneSensor;
@@ -109,7 +110,7 @@ public final class AirPockets {
 
     // Whether the rising murk traps air on its own here.
     static boolean on(Level level) {
-        return Config.ENABLE_AIR_POCKETS.get() && fogged(level);
+        return AirConfig.ENABLE_AIR_POCKETS.get() && fogged(level);
     }
 
     /**

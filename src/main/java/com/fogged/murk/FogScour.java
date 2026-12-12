@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.BurntCompatibility;
 import com.fogged.compat.SableCompatibility;
@@ -88,7 +89,7 @@ public final class FogScour {
 
     @SubscribeEvent
     static void onLevelTick(LevelTickEvent.Post event) {
-        if (!Config.ENABLE_WORLD_CHANGES.get()) {
+        if (!MurkConfig.ENABLE_WORLD_CHANGES.get()) {
             return;
         }
         if (!(event.getLevel() instanceof ServerLevel level) || !Config.dimensionEnabled(level)) {
@@ -117,7 +118,7 @@ public final class FogScour {
         // Same scour for blocks riding Sable sub-levels (ships / contraptions) under the plane. Run once
         // per sweep to keep it cheap.
         if (SABLE && phase == 0) {
-            double activeSurfaceY = MurkField.openSurface(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
+            double activeSurfaceY = MurkField.openSurface(level) - MurkConfig.WORLD_CHANGE_SKIP.getAsInt();
             SableCompatibility.rotSubLevels(level, activeSurfaceY, FogScour::rot);
         }
     }
@@ -128,7 +129,7 @@ public final class FogScour {
      */
     @SubscribeEvent
     static void onChunkWatch(ChunkWatchEvent.Sent event) {
-        if (!Config.ENABLE_WORLD_CHANGES.get()) {
+        if (!MurkConfig.ENABLE_WORLD_CHANGES.get()) {
             return;
         }
         ServerLevel level = event.getLevel();
@@ -150,7 +151,7 @@ public final class FogScour {
     }
 
     private static void notice(LevelAccessor accessor, BlockPos pos, BlockState state) {
-        if (!(accessor instanceof ServerLevel level) || !Config.ENABLE_WORLD_CHANGES.get()
+        if (!(accessor instanceof ServerLevel level) || !MurkConfig.ENABLE_WORLD_CHANGES.get()
                 || !Config.dimensionEnabled(level)) {
             return;
         }
@@ -158,7 +159,7 @@ public final class FogScour {
         if (PlaneSensor.worldY(level, pos) - 0.5 > MurkField.activeTopBlock(level)) {
             return;
         }
-        if (Config.ENABLE_EXTINGUISH.get() && extinguishable(state)) {
+        if (MurkConfig.ENABLE_EXTINGUISH.get() && extinguishable(state)) {
             extinguish(level, pos, state);
         } else if (wantsSlow(level, pos, state)) {
             schedule(level, pos);
@@ -175,7 +176,7 @@ public final class FogScour {
         if (top < chunk.getMinBuildHeight()) {
             return;
         }
-        boolean extinguish = Config.ENABLE_EXTINGUISH.get();
+        boolean extinguish = MurkConfig.ENABLE_EXTINGUISH.get();
         ensureTouchCache();
         LevelChunkSection[] sections = chunk.getSections();
         int topIndex = Math.min(chunk.getSectionIndex(top), sections.length - 1);
@@ -247,7 +248,7 @@ public final class FogScour {
         if (!MurkField.works(level, pos)) {
             return; // nothing in breathable air is ever marked, so nothing there steams either
         }
-        int delay = Config.WORLD_CHANGE_DELAY.getAsInt() * 20;
+        int delay = MurkConfig.WORLD_CHANGE_DELAY.getAsInt() * 20;
         if (delay <= 0) {
             rot(level, pos);
             return;
@@ -292,11 +293,11 @@ public final class FogScour {
     // Forget every remembered answer when something it was worked out from has changed. The config's
     // lists are replaced wholesale on a reload, so comparing them by identity is enough.
     private static void ensureTouchCache() {
-        assert Config.SCOURED_BLOCKS.get() != null : "no scoured list";
-        List<? extends String> scoured = Config.SCOURED_BLOCKS.get();
-        List<? extends String> transforms = Config.TRANSFORMS.get();
-        List<? extends String> devices = Config.SNUFFED_DEVICES.get();
-        boolean allPlants = Config.SCOUR_ALL_PLANTS.getAsBoolean();
+        assert MurkConfig.SCOURED_BLOCKS.get() != null : "no scoured list";
+        List<? extends String> scoured = MurkConfig.SCOURED_BLOCKS.get();
+        List<? extends String> transforms = MurkConfig.TRANSFORMS.get();
+        List<? extends String> devices = MurkConfig.SNUFFED_DEVICES.get();
+        boolean allPlants = MurkConfig.SCOUR_ALL_PLANTS.getAsBoolean();
         int dataVersion = ScourRules.dataVersion();
         int tags = tagVersion;
         int size = Block.BLOCK_STATE_REGISTRY.size();
@@ -323,7 +324,7 @@ public final class FogScour {
     // What takes the slow path: a transform, a scoured block, or farmland. Fire is not slow.
     private static boolean wantsSlow(Level level, BlockPos pos, BlockState state) {
         return ScourRules.wants(level, pos, state)
-                || (Config.ENABLE_SCOUR.get() && state.is(Blocks.FARMLAND) && !ScourRules.immune(state));
+                || (MurkConfig.ENABLE_SCOUR.get() && state.is(Blocks.FARMLAND) && !ScourRules.immune(state));
     }
 
     // What the murk puts out is a datapack matter now (#fogged:doused, #fogged:knocked_down), bar the
@@ -346,12 +347,12 @@ public final class FogScour {
             return;
         }
 
-        if (Config.ENABLE_EXTINGUISH.get()) {
+        if (MurkConfig.ENABLE_EXTINGUISH.get()) {
             if (extinguish(level, pos, state)) {
                 return;
             }
         }
-        if (Config.ENABLE_SCOUR.get() && state.is(Blocks.FARMLAND) && !ScourRules.immune(state)) {
+        if (MurkConfig.ENABLE_SCOUR.get() && state.is(Blocks.FARMLAND) && !ScourRules.immune(state)) {
             level.setBlock(pos, Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
             BlockPos above = pos.above();
             BlockState planted = level.getBlockState(above);

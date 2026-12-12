@@ -2,6 +2,7 @@ package com.fogged.air;
 
 import com.fogged.murk.MurkField;
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import java.util.ArrayList;
 import java.util.List;
 import com.fogged.registry.ModAttachments;
@@ -72,7 +73,7 @@ public final class AirPocketDebug {
                 .append(", walked ").append(dim.walked.contains(pos.asLong()))
                 .append(", in a body ").append(dim.index.containsKey(pos.asLong()))
                 .append(", candidate ").append(candidate(level, dim, chunk, pos, surface));
-        AirFill fill = AirFill.run(level, List.of(new AirFill.Seed(pos.immutable(), Direction.DOWN)), Config.POCKET_MAX_VOLUME.get());
+        AirFill fill = AirFill.run(level, List.of(new AirFill.Seed(pos.immutable(), Direction.DOWN)), AirConfig.POCKET_MAX_VOLUME.get());
         out.append("; fill ").append(fill.result()).append(" spilled ").append(fill.spilled())
                 .append(" vented ").append(fill.vented()).append(" capped ").append(fill.capped())
                 .append(" foreign ").append(fill.foreign()).append(", air ").append(fill.air().size())

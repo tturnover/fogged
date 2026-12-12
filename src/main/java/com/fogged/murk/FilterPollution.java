@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.air.AirtightSync;
 import com.fogged.client.PlacedFilterRenderer;
@@ -96,7 +97,7 @@ public final class FilterPollution {
     // A filter's capacity in blocks of murk, to turn steps into blocks and back; one that never clogs is
     // reckoned at a nominal size, so its steps still come back as they went down.
     private static int capacityOf(net.minecraft.world.item.Item item) {
-        int capacity = Config.filterCapacity(item);
+        int capacity = AirConfig.filterCapacity(item);
         return capacity > 0 ? capacity : 1000;
     }
 
@@ -196,7 +197,7 @@ public final class FilterPollution {
         if (chunks == null || chunks.isEmpty()) {
             return;
         }
-        int shed = (int) Math.round(Config.FILTER_CLEAN_RATE.get());
+        int shed = (int) Math.round(AirConfig.FILTER_CLEAN_RATE.get());
         it.unimi.dsi.fastutil.longs.LongIterator it = chunks.iterator();
         while (it.hasNext()) {
             long packed = it.nextLong();
@@ -214,7 +215,7 @@ public final class FilterPollution {
                 net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(e.getKey());
                 net.minecraft.world.level.block.Block block = level.getBlockState(pos).getBlock();
                 net.minecraft.world.item.Item item = block.asItem();
-                if (Config.filterCapacity(item) < 0) {
+                if (AirConfig.filterCapacity(item) < 0) {
                     entries.remove();
                     dirty = true;
                     continue;
@@ -387,7 +388,7 @@ public final class FilterPollution {
 
         // The grime colour, lightened so it reads against the bar's black.
         private static int barColor() {
-            int c = Config.filterPollutionColor();
+            int c = AirConfig.filterPollutionColor();
             int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
             r += (255 - r) * 45 / 100;
             g += (255 - g) * 45 / 100;

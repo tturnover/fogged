@@ -1,6 +1,7 @@
 package com.fogged.client;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.item.FogWalker;
 
@@ -63,7 +64,7 @@ public class FogWalkerLayer<T extends LivingEntity, M extends HumanoidModel<T>> 
                     .getBlockModel(block.getBlock().defaultBlockState()).getParticleIcon(ModelData.EMPTY);
             // White when clean, all the way to the grime colour clogged.
             float t = filter.worn();
-            int grime = Config.filterPollutionColor();
+            int grime = AirConfig.filterPollutionColor();
             int r = (int) (255 + (((grime >> 16) & 0xFF) - 255) * t);
             int g = (int) (255 + (((grime >> 8) & 0xFF) - 255) * t);
             int b = (int) (255 + ((grime & 0xFF) - 255) * t);

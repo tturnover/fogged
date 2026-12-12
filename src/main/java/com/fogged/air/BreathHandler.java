@@ -3,6 +3,7 @@ package com.fogged.air;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.client.FogWalkerHud;
 import com.fogged.item.FogWalker;
@@ -37,7 +38,7 @@ public class BreathHandler {
             return;
         }
 
-        if (player.isCreative() || player.isSpectator() || !Config.synced(Config.PLAYER_SUFFOCATION)) {
+        if (player.isCreative() || player.isSpectator() || !Config.synced(AirConfig.PLAYER_SUFFOCATION)) {
             return;
         }
         // A fog walker's clogged filter lets no air through, in the murk, out of it, or under water.
@@ -66,7 +67,7 @@ public class BreathHandler {
     // meaning (the entity type's own flag, the water tag) is the one wanted here, as the note above says.
     @SuppressWarnings("deprecation")
     public static boolean breathingMurk(Player player) {
-        return Config.synced(Config.PLAYER_SUFFOCATION)
+        return Config.synced(AirConfig.PLAYER_SUFFOCATION)
                 && !player.isCreative()
                 && !player.isSpectator()
                 && !player.canBreatheUnderwater()
@@ -84,7 +85,7 @@ public class BreathHandler {
     // meaning (the entity type's own flag, the water tag) is the one wanted here, as the note above says.
     @SuppressWarnings("deprecation")
     public static boolean underMurkWater(Player player) {
-        return Config.synced(Config.PLAYER_SUFFOCATION)
+        return Config.synced(AirConfig.PLAYER_SUFFOCATION)
                 && !player.isCreative()
                 && !player.isSpectator()
                 && !player.canBreatheUnderwater()
@@ -96,7 +97,7 @@ public class BreathHandler {
     // Air is spent in whole units while the depth factor is continuous, so the leftover fraction is
     // rolled as a chance for one extra unit -- otherwise small factors round away to nothing.
     private static int airLoss(Player player) {
-        double loss = Config.synced(Config.AIR_LOSS_PER_TICK)
+        double loss = Config.synced(AirConfig.AIR_LOSS_PER_TICK)
                 * MurkField.depthAirFactor(player.level(), player.getEyePosition());
         int whole = (int) loss;
         if (player.getRandom().nextDouble() < loss - whole) {
@@ -118,7 +119,7 @@ public class BreathHandler {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        if (!event.getSource().is(DamageTypes.DROWN) || !Config.synced(Config.PLAYER_SUFFOCATION)) {
+        if (!event.getSource().is(DamageTypes.DROWN) || !Config.synced(AirConfig.PLAYER_SUFFOCATION)) {
             return; // not our doing: with player suffocation off we never induce drowning
         }
         Level level = player.level();

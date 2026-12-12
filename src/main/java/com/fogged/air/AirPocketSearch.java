@@ -2,6 +2,7 @@ package com.fogged.air;
 
 import com.fogged.murk.MurkField;
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import java.util.List;
 import com.fogged.registry.ModAttachments;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -110,7 +111,7 @@ final class AirPocketSearch {
                 budget -= 1;
                 if (candidate(level, dim, chunk, at, surface)) {
                     AirFill fill = AirFill.run(level, List.of(new AirFill.Seed(at.immutable(), Direction.DOWN)),
-                            Config.POCKET_MAX_VOLUME.get(), tooBig);
+                            AirConfig.POCKET_MAX_VOLUME.get(), tooBig);
                     budget -= fill.order().size();
                     dim.walked.addAll(fill.order());
                     if (fill.capped() || fill.result() == AirFill.Result.OVERSIZE) {

@@ -1,6 +1,7 @@
 package com.fogged.client;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.air.BreathHandler;
 import com.fogged.item.FogWalker;
@@ -43,7 +44,7 @@ public final class FogWalkerHud {
         if (filter == null) {
             return;
         }
-        boolean clogged = FogWalker.choking(player) && Config.synced(Config.PLAYER_SUFFOCATION);
+        boolean clogged = FogWalker.choking(player) && Config.synced(AirConfig.PLAYER_SUFFOCATION);
         boolean inWater = !clogged && BreathHandler.underMurkWater(player);
         if (!clogged && !inWater && !BreathHandler.breathingMurk(player)) {
             return;

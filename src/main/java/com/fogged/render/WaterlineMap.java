@@ -3,6 +3,7 @@ package com.fogged.render;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 
 import java.util.concurrent.ExecutorService;
@@ -287,7 +288,7 @@ public final class WaterlineMap {
             lastWellsVersion = MurkSurfaces.version();
             lastRecomputeTick = tick;
             rescan = new Rescan(spare, ++generation, cx, cz, surfaceRow, surfaceY, foamBand(),
-                    (float) (double) Config.FOAM_WIDTH.get());
+                    (float) (double) RenderConfig.FOAM_WIDTH.get());
             spare = null;
             lastReseedMs = 0.0;
         }

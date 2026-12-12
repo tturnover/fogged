@@ -1,6 +1,7 @@
 package com.fogged.render;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 
 import org.lwjgl.opengl.GL11;
@@ -79,7 +80,7 @@ public final class NoiseField {
     @SubscribeEvent
     static void onRenderFrame(RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !Config.RENDER_PLANE.getAsBoolean()) {
+        if (mc.level == null || !RenderConfig.RENDER_PLANE.getAsBoolean()) {
             valid = false;
             return;
         }

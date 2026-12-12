@@ -3,6 +3,7 @@ package com.fogged.render;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.debug.GpuTimer;
@@ -77,7 +78,7 @@ public final class MurkComposite {
 
     /** Whether the volumetric murk is to be drawn: asked for, and no shader pack in the way. */
     static boolean volume(boolean pack) {
-        return !pack && Config.VOLUMETRIC_MURK.getAsBoolean() && FogShaders.murkComposite() != null;
+        return !pack && RenderConfig.VOLUMETRIC_MURK.getAsBoolean() && FogShaders.murkComposite() != null;
     }
 
     // Whether the last frame's pass drew the volumetric murk. Until it has, and as soon as it fails to,
@@ -95,7 +96,7 @@ public final class MurkComposite {
     private static void render(boolean pack) {
         assert RenderSystem.isOnRenderThread() : "composite off the render thread";
         assert Minecraft.getInstance().getMainRenderTarget() != null : "no main target";
-        boolean hud = Config.DEBUG_HUD.getAsBoolean();
+        boolean hud = RenderConfig.DEBUG_HUD.getAsBoolean();
         long start = System.nanoTime();
         if (hud) {
             gpu.begin();
@@ -119,7 +120,7 @@ public final class MurkComposite {
         // How deep the surface's shadow on the world beneath gets, scaled by vanilla's Darkness Effect slider
         // (Game design rule 11); the shader draws it pixel by pixel.
         double slider = mc.options.darknessEffectScale().get();
-        float darkness = (float) (Config.MURK_DARKNESS.get() * slider);
+        float darkness = (float) (RenderConfig.MURK_DARKNESS.get() * slider);
         if (inside && !pack && !volume && darkness <= 0.0F) {
             return false; // without a pack the vanilla fog uniforms fog the inside, and nothing is left to dim
         }
@@ -179,7 +180,7 @@ public final class MurkComposite {
         Matrix4f invView = pack ? IrisCompatibility.gbufferModelView(INV_VIEW).invert() : INV_VIEW.rotation(camera.rotation());
         float relY = (float) (MurkField.openSurface(mc.level) - camera.getPosition().y);
         float[] c = Config.planeColor();
-        if (Config.DEBUG_VIEW.get() != Config.DebugView.OFF) {
+        if (RenderConfig.DEBUG_VIEW.get() != Config.DebugView.OFF) {
             c = MAGENTA; // any debug view paints this pass magenta
         }
         float far = MurkFog.end();
@@ -198,7 +199,7 @@ public final class MurkComposite {
         shader.safeGetUniform("PlaneFade").set(MurkFog.rimStart(reach), reach);
         Vec3 cam = camera.getPosition();
         MurkFrame.bind(shader, cam.x, cam.y, cam.z, true); // the murk starts under sealed rooms' air
-        shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
+        shader.safeGetUniform("PeelDebug").set(RenderConfig.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
         shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
         MurkFrame.bindAir(shader, mc.level, cam, volume);
         if (volume) {

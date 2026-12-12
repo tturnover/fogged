@@ -3,6 +3,7 @@ package com.fogged.mixin.compat;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.CompatConfig;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,6 +23,6 @@ public abstract class ThirstExhaustionMixin {
         if (!MurkField.breathing(player)) {
             return amount; // a filter's air is as dry as the air above the surface
         }
-        return amount * (float) (double) Config.MURK_THIRST_SCALE.get();
+        return amount * (float) (double) CompatConfig.MURK_THIRST_SCALE.get();
     }
 }

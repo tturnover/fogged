@@ -3,6 +3,7 @@ package com.fogged.render;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -209,7 +210,7 @@ public final class MurkSurfaces {
      * nothing there to land on: the plane is not drawn.
      */
     private static int planeTop(net.minecraft.world.level.Level level) {
-        if (!Config.dimensionEnabled(level) || !Config.RENDER_PLANE.getAsBoolean()) {
+        if (!Config.dimensionEnabled(level) || !RenderConfig.RENDER_PLANE.getAsBoolean()) {
             return Integer.MIN_VALUE;
         }
         return (int) Math.ceil(MurkField.openSurface(level));

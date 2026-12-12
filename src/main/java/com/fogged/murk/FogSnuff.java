@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.ColdSweatCompatibility;
 import com.fogged.compat.CreateCompatibility;
@@ -61,7 +62,7 @@ public final class FogSnuff {
     private static List<TagKey<Block>> deviceTags = List.of();
 
     private static void ensureDevices() {
-        List<? extends String> raw = Config.SNUFFED_DEVICES.get();
+        List<? extends String> raw = MurkConfig.SNUFFED_DEVICES.get();
         if (raw == cachedRaw) {
             return;
         }
@@ -276,7 +277,7 @@ public final class FogSnuff {
      */
     public static boolean snuffedAt(Level level, BlockPos pos) {
         ensureDevices();
-        if (!Config.ENABLE_WORLD_CHANGES.get() || !Config.ENABLE_EXTINGUISH.get()
+        if (!MurkConfig.ENABLE_WORLD_CHANGES.get() || !MurkConfig.ENABLE_EXTINGUISH.get()
                 || !Config.dimensionEnabled(level)) {
             return false;
         }

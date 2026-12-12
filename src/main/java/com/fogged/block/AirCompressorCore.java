@@ -11,6 +11,7 @@ import com.fogged.air.AirPockets;
 import com.fogged.air.AirPocketMeasure;
 import com.fogged.air.AirPocketPressure;
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.registry.ModParticles;
 
 import net.minecraft.core.BlockPos;
@@ -286,7 +287,7 @@ public final class AirCompressorCore {
             carry = 0.0;
             return 0.0;
         }
-        double perTick = Math.min(Config.COMPRESSOR_FILL_RATE.getAsInt() * power, supplyFlow) / 20.0;
+        double perTick = Math.min(AirConfig.COMPRESSOR_FILL_RATE.getAsInt() * power, supplyFlow) / 20.0;
         carry = Math.min(carry + perTick, perTick + 1.0);
         int want = (int) Math.min(carry, Math.ceil(room));
         if (want <= 0) {
@@ -735,7 +736,7 @@ public final class AirCompressorCore {
         tag.putInt("Volume", b == null ? 0 : b.cells().size());
         tag.putInt("Held", b == null ? 0 : (int) Math.round(b.airVolume()));
         tag.putDouble("Flow", supplyFlow);
-        tag.putInt("Need", Config.COMPRESSOR_FILL_RATE.getAsInt());
+        tag.putInt("Need", AirConfig.COMPRESSOR_FILL_RATE.getAsInt());
         tag.putDouble("Pumped", pumped);
         tag.putDouble("Loss", b != null && level() != null ? AirPocketPressure.leakRate(level(), b) : 0.0);
         Level level = level();

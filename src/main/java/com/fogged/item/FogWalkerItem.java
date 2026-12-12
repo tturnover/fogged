@@ -3,6 +3,7 @@ package com.fogged.item;
 import java.util.List;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.item.FogWalker.SuitFilter;
 import com.fogged.registry.ModArmorMaterials;
 import com.fogged.registry.ModDataComponents;
@@ -53,7 +54,7 @@ public class FogWalkerItem extends ArmorItem {
             player.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.8F, 0.8F);
             return true;
         }
-        if (!Config.fitsFogWalker(carried)) {
+        if (!AirConfig.fitsFogWalker(carried)) {
             return false; // not a filter it takes: let the click do what it would
         }
         if (fitted != null && carried.getCount() > 1) {

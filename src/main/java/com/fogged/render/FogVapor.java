@@ -3,6 +3,7 @@ package com.fogged.render;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.DistantHorizonsCompatibility;
 import com.fogged.compat.IrisCompatibility;
@@ -63,7 +64,7 @@ public final class FogVapor {
      */
     @SubscribeEvent(priority = EventPriority.LOW)
     static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (!Config.RENDER_PLANE.getAsBoolean() || Config.VAPOR_STRENGTH.get() <= 0.0) {
+        if (!RenderConfig.RENDER_PLANE.getAsBoolean() || RenderConfig.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
         // Drawn before the water pass (water veils the mist) and after it (the mist veils water), so the layer
@@ -113,7 +114,7 @@ public final class FogVapor {
 
     private static void render(Matrix4f view, Vec3 cam, double surfaceY, float relY, float fogFar,
             boolean below, double timeSeconds, SceneDepth depth) {
-        boolean time = Config.DEBUG_HUD.getAsBoolean() && depth == SceneDepth.SCENE && over;
+        boolean time = RenderConfig.DEBUG_HUD.getAsBoolean() && depth == SceneDepth.SCENE && over;
         if (time) {
             gpu.begin();
         }
@@ -173,7 +174,7 @@ public final class FogVapor {
      */
     public static void drawFar(Minecraft mc, Vec3 cam, float lodStart, float outer) {
         assert mc != null && cam != null : "far draw without a frame";
-        if (Config.VAPOR_STRENGTH.get() <= 0.0) {
+        if (RenderConfig.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
         double surfaceY = MurkField.openSurface(mc.level);
@@ -263,7 +264,7 @@ public final class FogVapor {
         RenderSystem.disableCull();     // seen from both sides
         RenderSystem.setShaderTexture(0, WaterlineMap.textureId());
         RenderSystem.setShaderTexture(3, depth.depthTextureId());
-        return far == null && Config.PLANE_SOFT_OCCLUSION.getAsBoolean() && depth.depthAvailable() ? 1.0F : 0.0F;
+        return far == null && RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean() && depth.depthAvailable() ? 1.0F : 0.0F;
     }
 
     // The vapour shader's uniforms for one copy (far null for the near one): world anchoring, the
@@ -296,7 +297,7 @@ public final class FogVapor {
         shader.safeGetUniform("WaterlineSize").set((float) WaterlineMap.size());
         shader.safeGetUniform("WaterlineMaxDist").set(WaterlineMap.MAX_DIST);
         shader.safeGetUniform("FoamPixelsPerBlock").set((float) WaterlineMap.cellsPerBlock());
-        shader.safeGetUniform("FoamWidth").set((float) (double) Config.FOAM_WIDTH.get());
+        shader.safeGetUniform("FoamWidth").set((float) (double) RenderConfig.FOAM_WIDTH.get());
         shader.safeGetUniform("PlaneFadeStart").set(fadeFrom);
         shader.safeGetUniform("PlaneFadeEnd").set(fadeTo);
         // Framebuffer size so the shader maps gl_FragCoord into the scene-depth snapshot.
@@ -753,7 +754,7 @@ public final class FogVapor {
         double az = Math.rint(cam.z / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         // The clock the fallback evaluation runs at: the texture's own, so the seam is invisible.
         float time = NoiseField.valid() ? NoiseField.time() : (float) timeSeconds;
-        float depthValid = Config.PLANE_SOFT_OCCLUSION.getAsBoolean() && depth.depthAvailable() ? 1.0F : 0.0F;
+        float depthValid = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean() && depth.depthAvailable() ? 1.0F : 0.0F;
         int depthTex = depth.depthTextureId();
 
         double spacing = undulation / sheets;

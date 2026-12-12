@@ -2,6 +2,8 @@ package com.fogged.render;
 
 import com.fogged.murk.MurkField;
 import com.fogged.Config;
+import com.fogged.CompatConfig;
+import com.fogged.RenderConfig;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.registry.ModParticles;
 import net.minecraft.core.BlockPos;
@@ -57,7 +59,7 @@ final class FoamSpray {
         if (camPos.y > surfaceY + 32.0 || camPos.y < low - 32.0) {
             return; // only when the camera is near the surface
         }
-        if ((double) Config.FOAM_WIDTH.get() <= 0.0) {
+        if ((double) RenderConfig.FOAM_WIDTH.get() <= 0.0) {
             return; // foam turned off
         }
         // Tinted campfire smoke (see FoamParticle): big, soft and slow-rising, which reads as foam
@@ -104,7 +106,7 @@ final class FoamSpray {
             }
         }
         // Sable ships are not entities but break the surface as a boat does; their waterline is probed.
-        if (SABLE && Config.SABLE_FOAM.getAsBoolean()) {
+        if (SABLE && CompatConfig.SABLE_FOAM.getAsBoolean()) {
             HULLS.set(level, foam, rnd, surfaceY);
             SableCompatibility.sampleWakes(level, surfaceY, band, SUBLEVEL_PROBES, rnd, HULLS);
             HULLS.set(null, null, null, 0.0); // hold no level past the tick

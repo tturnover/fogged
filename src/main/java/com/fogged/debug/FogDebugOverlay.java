@@ -3,6 +3,7 @@ package com.fogged.debug;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.DistantHorizonsCompatibility;
 import com.fogged.compat.SodiumCompatibility;
@@ -43,7 +44,7 @@ public final class FogDebugOverlay {
     @SubscribeEvent
     static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!Config.DEBUG_HUD.getAsBoolean() || mc.options.hideGui || mc.level == null || mc.player == null) {
+        if (!RenderConfig.DEBUG_HUD.getAsBoolean() || mc.options.hideGui || mc.level == null || mc.player == null) {
             return;
         }
         // The vanilla debug screen owns this corner; don't fight it for the same pixels.
@@ -53,7 +54,7 @@ public final class FogDebugOverlay {
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         boolean fogged = MurkField.foggedView(mc.level, cam);
         List<Line> lines = new ArrayList<>();
-        lines.add(new Line("Fogged  view=" + Config.DEBUG_VIEW.get(), PLAIN));
+        lines.add(new Line("Fogged  view=" + RenderConfig.DEBUG_VIEW.get(), PLAIN));
         lines.add(new Line(String.format("surface %.2f  here %.2f  camera %.2f", MurkField.openSurface(mc.level),
                 MurkField.surface(mc.level, cam.x, cam.z), cam.y), PLAIN));
         lines.add(new Line(fogged ? "camera: murk side" : "camera: dry side", PLAIN));
@@ -70,7 +71,7 @@ public final class FogDebugOverlay {
         if (FogPlaneRenderer.lastThroughPack()) {
             lines.add(new Line("drawn through the Iris shader pack", PLAIN));
         }
-        lines.add(Config.PLANE_SOFT_OCCLUSION.getAsBoolean()
+        lines.add(RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean()
                 ? new Line(FogPlaneRenderer.lastDepthValid()
                         ? "scene depth: captured" : "scene depth: UNAVAILABLE",
                         FogPlaneRenderer.lastDepthValid() ? OK : BAD)
@@ -85,7 +86,7 @@ public final class FogDebugOverlay {
                 + com.fogged.render.WaterProxies.lastBoxes() + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
         timingLines(lines);
         lines.add(new Line("foam sites in " + FoamSites.cachedChunks() + " chunks", PLAIN));
-        lines.add(new Line("vapor " + (Config.VAPOR_STRENGTH.get() > 0.0
+        lines.add(new Line("vapor " + (RenderConfig.VAPOR_STRENGTH.get() > 0.0
                 ? FogVapor.SHEETS + " sheets"
                         + (FogVapor.UNDERSIDE ? " both sides" : "")
                         + (FogVapor.UNDERWATER ? " x2 (under water)" : "")

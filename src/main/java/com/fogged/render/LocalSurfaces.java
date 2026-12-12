@@ -2,6 +2,7 @@ package com.fogged.render;
 
 import com.fogged.murk.MurkField;
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.debug.AutoPilot;
 import org.joml.Matrix4f;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -83,7 +84,7 @@ final class LocalSurfaces {
         FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fade[0], fade[1], fade[2], under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
         MurkColumns.unbind(shader);
         shader.safeGetUniform("LocalSurface").set(kind);
-        int holes = Config.PLANE_SOFT_OCCLUSION.getAsBoolean() ? EntityHoles.gather(mc.level, cam, y) : 0;
+        int holes = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean() ? EntityHoles.gather(mc.level, cam, y) : 0;
         shader.safeGetUniform("EntityHoleCount").set(holes);
         shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
     }

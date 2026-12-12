@@ -3,6 +3,7 @@ package com.fogged.compat;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.CompatConfig;
 
 import java.util.function.Function;
 
@@ -26,7 +27,7 @@ public final class MurkTempModifier extends TempModifier {
         if (trait != Temperature.Trait.WORLD || !MurkField.breathing(entity)) {
             return UNCHANGED; // a filter's air is as warm as the air above the surface
         }
-        double keep = 1.0 - Config.MURK_COLDNESS.get();
+        double keep = 1.0 - CompatConfig.MURK_COLDNESS.get();
         if (keep >= 1.0) {
             return UNCHANGED;
         }

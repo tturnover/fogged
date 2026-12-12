@@ -1,6 +1,8 @@
 package com.fogged.render;
 
 import com.fogged.Config;
+import com.fogged.CompatConfig;
+import com.fogged.RenderConfig;
 import com.fogged.compat.SableCompatibility;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -35,7 +37,7 @@ final class WaterlineStamps {
                 crossing.add(e);
             }
         }
-        boolean sable = SABLE && Config.SABLE_FOAM.getAsBoolean();
+        boolean sable = SABLE && CompatConfig.SABLE_FOAM.getAsBoolean();
         if (crossing.isEmpty() && !sable && !lastStamped) {
             return false; // nothing crossed last tick and nothing crosses now: the field is untouched
         }
@@ -44,7 +46,7 @@ final class WaterlineStamps {
         java.util.Arrays.fill(targetH, 1.0F);
         stampBoxCount = 0;
         stampOverflow = false;
-        float foamWidth = (float) (double) Config.FOAM_WIDTH.get();
+        float foamWidth = (float) (double) RenderConfig.FOAM_WIDTH.get();
         stampEntities(crossing, surfaceY, band, foamWidth);
         if (sable) {
             ShipStamper ships = SHIPS.reset(foamWidth * cellsPerBlock, surfaceY);

@@ -2,6 +2,8 @@ package com.fogged.render;
 
 import com.fogged.murk.MurkField;
 import com.fogged.Config;
+import com.fogged.CompatConfig;
+import com.fogged.RenderConfig;
 import com.fogged.compat.SableCompatibility;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -50,7 +52,7 @@ public final class WaterlineTexture {
         assert Config.foamColor().length >= 3 : "foam colour has no rgb";
         float[] plane = Config.planeColor();
         float[] foam = Config.foamColor();
-        int h = Float.floatToIntBits((float) (double) Config.FOAM_WIDTH.get());
+        int h = Float.floatToIntBits((float) (double) RenderConfig.FOAM_WIDTH.get());
         for (int i = 0; i < 3; i++) {
             h = h * 31 + Float.floatToIntBits(plane[i]);
         }
@@ -80,7 +82,7 @@ public final class WaterlineTexture {
         // Hoisted out of the per-texel loop: each is a config lookup.
         float[] planeCol = foamImg == null ? null : Config.planeColor();
         float[] foamCol = foamImg == null ? null : Config.foamColor();
-        float foamWidth = foamImg == null ? 0.0F : (float) (double) Config.FOAM_WIDTH.get();
+        float foamWidth = foamImg == null ? 0.0F : (float) (double) RenderConfig.FOAM_WIDTH.get();
         // The pack plane samples this map clamped with no bounds test, so the rim is pinned to bare plane
         // colour, or foam touching it would streak to the horizon.
         int rimPixel = foamImg == null ? 0
@@ -208,7 +210,7 @@ public final class WaterlineTexture {
         }
         out.add(String.format(java.util.Locale.ROOT, "origin %d %d, cell %d %d, surface %.3f, local surface here %.3f, well floor %d, sable foam %s, columns: shown | target | blocks | hull",
                 originX, originZ, cx, cz, surfaceY, MurkSurfaces.at(wx, wz, surfaceY, surfaceY), ClearWells.floorAt(Mth.floor(wx), Mth.floor(wz)),
-                Config.SABLE_FOAM.getAsBoolean()));
+                CompatConfig.SABLE_FOAM.getAsBoolean()));
         for (int dz = -r; dz <= r; dz++) {
             StringBuilder a = new StringBuilder(), b = new StringBuilder(), c = new StringBuilder();
             for (int dx = -r; dx <= r; dx++) {

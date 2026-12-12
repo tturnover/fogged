@@ -103,7 +103,7 @@ public final class FoggedCommands {
             src.sendFailure(Component.literal("No server level."));
             return 0;
         }
-        if (!Config.ENABLE_AIR_POCKETS.get()) {
+        if (!AirConfig.ENABLE_AIR_POCKETS.get()) {
             src.sendSuccess(() -> Component.literal("Air pockets are turned off (enableAirPockets)."), false);
             return Command.SINGLE_SUCCESS;
         }
@@ -151,7 +151,7 @@ public final class FoggedCommands {
     // How far to look before giving up, scaled off the spacing so a group just past a fixed range isn't
     // missed; bounded, as a spacing can leave the world nearly empty.
     private static int locateRange() {
-        return Math.max(10000, Config.PILLAR_GROUP_SPACING.getAsInt() * 5);
+        return Math.max(10000, WorldgenConfig.PILLAR_GROUP_SPACING.getAsInt() * 5);
     }
 
     private static String describe(KarstPillarsFeature.Layout kind) {
@@ -188,7 +188,7 @@ public final class FoggedCommands {
             src.sendFailure(Component.literal("No server level."));
             return 0;
         }
-        if (!Config.GENERATE_PILLARS.get()) {
+        if (!WorldgenConfig.GENERATE_PILLARS.get()) {
             src.sendFailure(Component.literal("Karst pillars are turned off (generatePillars)."));
             return 0;
         }

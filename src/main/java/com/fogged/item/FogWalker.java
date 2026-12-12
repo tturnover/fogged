@@ -1,6 +1,7 @@
 package com.fogged.item;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.air.BreathHandler;
 
@@ -117,7 +118,7 @@ public final class FogWalker {
      * 0 for one that never clogs.
      */
     public static double wearPerSecond(Player player, SuitFilter filter) {
-        int capacity = Config.filterCapacity(filter.stack());
+        int capacity = AirConfig.filterCapacity(filter.stack());
         if (capacity <= 0) {
             return 0.0;
         }

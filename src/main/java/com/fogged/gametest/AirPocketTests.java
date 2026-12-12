@@ -5,6 +5,7 @@ import com.fogged.murk.MurkField;
 import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 
 import net.minecraft.core.BlockPos;
@@ -49,7 +50,7 @@ public final class AirPocketTests {
     @GameTest(template = "empty", timeoutTicks = 800)
     public static void murkTrapsAirAndLetsItGo(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        if (!Config.dimensionEnabled(level) || !Config.ENABLE_AIR_POCKETS.get()) {
+        if (!Config.dimensionEnabled(level) || !AirConfig.ENABLE_AIR_POCKETS.get()) {
             helper.fail("the murk or air pockets are off in the test world's dimension");
             return;
         }

@@ -5,6 +5,7 @@ import com.fogged.murk.MurkField;
 
 import com.fogged.air.AirFill;
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.murk.PlaneSensor;
 
 import net.minecraft.core.BlockPos;
@@ -34,7 +35,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * An air intake, where a compressor draws air: behind it or along a duct from its back. FACING points at what
- * it feeds; the mouth draws clean air either out of the murk or through a filter (Config.filterCapacity, wool
+ * it feeds; the mouth draws clean air either out of the murk or through a filter (AirConfig.filterCapacity, wool
  * by default), fitted by right-click.
  */
 public final class AirCompressorIntakeBlock extends Block implements EntityBlock {
@@ -156,8 +157,8 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
         if (!supply.clean()) {
             return 0.0;
         }
-        double flow = Config.COMPRESSOR_FILL_RATE.getAsInt()
-                * Math.pow(Math.max(0.0, 1.0 - Config.INTAKE_DUCT_LOSS.get() / 100.0), ducts);
+        double flow = AirConfig.COMPRESSOR_FILL_RATE.getAsInt()
+                * Math.pow(Math.max(0.0, 1.0 - AirConfig.INTAKE_DUCT_LOSS.get() / 100.0), ducts);
         if (supply == Supply.FILTERED) {
             flow *= MurkField.depthRadiusFactor(level, PlaneSensor.worldCenter(level, mouth(pos, state)));
         }
@@ -246,7 +247,7 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
-        if (Config.filterCapacity(stack) < 0 || state.getValue(FILTERED)) {
+        if (AirConfig.filterCapacity(stack) < 0 || state.getValue(FILTERED)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!level.isClientSide && fit(level, pos, stack)) {
@@ -261,7 +262,7 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
      */
     public static boolean fit(Level level, BlockPos pos, ItemStack stack) {
         BlockState state = level.getBlockState(pos);
-        if (Config.filterCapacity(stack) < 0 || !(state.getBlock() instanceof AirCompressorIntakeBlock)
+        if (AirConfig.filterCapacity(stack) < 0 || !(state.getBlock() instanceof AirCompressorIntakeBlock)
                 || state.getValue(FILTERED) || !(level.getBlockEntity(pos) instanceof AirCompressorIntakeBlockEntity be)) {
             return false;
         }
@@ -310,7 +311,7 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
                 || be.worn() <= 0.0) {
             return;
         }
-        double rate = Config.FILTER_CLEAN_RATE.get();
+        double rate = AirConfig.FILTER_CLEAN_RATE.get();
         BlockPos mouth = mouth(pos, state);
         if (rate <= 0.0 || !level.isLoaded(mouth) || murkAt(level, mouth)) {
             return;

@@ -1,6 +1,7 @@
 package com.fogged.zone;
 
 import com.fogged.Config;
+import com.fogged.WorldgenConfig;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -29,12 +30,12 @@ public final class Clearings {
 
     private record Params(boolean on, int spacing, double chance, int minR, int maxR, double gorge, double open, int floor) {
         static Params read() {
-            int spacing = Config.synced(Config.CLEARING_SPACING);
-            int maxR = Math.max(1, Math.min(Config.synced(Config.CLEARING_MAX_RADIUS), spacing / 4));
-            int minR = Math.min(Config.synced(Config.CLEARING_MIN_RADIUS), maxR);
-            return new Params(Config.synced(Config.CLEARINGS), spacing, Config.synced(Config.CLEARING_CHANCE), minR, maxR,
-                    Config.synced(Config.CLEARING_GORGE_CHANCE), Config.synced(Config.CLEARING_OPEN_CHANCE),
-                    Config.synced(Config.CLEARING_FLOOR));
+            int spacing = Config.synced(WorldgenConfig.CLEARING_SPACING);
+            int maxR = Math.max(1, Math.min(Config.synced(WorldgenConfig.CLEARING_MAX_RADIUS), spacing / 4));
+            int minR = Math.min(Config.synced(WorldgenConfig.CLEARING_MIN_RADIUS), maxR);
+            return new Params(Config.synced(WorldgenConfig.CLEARINGS), spacing, Config.synced(WorldgenConfig.CLEARING_CHANCE), minR, maxR,
+                    Config.synced(WorldgenConfig.CLEARING_GORGE_CHANCE), Config.synced(WorldgenConfig.CLEARING_OPEN_CHANCE),
+                    Config.synced(WorldgenConfig.CLEARING_FLOOR));
         }
     }
 

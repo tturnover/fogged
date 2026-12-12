@@ -1,6 +1,7 @@
 package com.fogged.worldgen;
 
 import com.fogged.Config;
+import com.fogged.WorldgenConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -192,7 +193,7 @@ final class KarstRock {
 
     // The configured block, falling back to stone for an id that names nothing.
     static BlockState pillarBlock() {
-        ResourceLocation id = ResourceLocation.tryParse(Config.PILLAR_BLOCK.get().trim());
+        ResourceLocation id = ResourceLocation.tryParse(WorldgenConfig.PILLAR_BLOCK.get().trim());
         if (id == null) {
             return Blocks.STONE.defaultBlockState();
         }

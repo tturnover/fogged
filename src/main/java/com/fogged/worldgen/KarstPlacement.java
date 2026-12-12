@@ -1,6 +1,7 @@
 package com.fogged.worldgen;
 
 import com.fogged.Config;
+import com.fogged.WorldgenConfig;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -65,7 +66,7 @@ public final class KarstPlacement {
         // Drawn from a random source of its own rather than from the one above, so switching this off
         // leaves the rest of the cell's group -- which way it runs, how long it is -- exactly as it
         // would otherwise have been, and only moves it back onto the ordinary jitter.
-        if (Config.PILLAR_SPAWN_GROUP.get()
+        if (WorldgenConfig.PILLAR_SPAWN_GROUP.get()
                 && gx == Math.floorDiv(spawn.getX(), spacing) && gz == Math.floorDiv(spawn.getZ(), spacing)) {
             RandomSource near = RandomSource.create(mix(seed, 0, 0, 0x59A00EL));
             double angle = near.nextDouble() * Math.PI * 2.0;
@@ -74,7 +75,7 @@ public final class KarstPlacement {
             anchorZ = spawn.getZ() + Math.sin(angle) * radius;
         }
 
-        boolean ridge = rnd.nextDouble() < Config.PILLAR_RIDGE_CHANCE.get();
+        boolean ridge = rnd.nextDouble() < WorldgenConfig.PILLAR_RIDGE_CHANCE.get();
 
         double angle = rnd.nextDouble() * Math.PI; // a line, so half a turn covers every direction
         int lengthMin = RIDGE_LENGTH_MIN;
@@ -93,8 +94,8 @@ public final class KarstPlacement {
     }
 
     static double ridgeStep() {
-        double mean = Config.PILLAR_RADIUS_MIN.get() + Math.max(Config.PILLAR_RADIUS_MIN.get(),
-                Config.PILLAR_RADIUS_MAX.get());
+        double mean = WorldgenConfig.PILLAR_RADIUS_MIN.get() + Math.max(WorldgenConfig.PILLAR_RADIUS_MIN.get(),
+                WorldgenConfig.PILLAR_RADIUS_MAX.get());
         return Math.max(4.0, mean * RIDGE_STEP_OF_DIAMETER);
     }
 
@@ -135,8 +136,8 @@ public final class KarstPlacement {
         int bottomY = minBuildHeight + 1; // +1 leaves the bedrock floor itself alone
         // The top is rolled between two offsets from the high-water mark, the lower of which may be
         // under it; a pair the wrong way round is read as the range it was meant to be.
-        int a = Config.PILLAR_TOP_MIN.getAsInt();
-        int b = Config.PILLAR_TOP_MAX.getAsInt();
+        int a = WorldgenConfig.PILLAR_TOP_MIN.getAsInt();
+        int b = WorldgenConfig.PILLAR_TOP_MAX.getAsInt();
         int topMin = Math.min(a, b);
         int topMax = Math.max(a, b);
         int topY = Mth.floor(waterMark) + topMin + rnd.nextInt(topMax - topMin + 1);
@@ -145,13 +146,13 @@ public final class KarstPlacement {
             return null;
         }
 
-        double radiusMin = Config.PILLAR_RADIUS_MIN.get();
-        double radiusMax = Math.max(radiusMin, Config.PILLAR_RADIUS_MAX.get());
+        double radiusMin = WorldgenConfig.PILLAR_RADIUS_MIN.get();
+        double radiusMax = Math.max(radiusMin, WorldgenConfig.PILLAR_RADIUS_MAX.get());
         double radius = radiusMin + rnd.nextDouble() * (radiusMax - radiusMin);
 
         // Lean: a random direction, a random amount up to the configured limit. Held as the horizontal
         // drift per block of height, which is all the placement loop needs.
-        double tilt = Math.toRadians(Config.PILLAR_TILT.get()) * rnd.nextDouble();
+        double tilt = Math.toRadians(WorldgenConfig.PILLAR_TILT.get()) * rnd.nextDouble();
         double azimuth = rnd.nextDouble() * Math.PI * 2.0;
         double driftX = Math.tan(tilt) * Math.cos(azimuth);
         double driftZ = Math.tan(tilt) * Math.sin(azimuth);
@@ -225,7 +226,7 @@ public final class KarstPlacement {
         assert level != null : "report without a level";
         assert !level.isClientSide() : "report on the client";
         double waterMark = com.fogged.murk.MurkSchedule.peakHeight();
-        int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
+        int spacing = WorldgenConfig.PILLAR_GROUP_SPACING.getAsInt();
         long seed = level.getSeed();
         BlockPos spawn = spawnAnchor(seed, sampler(level));
         Group group = groupAt(seed, Math.floorDiv(x, spacing), Math.floorDiv(z, spacing), spacing, spawn);
@@ -246,9 +247,9 @@ public final class KarstPlacement {
     // The furthest any tower could possibly reach from its own base at the current settings -- the
     // tallest one leaning hardest, at the widest radius, with every rib and bench at full stretch.
     static double worstCaseTowerReach(double waterMark) {
-        double tallest = waterMark + Math.max(Config.PILLAR_TOP_MIN.getAsInt(), Config.PILLAR_TOP_MAX.getAsInt()) + 64.0;
-        double radius = Math.max(Config.PILLAR_RADIUS_MIN.get(), Config.PILLAR_RADIUS_MAX.get());
-        return Math.tan(Math.toRadians(Config.PILLAR_TILT.get())) * tallest
+        double tallest = waterMark + Math.max(WorldgenConfig.PILLAR_TOP_MIN.getAsInt(), WorldgenConfig.PILLAR_TOP_MAX.getAsInt()) + 64.0;
+        double radius = Math.max(WorldgenConfig.PILLAR_RADIUS_MIN.get(), WorldgenConfig.PILLAR_RADIUS_MAX.get());
+        return Math.tan(Math.toRadians(WorldgenConfig.PILLAR_TILT.get())) * tallest
                 + radius * LUMP_MAX * (1.0 + STRATA_TOTAL_MAX)
                         * (1.0 + LEDGE_EXTRA_MAX + RIB_EXTRA_MAX * RIBS_PER_BAND);
     }
@@ -267,7 +268,7 @@ public final class KarstPlacement {
      */
     public static BlockPos findNearest(long seed, BlockPos spawn, int fromX, int fromZ, int maxBlocks,
             double waterMark, int minBuildHeight, int maxBuildHeight, Layout want) {
-        int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
+        int spacing = WorldgenConfig.PILLAR_GROUP_SPACING.getAsInt();
         int centreGx = Math.floorDiv(fromX, spacing);
         int centreGz = Math.floorDiv(fromZ, spacing);
         double slack = maxGroupExtent() + worstCaseTowerReach(waterMark);

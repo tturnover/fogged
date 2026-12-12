@@ -2,6 +2,7 @@ package com.fogged.air;
 
 import com.fogged.murk.MurkField;
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.compat.SableCompatibility;
 import com.fogged.murk.PlaneSensor;
 import java.util.ArrayList;
@@ -99,7 +100,7 @@ public final class AirPocketPressure {
     // under the murk's top. Counted once a body leaks, as its space is fixed for its life.
     /** Blocks of air a second {@code p} is losing through its holes now; 0 when it is not leaking. */
     public static double leakRate(Level level, AirBody p) {
-        return p.leaking() ? Config.AIR_LEAK_RATE.get() * Math.max(1, holeFaces(level, p)) : 0.0;
+        return p.leaking() ? AirConfig.AIR_LEAK_RATE.get() * Math.max(1, holeFaces(level, p)) : 0.0;
     }
 
     static int holeFaces(Level level, AirBody p) {
@@ -157,7 +158,7 @@ public final class AirPocketPressure {
     // hole is no longer its space once the line is over it.
     static void leak(ServerLevel level, Dim dim) {
         assert level != null && dim != null : "leak without a dimension";
-        double perFace = Config.AIR_LEAK_RATE.get() / 20.0;
+        double perFace = AirConfig.AIR_LEAK_RATE.get() / 20.0;
         List<AirBody> gone = null;
         List<AirBody> trim = null;
         for (AirBody p : dim.byId.values()) {

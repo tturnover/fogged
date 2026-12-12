@@ -4,6 +4,7 @@ import com.fogged.murk.RuleEntries;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.CompatConfig;
 import com.fogged.Fogged;
 import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
@@ -93,8 +94,8 @@ public final class SableBuoyancy {
     private record FloatTag(TagKey<Block> tag, Lift lift) {}
 
     private static void ensureFloatBlocks() {
-        assert Config.SABLE_FLOAT_BLOCKS.get() != null : "no float block list";
-        List<? extends String> raw = Config.SABLE_FLOAT_BLOCKS.get();
+        assert CompatConfig.SABLE_FLOAT_BLOCKS.get() != null : "no float block list";
+        List<? extends String> raw = CompatConfig.SABLE_FLOAT_BLOCKS.get();
         if (raw == cachedFloatList) {
             return;
         }
@@ -188,7 +189,7 @@ public final class SableBuoyancy {
     }
 
     private static void prePhysicsTick(SubLevelPhysicsSystem system, double timeStep) {
-        if (!Config.SABLE_BUOYANCY.get()) {
+        if (!CompatConfig.SABLE_BUOYANCY.get()) {
             return;
         }
         Level level = system.getLevel();
@@ -252,7 +253,7 @@ public final class SableBuoyancy {
             return; // nothing to float against
         }
         Vector3d up = gravity.div(-g); // world-space up: the way the displaced murk pushes
-        double density = Config.SABLE_MURK_DENSITY.get();
+        double density = CompatConfig.SABLE_MURK_DENSITY.get();
         // The debug force overlay keeps whatever vectors it is handed, so it gets copies; with the
         // overlay off nothing is retained and one pair of scratch vectors does for the whole hull.
         boolean tracking = sub.isTrackingIndividualQueuedForces();
@@ -309,7 +310,7 @@ public final class SableBuoyancy {
     // taking all of it in one substep, so a large drag can never push the motion back the other way.
     private static void drag(ServerSubLevel sub, RigidBodyHandle handle, Pose3dc pose, MassData mass,
             double submerged, double timeStep) {
-        double linear = Math.min(1.0, Config.SABLE_MURK_DRAG.get() * submerged * timeStep);
+        double linear = Math.min(1.0, CompatConfig.SABLE_MURK_DRAG.get() * submerged * timeStep);
         double spin = Math.min(1.0, SPIN_DRAG * submerged * timeStep);
         if (linear <= 0.0 && spin <= 0.0) {
             return;

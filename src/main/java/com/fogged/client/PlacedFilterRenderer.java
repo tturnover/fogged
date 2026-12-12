@@ -1,6 +1,7 @@
 package com.fogged.client;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.compat.SableClientCompat;
@@ -81,7 +82,7 @@ public final class PlacedFilterRenderer {
         }
         Vec3 cam = event.getCamera().getPosition();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        int grime = Config.filterPollutionColor();
+        int grime = AirConfig.filterPollutionColor();
         BlockRenderDispatcher blocks = mc.getBlockRenderer();
         RandomSource random = RANDOM;
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();

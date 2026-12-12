@@ -3,6 +3,7 @@ package com.fogged.create;
 import java.util.List;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.block.AirCompressorCore;
 import com.fogged.block.CompressorHost;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
@@ -86,7 +87,7 @@ public final class KineticAirCompressorBlockEntity extends KineticBlockEntity im
         }
         boolean client = level != null && level.isClientSide;
         boolean pumping = client ? controller.shownPressurizing() : controller.pressurizing();
-        return pumping ? (float) (double) Config.KINETIC_STRESS.get() : 0.0F;
+        return pumping ? (float) (double) AirConfig.KINETIC_STRESS.get() : 0.0F;
     }
 
     // Create counts a block's load per RPM and multiplies it by the speed; handing it the SU over the

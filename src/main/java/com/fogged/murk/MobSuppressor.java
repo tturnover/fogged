@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.air.Shelter;
 import com.fogged.registry.ModDamageTypes;
@@ -33,7 +34,7 @@ public class MobSuppressor {
     // Block natural/structure/spawner spawns of non-allowed mobs on the fogged side of the surface.
     @SubscribeEvent
     static void onFinalizeSpawn(FinalizeSpawnEvent event) {
-        if (!Config.MOB_SUFFOCATION.get()) {
+        if (!AirConfig.MOB_SUFFOCATION.get()) {
             return;
         }
         Mob mob = event.getEntity();
@@ -43,7 +44,7 @@ public class MobSuppressor {
         }
         // A sphere is breathable air, so it spawns like anywhere above the surface -- the mob only
         // starts suffocating if it wanders out.
-        if (Config.MOB_SPAWNS_IN_SPHERES.get()
+        if (AirConfig.MOB_SPAWNS_IN_SPHERES.get()
                 && Shelter.isBreathable(level, new Vec3(event.getX(), event.getY(), event.getZ()))) {
             return;
         }
@@ -69,7 +70,7 @@ public class MobSuppressor {
     // Drown out non-allowed mobs that are under the fog: count up while submerged, damage past the delay.
     @SubscribeEvent
     static void onEntityTick(EntityTickEvent.Post event) {
-        if (!Config.MOB_SUFFOCATION.get()) {
+        if (!AirConfig.MOB_SUFFOCATION.get()) {
             return;
         }
         Entity entity = event.getEntity();
@@ -90,8 +91,8 @@ public class MobSuppressor {
         int ticks = mob.getPersistentData().getInt(SUBMERGED_TICKS) + 1;
         mob.getPersistentData().putInt(SUBMERGED_TICKS, ticks);
 
-        int delayTicks = Config.MOB_SUFFOCATE_DELAY.getAsInt() * 20;
-        double damage = Config.MOB_SUFFOCATE_DAMAGE.get();
+        int delayTicks = AirConfig.MOB_SUFFOCATE_DELAY.getAsInt() * 20;
+        double damage = AirConfig.MOB_SUFFOCATE_DAMAGE.get();
         // Once past the delay, apply the per-second damage on each whole-second boundary.
         if (ticks > delayTicks && (ticks - delayTicks) % 20 == 0 && damage > 0.0) {
             mob.hurt(ModDamageTypes.fogSuffocation(level), (float) damage);

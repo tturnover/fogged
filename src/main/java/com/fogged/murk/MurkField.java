@@ -1,6 +1,8 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
+import com.fogged.MurkConfig;
 import com.fogged.air.Shelter;
 import com.fogged.zone.MurkZone;
 import com.fogged.zone.MurkZones;
@@ -39,7 +41,7 @@ public final class MurkField {
 
     /** Highest block Y the murk changes the world at in open murk: the open top less the untouched dead zone. */
     public static int activeTopBlock(Level level) {
-        return openTopBlock(level) - Config.WORLD_CHANGE_SKIP.getAsInt();
+        return openTopBlock(level) - MurkConfig.WORLD_CHANGE_SKIP.getAsInt();
     }
 
     /**
@@ -116,10 +118,10 @@ public final class MurkField {
     public static boolean works(Level level, BlockPos pos) {
         if (PlaneSensor.onSubLevel(level, pos)) {
             Vec3 c = PlaneSensor.worldCenter(level, pos);
-            return under(level, c.x, c.y + Config.WORLD_CHANGE_SKIP.getAsInt(), c.z) && !Shelter.shelters(level, pos);
+            return under(level, c.x, c.y + MurkConfig.WORLD_CHANGE_SKIP.getAsInt(), c.z) && !Shelter.shelters(level, pos);
         }
         double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
-        return under(level, x, y + Config.WORLD_CHANGE_SKIP.getAsInt(), z) && !Shelter.shelters(level, pos);
+        return under(level, x, y + MurkConfig.WORLD_CHANGE_SKIP.getAsInt(), z) && !Shelter.shelters(level, pos);
     }
 
     /**
@@ -127,10 +129,10 @@ public final class MurkField {
      * over it, fractional, so the depth scaling eases in instead of jumping at every step.
      */
     private static double depthSteps(Level level, Vec3 p) {
-        if (!Config.synced(Config.DEPTH_SCALING) || !Config.dimensionEnabled(level)) {
+        if (!Config.synced(AirConfig.DEPTH_SCALING) || !Config.dimensionEnabled(level)) {
             return 0.0;
         }
-        double step = Config.synced(Config.DEPTH_SCALING_BLOCKS);
+        double step = Config.synced(AirConfig.DEPTH_SCALING_BLOCKS);
         if (step <= 0.0) {
             return 0.0;
         }
@@ -141,7 +143,7 @@ public final class MurkField {
     /** Air-loss multiplier at world point {@code p}: compounds +percent per step of depth. */
     public static double depthAirFactor(Level level, Vec3 p) {
         double steps = depthSteps(level, p);
-        return steps <= 0.0 ? 1.0 : Math.pow(1.0 + Config.synced(Config.DEPTH_SCALING_PERCENT) / 100.0, steps);
+        return steps <= 0.0 ? 1.0 : Math.pow(1.0 + Config.synced(AirConfig.DEPTH_SCALING_PERCENT) / 100.0, steps);
     }
 
     /**
@@ -150,7 +152,7 @@ public final class MurkField {
      */
     public static double depthRadiusFactor(Level level, Vec3 p) {
         double steps = depthSteps(level, p);
-        return steps <= 0.0 ? 1.0 : Math.pow(Math.max(0.0, 1.0 - Config.synced(Config.DEPTH_SCALING_PERCENT) / 100.0), steps);
+        return steps <= 0.0 ? 1.0 : Math.pow(Math.max(0.0, 1.0 - Config.synced(AirConfig.DEPTH_SCALING_PERCENT) / 100.0), steps);
     }
 
     // ================================================================================================

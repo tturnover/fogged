@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -70,7 +71,7 @@ public final class MurkSchedule {
         if (peak == Double.NEGATIVE_INFINITY) {
             peak = 0.0; // empty schedule: scheduledHeight falls back the same way
         }
-        return peak + Math.max(synced(Config.OVERDAY_OFFSET_NOON), synced(Config.OVERDAY_OFFSET_MIDNIGHT));
+        return peak + Math.max(synced(MurkConfig.OVERDAY_OFFSET_NOON), synced(MurkConfig.OVERDAY_OFFSET_MIDNIGHT));
     }
 
     /** Drop the memo: the server's synced schedule may differ from what it was worked out with. */
@@ -88,7 +89,7 @@ public final class MurkSchedule {
         }
         // Cycle mode: fold the day count into a triangle wave over [first, last] so the height
         // ping-pongs instead of holding flat. The folded day stays in range for the interpolation below.
-        if (synced(Config.PLANE_HEIGHT_CYCLE) && days.length >= 2) {
+        if (synced(MurkConfig.PLANE_HEIGHT_CYCLE) && days.length >= 2) {
             double lo = days[0];
             double span = days[days.length - 1] - lo;
             if (span > 0.0) {
@@ -115,8 +116,8 @@ public final class MurkSchedule {
 
     // Offset eased from the noon value to the midnight value and back over one day.
     private static double overdayOffset(int timeOfDay) {
-        double min = synced(Config.OVERDAY_OFFSET_NOON);
-        double max = synced(Config.OVERDAY_OFFSET_MIDNIGHT);
+        double min = synced(MurkConfig.OVERDAY_OFFSET_NOON);
+        double max = synced(MurkConfig.OVERDAY_OFFSET_MIDNIGHT);
         // f = 0 at noon (6000), 1 at midnight (18000); smooth cosine in between.
         double f = (1.0 - Math.cos(2.0 * Math.PI * (timeOfDay - NOON_TICK) / TICKS_PER_DAY)) / 2.0;
         return min + (max - min) * f;
@@ -128,8 +129,8 @@ public final class MurkSchedule {
     private static double[] schedHeights = new double[0];
 
     private static void ensureSchedule() {
-        assert Config.PLANE_HEIGHT_SCHEDULE != null : "no schedule option";
-        List<? extends String> raw = synced(Config.PLANE_HEIGHT_SCHEDULE);
+        assert MurkConfig.PLANE_HEIGHT_SCHEDULE != null : "no schedule option";
+        List<? extends String> raw = synced(MurkConfig.PLANE_HEIGHT_SCHEDULE);
         if (raw == cachedScheduleRaw) {
             return;
         }

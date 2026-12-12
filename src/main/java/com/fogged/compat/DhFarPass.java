@@ -3,6 +3,8 @@ package com.fogged.compat;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.CompatConfig;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 import com.fogged.render.FogPlaneRenderer;
 import com.fogged.render.FogVapor;
@@ -92,7 +94,7 @@ public final class DhFarPass {
 
     /** Whether anything of ours belongs in DH's pass this frame. */
     private static boolean running(Minecraft mc) {
-        return !failed && mc.level != null && Config.DISTANT_HORIZONS.getAsBoolean()
+        return !failed && mc.level != null && CompatConfig.DISTANT_HORIZONS.getAsBoolean()
                 && Config.dimensionEnabled(mc.level)
                 // A pack replaces DH's framebuffer with its own gbuffers, and none of this mod's shaders
                 // may draw there (see IrisCompatibility). DH stays as it would be without the mod.
@@ -151,7 +153,7 @@ public final class DhFarPass {
             Minecraft mc = Minecraft.getInstance();
             try {
                 if (running(mc) && overSurface(mc, mc.gameRenderer.getMainCamera())
-                        && Config.RENDER_PLANE.getAsBoolean()
+                        && RenderConfig.RENDER_PLANE.getAsBoolean()
                         && DhApi.Delayed.renderProxy.getRenderingApi() == EDhApiRenderingApi.OPEN_GL) {
                     draw(mc, event.value.getRenderParam());
                 }

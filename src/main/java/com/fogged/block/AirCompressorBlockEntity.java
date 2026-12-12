@@ -3,6 +3,7 @@ package com.fogged.block;
 import java.util.List;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.registry.ModBlockEntities;
 
 import net.minecraft.core.BlockPos;
@@ -82,7 +83,7 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
         @Override
         public int filter(int want) {
             assert want >= 0 : "negative filter want";
-            double each = Config.COMPRESSOR_FILTER_FE.get();
+            double each = AirConfig.COMPRESSOR_FILTER_FE.get();
             if (each <= 0.0) {
                 return want;
             }
@@ -191,7 +192,7 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
 
     // What the compressor will spend next tick at most: a full tick's pumping.
     private int nextDemand() {
-        double fill = Config.COMPRESSOR_FILL_RATE.getAsInt() / 20.0 * Config.COMPRESSOR_FILTER_FE.get();
+        double fill = AirConfig.COMPRESSOR_FILL_RATE.getAsInt() / 20.0 * AirConfig.COMPRESSOR_FILTER_FE.get();
         return (int) Math.ceil(fill) + 1;
     }
 

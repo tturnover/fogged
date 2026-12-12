@@ -3,6 +3,7 @@ package com.fogged.render;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 import com.fogged.Fogged;
 
 import com.fogged.registry.ModParticles;
@@ -53,7 +54,7 @@ public final class MurkMotes {
         if (level == null || mc.isPaused()) {
             return;
         }
-        int perTick = Config.MOTES_PER_TICK.getAsInt();
+        int perTick = RenderConfig.MOTES_PER_TICK.getAsInt();
         if (perTick <= 0 || !Config.dimensionEnabled(level)) {
             return;
         }

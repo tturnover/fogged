@@ -1,6 +1,7 @@
 package com.fogged.air;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.compat.SableCompatibility;
 import java.util.List;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -32,7 +33,7 @@ public final class AirPocketMeasure {
      */
     public static Measure measure(ServerLevel level, List<AirFill.Seed> seeds, boolean create, boolean full) {
         Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
-        AirFill fill = AirFill.run(level, seeds, Config.POCKET_MAX_VOLUME.get());
+        AirFill fill = AirFill.run(level, seeds, AirConfig.POCKET_MAX_VOLUME.get());
         AirFill.Result r = fill.result();
         if (r == AirFill.Result.UNLOADED || r == AirFill.Result.BLOCKED) {
             return new Measure(r, false, false, null, new long[0]);

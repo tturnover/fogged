@@ -1,6 +1,7 @@
 package com.fogged.client;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 
 import com.fogged.block.AirCompressorIntakeBlock;
 import com.fogged.block.AirCompressorIntakeBlockEntity;
@@ -48,7 +49,7 @@ public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntak
 
         // White when clean, all the way to the grime colour clogged.
         float t = (float) be.worn();
-        int grime = Config.filterPollutionColor();
+        int grime = AirConfig.filterPollutionColor();
         int r = (int) (255 + (((grime >> 16) & 0xFF) - 255) * t);
         int g = (int) (255 + (((grime >> 8) & 0xFF) - 255) * t);
         int b = (int) (255 + ((grime & 0xFF) - 255) * t);

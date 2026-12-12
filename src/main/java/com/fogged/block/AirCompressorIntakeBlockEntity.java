@@ -78,7 +78,7 @@ public class AirCompressorIntakeBlockEntity extends BlockEntity {
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot == 0 && com.fogged.Config.filterCapacity(stack) >= 0;
+            return slot == 0 && com.fogged.AirConfig.filterCapacity(stack) >= 0;
         }
     };
 
@@ -158,7 +158,7 @@ public class AirCompressorIntakeBlockEntity extends BlockEntity {
 
     /** The fitted filter's capacity, in blocks of murk (Config#filterCapacity): 0 never clogs. */
     public int capacity() {
-        return Math.max(0, com.fogged.Config.filterCapacity(filter));
+        return Math.max(0, com.fogged.AirConfig.filterCapacity(filter));
     }
 
     /** Pollute the filter by {@code blocks} of murk cleaned out of the air; negative cleans it. */

@@ -1,6 +1,7 @@
 package com.fogged.render;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -23,7 +24,7 @@ public final class MurkFog {
 
     /** Where the murk's fog is full, in blocks (the synced fog distance). */
     public static float end() {
-        return Config.synced(Config.FOG_DISTANCE);
+        return Config.synced(MurkConfig.FOG_DISTANCE);
     }
 
     /** Where the murk's fog begins. */

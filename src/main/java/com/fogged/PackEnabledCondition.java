@@ -19,7 +19,7 @@ public record PackEnabledCondition(String pack) implements ICondition {
 
     @Override
     public boolean test(IContext context) {
-        return Config.packEnabled(pack);
+        return PackConfig.packEnabled(pack);
     }
 
     @Override

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 import com.fogged.Fogged;
 import com.fogged.murk.ScourRules;
 import com.fogged.murk.SequenceRules;
@@ -96,7 +97,7 @@ public class FoggedJeiPlugin implements IModPlugin {
         // Which entries made it in is otherwise invisible: an id nothing registers, a block with no
         // item and a '!silent' entry all look the same from the outside -- an empty category.
         Fogged.LOGGER.debug("Fogged: showing {} of {} transforms in JEI",
-                recipes.size(), Config.TRANSFORMS.get().size());
+                recipes.size(), MurkConfig.TRANSFORMS.get().size());
 
         List<MurkSequence> sequences = new ArrayList<>();
         for (SequenceRules.Shown shown : ScourRules.shownSequences()) {

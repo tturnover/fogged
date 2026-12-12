@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 import com.fogged.Fogged;
 
 import net.minecraft.nbt.CompoundTag;
@@ -36,7 +37,7 @@ public final class ItemScour {
             return;
         }
         Level level = item.level();
-        if (level.isClientSide || !Config.ENABLE_WORLD_CHANGES.get()) {
+        if (level.isClientSide || !MurkConfig.ENABLE_WORLD_CHANGES.get()) {
             return;
         }
         CompoundTag data = item.getPersistentData();
@@ -64,7 +65,7 @@ public final class ItemScour {
         if (ScourRules.convert(level, item.getItem(), item.position()) == null) {
             return;
         }
-        int delay = Config.WORLD_CHANGE_DELAY.getAsInt() * 20;
+        int delay = MurkConfig.WORLD_CHANGE_DELAY.getAsInt() * 20;
         if (delay <= 0) {
             convert(level, item);
         } else {

@@ -1,6 +1,7 @@
 package com.fogged.murk;
 
 import com.fogged.Config;
+import com.fogged.MurkConfig;
 import com.fogged.Fogged;
 
 import java.util.ArrayList;
@@ -92,7 +93,7 @@ public final class ScourRules {
      * than no recipe at all.
      */
     public static List<Shown> shownTransforms() {
-        if (!Config.ENABLE_TRANSFORMS.get()) {
+        if (!MurkConfig.ENABLE_TRANSFORMS.get()) {
             return List.of();
         }
         ensureRules();
@@ -104,7 +105,7 @@ public final class ScourRules {
      * null; empty under the same switch as {@link #shownTransforms()}.
      */
     public static List<SequenceRules.Shown> shownSequences() {
-        if (!Config.ENABLE_TRANSFORMS.get()) {
+        if (!MurkConfig.ENABLE_TRANSFORMS.get()) {
             return List.of();
         }
         ensureRules();
@@ -117,14 +118,14 @@ public final class ScourRules {
      */
     public static boolean apply(Level level, BlockPos pos, BlockState state) {
         ensureRules();
-        if (Config.ENABLE_TRANSFORMS.get()) {
+        if (MurkConfig.ENABLE_TRANSFORMS.get()) {
             SequenceRules.Match match = SequenceRules.find(level, pos, state);
             if (match != null) {
                 SequenceRules.apply(level, match);
                 return true;
             }
         }
-        Rule rule = Config.ENABLE_TRANSFORMS.get() ? ruleFor(state) : null;
+        Rule rule = MurkConfig.ENABLE_TRANSFORMS.get() ? ruleFor(state) : null;
         if (rule != null) {
             if (!deepEnough(level, rule.minDepth(), pos)) {
                 return false; // not far enough down yet: leave it to the rules below
@@ -142,7 +143,7 @@ public final class ScourRules {
             }
             return true; // handled either way: a no-op swap is still the config's answer for this block
         }
-        if (Config.ENABLE_SCOUR.get() && isScoured(state)) {
+        if (MurkConfig.ENABLE_SCOUR.get() && isScoured(state)) {
             level.destroyBlock(pos, false); // no drops: the murk takes it, it is not being mined
             return true;
         }
@@ -156,14 +157,14 @@ public final class ScourRules {
      */
     public static boolean wants(Level level, BlockPos pos, BlockState state) {
         ensureRules();
-        if (Config.ENABLE_TRANSFORMS.get() && SequenceRules.find(level, pos, state) != null) {
+        if (MurkConfig.ENABLE_TRANSFORMS.get() && SequenceRules.find(level, pos, state) != null) {
             return true;
         }
-        Rule rule = Config.ENABLE_TRANSFORMS.get() ? ruleFor(state) : null;
+        Rule rule = MurkConfig.ENABLE_TRANSFORMS.get() ? ruleFor(state) : null;
         if (rule != null) {
             return deepEnough(level, rule.minDepth(), pos) && (rule.toBlock() == null || !state.is(rule.toBlock()));
         }
-        return Config.ENABLE_SCOUR.get() && isScoured(state);
+        return MurkConfig.ENABLE_SCOUR.get() && isScoured(state);
     }
 
     /** Whether any rule names this block at all, at any depth -- the palette-level test of a section. */
@@ -178,7 +179,7 @@ public final class ScourRules {
      * it can decide what to do with a remainder.
      */
     public static Conversion convert(Level level, ItemStack stack, net.minecraft.world.phys.Vec3 at) {
-        if (!Config.ENABLE_TRANSFORMS.get()) {
+        if (!MurkConfig.ENABLE_TRANSFORMS.get()) {
             return null;
         }
         ensureRules();
@@ -292,7 +293,7 @@ public final class ScourRules {
                 return true;
             }
         }
-        return Config.SCOUR_ALL_PLANTS.getAsBoolean() && isPlant(state);
+        return MurkConfig.SCOUR_ALL_PLANTS.getAsBoolean() && isPlant(state);
     }
 
     // Anything that grows, by what it is: the classes every plant of every mod ends up extending,
@@ -345,14 +346,14 @@ public final class ScourRules {
     // Rebuilt only when the lists themselves change: the config's (replaced wholesale on a reload) or
     // the datapacks' (replaced wholesale on theirs).
     private static void ensureRules() {
-        assert Config.SCOURED_BLOCKS.get() != null : "no scoured list";
-        assert Config.SCOURED_BLOCKS != null : "no scoured option";
-        List<? extends String> scoured = Config.SCOURED_BLOCKS.get();
+        assert MurkConfig.SCOURED_BLOCKS.get() != null : "no scoured list";
+        assert MurkConfig.SCOURED_BLOCKS != null : "no scoured option";
+        List<? extends String> scoured = MurkConfig.SCOURED_BLOCKS.get();
         if (scoured != cachedScoured) {
             cachedScoured = scoured;
             rebuildScoured(scoured);
         }
-        List<? extends String> transforms = Config.TRANSFORMS.get();
+        List<? extends String> transforms = MurkConfig.TRANSFORMS.get();
         if (transforms != cachedTransforms || dataChanged) {
             cachedTransforms = transforms;
             dataChanged = false;

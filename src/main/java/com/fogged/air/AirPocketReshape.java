@@ -1,6 +1,7 @@
 package com.fogged.air;
 
 import com.fogged.Config;
+import com.fogged.AirConfig;
 import com.fogged.compat.SableCompatibility;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +49,7 @@ final class AirPocketReshape {
                 remove(dim, p); // filled in solid
                 continue;
             }
-            AirFill fill = AirFill.run(level, seeds, Config.POCKET_MAX_VOLUME.get());
+            AirFill fill = AirFill.run(level, seeds, AirConfig.POCKET_MAX_VOLUME.get());
             if (fill.result() == AirFill.Result.UNLOADED) {
                 dim.dirty.add(p.id); // asked again later, behind the rest
                 continue;
@@ -115,7 +116,7 @@ final class AirPocketReshape {
     // to OPEN_TRAP_VOLUME blocks all told -- a bell, a room, a small cellar -- or every cave and ravine
     // with a mouth over the surface would fill with it.
     static boolean traps(AirFill fill) {
-        return holds(fill) && (!fill.vented() || fill.order().size() <= Math.min(OPEN_TRAP_VOLUME, Config.POCKET_MAX_VOLUME.get()));
+        return holds(fill) && (!fill.vented() || fill.order().size() <= Math.min(OPEN_TRAP_VOLUME, AirConfig.POCKET_MAX_VOLUME.get()));
         // (No more than the walk's own cap either: past it the fill stops walking the open air, so a
         // bigger space would look that small.)
     }

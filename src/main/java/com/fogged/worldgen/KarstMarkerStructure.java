@@ -1,6 +1,7 @@
 package com.fogged.worldgen;
 
 import com.fogged.Config;
+import com.fogged.WorldgenConfig;
 
 import java.util.Optional;
 
@@ -43,7 +44,7 @@ public class KarstMarkerStructure extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        if (!Config.GENERATE_PILLARS.get()) {
+        if (!WorldgenConfig.GENERATE_PILLARS.get()) {
             return Optional.empty();
         }
         int centreX = context.chunkPos().getMiddleBlockX();

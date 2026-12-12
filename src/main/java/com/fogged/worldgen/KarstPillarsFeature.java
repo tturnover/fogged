@@ -1,6 +1,7 @@
 package com.fogged.worldgen;
 
 import com.fogged.Config;
+import com.fogged.WorldgenConfig;
 
 import com.mojang.serialization.Codec;
 
@@ -176,7 +177,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
-        if (!Config.GENERATE_PILLARS.get()) {
+        if (!WorldgenConfig.GENERATE_PILLARS.get()) {
             return false;
         }
         WorldGenLevel level = context.level();
@@ -193,7 +194,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         // The chunk's natural ground, read before any tower block is up, or every skirt would sit on a tower.
         int[] groundY = new int[256];
         BlockState[] groundBlock = new BlockState[256];
-        if (erosion > 0 || Config.PILLAR_GREENERY.get() || Config.PILLAR_CLIMATE.get()) {
+        if (erosion > 0 || WorldgenConfig.PILLAR_GREENERY.get() || WorldgenConfig.PILLAR_CLIMATE.get()) {
             readGround(level, chunkMinX, chunkMinZ, groundY, groundBlock);
         }
 
@@ -202,7 +203,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         net.minecraft.world.level.biome.Climate.Sampler sampler =
                 sampler(level.getLevel());
 
-        int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
+        int spacing = WorldgenConfig.PILLAR_GROUP_SPACING.getAsInt();
         double towerReach = worstCaseTowerReach(waterMark);
         int search = Mth.ceil((maxGroupExtent() + towerReach) / spacing) + 1;
         int centreGx = Math.floorDiv(chunkMinX, spacing);
@@ -224,7 +225,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
                     if (!tower.reaches(chunkMinX, chunkMinZ)) {
                         continue;
                     }
-                    KarstDressing.Climate climate = Config.PILLAR_CLIMATE.get()
+                    KarstDressing.Climate climate = WorldgenConfig.PILLAR_CLIMATE.get()
                             ? KarstDressing.at(biomeSource, sampler, Mth.floor(tower.baseX()),
                                     tower.topY(), Mth.floor(tower.baseZ()))
                             : KarstDressing.Climate.TEMPERATE;

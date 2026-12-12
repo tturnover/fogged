@@ -1,6 +1,7 @@
 package com.fogged.worldgen;
 
 import com.fogged.Config;
+import com.fogged.WorldgenConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -35,7 +36,7 @@ final class KarstCarver {
         final int[] soilOwed = new int[256];
         final double[] apron = new double[256]; // the skirt's reach per column, wobbled to heap unevenly
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        final boolean greenery = Config.PILLAR_GREENERY.get();
+        final boolean greenery = WorldgenConfig.PILLAR_GREENERY.get();
         final double greenLine;
         final double faceLine; // ice and vines run further down the open face than greenery on level ground
         final long seed;
@@ -56,7 +57,7 @@ final class KarstCarver {
             this.greenLine = waterMark - GREENERY_DEPTH;
             this.faceLine = waterMark - FACE_DRESS_DEPTH;
             this.seed = level.getSeed();
-            this.bands = Config.PILLAR_STONE_BANDS.get() && stone.is(Blocks.STONE);
+            this.bands = WorldgenConfig.PILLAR_STONE_BANDS.get() && stone.is(Blocks.STONE);
             this.bedding = bands ? rollBedding(tower, stone) : null;
             for (int column = 0; erosion > 0 && column < 256; column++) {
                 apron[column] = erosion * (0.45 + 1.1 * bedNoise3(tower.strataSeed() + 29L,

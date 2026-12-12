@@ -3,6 +3,7 @@ package com.fogged.mixin.compat;
 import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
+import com.fogged.RenderConfig;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -28,7 +29,7 @@ public abstract class ParticleRainWeatherMixin extends Particle {
         com.fogged.debug.HookFlags.fire(com.fogged.debug.HookFlags.Hook.PARTICLE_RAIN_WEATHER);
         // Only while the plane is actually drawn: with nothing there to land on, weather cutting out
         // in mid-air would read as a bug rather than as rain hitting a surface.
-        if (!Config.RENDER_PLANE.getAsBoolean()) {
+        if (!RenderConfig.RENDER_PLANE.getAsBoolean()) {
             return;
         }
         // Under the surface it meets there: down a well, or through the cut over a room's air or a ship room,
