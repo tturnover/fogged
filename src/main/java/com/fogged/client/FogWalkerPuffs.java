@@ -31,6 +31,9 @@ public final class FogWalkerPuffs {
     private static final double PULL = 0.04;                   // blocks a tick toward the filter
     private static final double MAX_DIST_SQ = 32.0 * 32.0;     // players farther than this show none
     private static final int MAX_PLAYERS = 64;
+    private static final int BREATH = 80;                      // ticks a breath takes, in and out, as at rest
+    private static final int INHALE = 24;                      // the first part of it, when murk is drawn in
+    private static final int PUFF_EVERY = 6;                   // ticks between puffs while drawing in
 
     private static float[] lastColour;
     private static ColorParticleOption puff;
@@ -51,17 +54,19 @@ public final class FogWalkerPuffs {
         for (int i = 0; i < n; i++) {
             Player p = players.get(i);
             if (p.distanceToSqr(mc.player) <= MAX_DIST_SQ && FogWalker.filtering(p) && BreathHandler.breathingMurk(p)) {
-                emit(level, p);
+                inhale(level, p);
             }
         }
     }
 
-    // One puff every other tick or so, starting around the filter and pulled into it.
-    private static void emit(ClientLevel level, Player p) {
-        RandomSource rand = level.random;
-        if (rand.nextInt(3) != 0) {
+    // In the rhythm of breathing: a few puffs drawn into the filter as the wearer breathes in, then none
+    // while they breathe out. Each player breathes on their own beat.
+    private static void inhale(ClientLevel level, Player p) {
+        long beat = Math.floorMod(level.getGameTime() + p.getId() * 37L, (long) BREATH);
+        if (beat >= INHALE || beat % PUFF_EVERY != 0) {
             return;
         }
+        RandomSource rand = level.random;
         float yaw = p.yBodyRot * Mth.DEG_TO_RAD;
         double fx = p.getX() - Mth.sin(yaw) * FILTER_FORWARD;
         double fy = p.getY() + FILTER_UP * (p.isCrouching() ? 0.85 : 1.0);
