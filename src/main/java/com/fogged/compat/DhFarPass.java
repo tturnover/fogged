@@ -169,8 +169,8 @@ public final class DhFarPass {
 
         Camera camera = mc.gameRenderer.getMainCamera();
         Vec3 cam = camera.getPosition();
-        Matrix4f view = joml(param.dhModelViewMatrix);
-        Matrix4f proj = joml(param.dhProjectionMatrix);
+        Matrix4f view = joml(param.dhModelViewMatrix, VIEW);
+        Matrix4f proj = joml(param.dhProjectionMatrix, PROJ);
 
         float reach = FogPlaneRenderer.visibleReach(mc, camera, false);
         float inner = reach + HANDOFF_MARGIN;
@@ -193,6 +193,8 @@ public final class DhFarPass {
 
     // What Blaze3D's draw path assumes about a pass it was not told of, set to DH's matrices and put back
     // as DH left it; the VAO first, as BufferUploader remembers the last buffer it bound.
+    private static final GlState STATE = new GlState();
+
     private static final class GlState {
         private int vao;
         private int program;
@@ -203,11 +205,12 @@ public final class DhFarPass {
         private int blendDstAlpha;
         private boolean blend;
         private boolean cull;
-        private Matrix4f proj;
+        private final Matrix4f proj = new Matrix4f();
         private VertexSorting sorting;
 
+        // One state, reused: the far pass runs once a frame, on the render thread.
         static GlState enter(Matrix4f proj, Matrix4f view) {
-            GlState g = new GlState();
+            GlState g = STATE;
             g.vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             g.program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             g.depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
@@ -218,7 +221,7 @@ public final class DhFarPass {
             g.blend = GL11.glIsEnabled(GL11.GL_BLEND);
             g.cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
             BufferUploader.invalidate();
-            g.proj = new Matrix4f(RenderSystem.getProjectionMatrix());
+            g.proj.set(RenderSystem.getProjectionMatrix());
             g.sorting = RenderSystem.getVertexSorting();
             RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
             Matrix4fStack mvStack = RenderSystem.getModelViewStack();
@@ -283,9 +286,12 @@ public final class DhFarPass {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, maskReturnFbo);
     }
 
+    private static final Matrix4f VIEW = new Matrix4f(); // render thread scratch for draw
+    private static final Matrix4f PROJ = new Matrix4f();
+
     // DH's matrices are row-major fields; JOML's constructor takes columns.
-    private static Matrix4f joml(DhApiMat4f m) {
-        return new Matrix4f(
+    private static Matrix4f joml(DhApiMat4f m, Matrix4f out) {
+        return out.set(
                 m.m00, m.m10, m.m20, m.m30,
                 m.m01, m.m11, m.m21, m.m31,
                 m.m02, m.m12, m.m22, m.m32,

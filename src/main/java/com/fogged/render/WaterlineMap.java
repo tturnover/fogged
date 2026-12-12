@@ -746,8 +746,13 @@ public final class WaterlineMap {
         AABB area = new AABB(originX, Math.min(surfaceRow, Mth.floor(low)) - 2.0, originZ, originX + size, surfaceRow + 2.0,
                 originZ + size);
         // Measured off the surface itself, not its block row, so the band matches the block seeds'.
-        var crossing = level.getEntities((Entity) null, area,
-                e -> surfaceGap(e.getBoundingBox(), localSurface(e.getBoundingBox(), surfaceY)) < band);
+        java.util.List<Entity> crossing = CROSSING;
+        crossing.clear();
+        for (Entity e : level.getEntities((Entity) null, area, e -> true)) {
+            if (surfaceGap(e.getBoundingBox(), localSurface(e.getBoundingBox(), surfaceY)) < band) {
+                crossing.add(e);
+            }
+        }
         boolean sable = SABLE && Config.SABLE_FOAM.getAsBoolean();
         if (crossing.isEmpty() && !sable && !lastStamped) {
             return false; // nothing crossed last tick and nothing crosses now: the field is untouched
@@ -760,9 +765,8 @@ public final class WaterlineMap {
         float foamWidth = (float) (double) Config.FOAM_WIDTH.get();
         stampEntities(crossing, surfaceY, band, foamWidth);
         if (sable) {
-            ShipStamper ships = new ShipStamper(foamWidth * cellsPerBlock);
-            SableCompatibility.stampSubLevels(level, surfaceY, low,
-                    (wx, wz) -> MurkSurfaces.at(wx, wz, surfaceY, surfaceY), band, originX, originZ, size, cellsPerBlock,
+            ShipStamper ships = SHIPS.reset(foamWidth * cellsPerBlock, surfaceY);
+            SableCompatibility.stampSubLevels(level, surfaceY, low, ships, band, originX, originZ, size, cellsPerBlock,
                     ships);
             if (ships.u[0] <= ships.u[2]) {
                 addStampBox(ships.u[0], ships.u[1], ships.u[2], ships.u[3]);
@@ -772,6 +776,7 @@ public final class WaterlineMap {
         relaxStamps();
         boolean changed = stamped || lastStamped; // the tick the last one leaves still has to be redrawn
         lastStamped = stamped;
+        crossing.clear(); // hold no entities past the tick
         return changed;
     }
 
@@ -815,19 +820,37 @@ public final class WaterlineMap {
 
     // Stamps Sable ships' hulls into the fields, and each ship's footprint (its rooms' hole too) into
     // shipDist, from which the vapour's thinning band round it (targetH) is taken. u: the stamped cells' box.
-    private static final class ShipStamper implements SableCompatibility.CellStamper {
-        final int[] u = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE };
-        private final float ringWidth;
-        private int[] box;
+    // Reused every tick (render thread): reset before each stamp.
+    private static final ShipStamper SHIPS = new ShipStamper();
+    private static final java.util.List<Entity> CROSSING = new java.util.ArrayList<>();
+
+    // Also the surface height Sable asks after over each column (the open surface or a well's floor).
+    private static final class ShipStamper implements SableCompatibility.CellStamper, java.util.function.DoubleBinaryOperator {
+        final int[] u = new int[4];
+        private float ringWidth;
+        private double surfaceY;
+        private final int[] box = new int[4];
         private int footprint;
 
-        ShipStamper(float ringWidth) {
+        ShipStamper reset(float ringWidth, double surfaceY) {
             this.ringWidth = ringWidth;
+            this.surfaceY = surfaceY;
+            u[0] = u[1] = Integer.MAX_VALUE;
+            u[2] = u[3] = Integer.MIN_VALUE;
+            return this;
+        }
+
+        @Override
+        public double applyAsDouble(double wx, double wz) {
+            return MurkSurfaces.at(wx, wz, surfaceY, surfaceY);
         }
 
         @Override
         public void beginShip(int x0, int z0, int x1, int z1) {
-            box = new int[] { x0, z0, x1, z1 };
+            box[0] = x0;
+            box[1] = z0;
+            box[2] = x1;
+            box[3] = z1;
             footprint = 0;
             int m = Mth.ceil(MAX_DIST) * cellsPerBlock + 2;
             fillBox(shipDist, x0 - m, z0 - m, x1 + m, z1 + m, Float.MAX_VALUE / 4.0F);

@@ -134,8 +134,34 @@ public final class FogVapor {
 
     // How a copy drawn into DH's buffers differs (see drawFar): the distances it fades in and out over,
     // how far its sheets reach, and whether it is at the coarse far scale.
-    private record Far(float fadeIn, float fadeInEnd, float fadeOut, float fadeOutEnd, float outer, boolean coarse) {
+    // One far copy's fades; two reused instances, set each frame (render thread only).
+    private static final class Far {
+        private float fadeIn, fadeInEnd, fadeOut, fadeOutEnd, outer;
+        private final boolean coarse;
+
+        Far(boolean coarse) {
+            this.coarse = coarse;
+        }
+
+        Far set(float fadeIn, float fadeInEnd, float fadeOut, float fadeOutEnd, float outer) {
+            this.fadeIn = fadeIn;
+            this.fadeInEnd = fadeInEnd;
+            this.fadeOut = fadeOut;
+            this.fadeOutEnd = fadeOutEnd;
+            this.outer = outer;
+            return this;
+        }
+
+        float fadeIn() { return fadeIn; }
+        float fadeInEnd() { return fadeInEnd; }
+        float fadeOut() { return fadeOut; }
+        float fadeOutEnd() { return fadeOutEnd; }
+        float outer() { return outer; }
+        boolean coarse() { return coarse; }
     }
+
+    private static final Far FAR_FINE = new Far(false);
+    private static final Far FAR_COARSE = new Far(true);
 
     // The far copy's noise and pixels are this much coarser, as near-scale wisps only shimmer far off; a
     // power of two so the field still tiles.
@@ -151,14 +177,13 @@ public final class FogVapor {
         }
         double surfaceY = MurkField.openSurface(mc.level);
         float bandEnd = lodStart * DistantHorizonsCompatibility.HANDOFF_BAND;
-        Far[] copies = {
-                new Far(lodStart - 0.05F, lodStart, lodStart, bandEnd, bandEnd, false),
-                new Far(lodStart, bandEnd, outer * 0.8F, outer, outer, true)
-        };
-        for (Far far : copies) {
-            renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, (float) (surfaceY - cam.y), outer, false,
-                    FogShaders.animTimeSeconds(), SceneDepth.SCENE, far);
-        }
+        FAR_FINE.set(lodStart - 0.05F, lodStart, lodStart, bandEnd, bandEnd);
+        FAR_COARSE.set(lodStart, bandEnd, outer * 0.8F, outer, outer);
+        float relY = (float) (surfaceY - cam.y);
+        renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, relY, outer, false,
+                FogShaders.animTimeSeconds(), SceneDepth.SCENE, FAR_FINE);
+        renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, relY, outer, false,
+                FogShaders.animTimeSeconds(), SceneDepth.SCENE, FAR_COARSE);
     }
 
     private static void renderCore(Matrix4f view, Vec3 cam, double surfaceY, float relY, float fogFar,
@@ -403,15 +428,32 @@ public final class FogVapor {
 
     // A ship room's cells and sides on one row, as ShipRooms.sideEnds asks after them.
     private static ShipRooms.SideCells sideCells(ShipRooms.Ship ship, it.unimi.dsi.fastutil.longs.LongOpenHashSet[] has, int row) {
-        return new ShipRooms.SideCells() {
-            public boolean inside(int cx, int cz) {
-                return ship.cells().contains(net.minecraft.core.BlockPos.asLong(cx, row, cz));
-            }
+        return ROW.set(ship, has, row);
+    }
 
-            public boolean side(int cx, int cz, int cd) {
-                return has[cd].contains(net.minecraft.core.BlockPos.asLong(cx, row, cz));
-            }
-        };
+    private static final RowCells ROW = new RowCells(); // reused per row, render thread only
+
+    private static final class RowCells implements ShipRooms.SideCells {
+        private ShipRooms.Ship ship;
+        private it.unimi.dsi.fastutil.longs.LongOpenHashSet[] has;
+        private int row;
+
+        RowCells set(ShipRooms.Ship ship, it.unimi.dsi.fastutil.longs.LongOpenHashSet[] has, int row) {
+            this.ship = ship;
+            this.has = has;
+            this.row = row;
+            return this;
+        }
+
+        @Override
+        public boolean inside(int cx, int cz) {
+            return ship.cells().contains(net.minecraft.core.BlockPos.asLong(cx, row, cz));
+        }
+
+        @Override
+        public boolean side(int cx, int cz, int cd) {
+            return has[cd].contains(net.minecraft.core.BlockPos.asLong(cx, row, cz));
+        }
     }
 
     // A ship room's standing sheets, off its submerged sides.
@@ -716,7 +758,7 @@ public final class FogVapor {
                 bb.addVertex(reach, y, reach).setColor(vapor[0], vapor[1], vapor[2], 1.0F);
                 bb.addVertex(reach, y, -reach).setColor(vapor[0], vapor[1], vapor[2], 1.0F);
                 IrisCompatibility.draw(bb.buildOrThrow(), RenderSystem.getShader(), false,
-                        program -> packUniforms(program, cam, ax, az, fogFar, time, threshold, baseA, depthValid, depthTex));
+                        SHEET.set(cam, ax, az, fogFar, time, threshold, baseA, depthValid, depthTex));
             }
         }
 
@@ -726,6 +768,35 @@ public final class FogVapor {
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+    }
+
+    // One sheet's pack uniforms, reused for every sheet (render thread only).
+    private static final SheetUniforms SHEET = new SheetUniforms();
+
+    private static final class SheetUniforms implements IrisCompatibility.Uniforms {
+        private Vec3 cam;
+        private double ax, az;
+        private float fogFar, time, threshold, baseA, depthValid;
+        private int depthTex;
+
+        SheetUniforms set(Vec3 cam, double ax, double az, float fogFar, float time, float threshold, float baseA,
+                float depthValid, int depthTex) {
+            this.cam = cam;
+            this.ax = ax;
+            this.az = az;
+            this.fogFar = fogFar;
+            this.time = time;
+            this.threshold = threshold;
+            this.baseA = baseA;
+            this.depthValid = depthValid;
+            this.depthTex = depthTex;
+            return this;
+        }
+
+        @Override
+        public void set(int program) {
+            packUniforms(program, cam, ax, az, fogFar, time, threshold, baseA, depthValid, depthTex);
+        }
     }
 
     // The uniforms this mod's code spliced into the pack's program reads for one sheet of mist.

@@ -31,6 +31,7 @@ public final class WaterProxies {
     // Depth boxes for the water crossing the surface, drawn into the depth snapshot only, so the soft edge
     // sees streams and open water without re-rendering the translucent layer. Each box's top is the fluid
     // surface as drawn (corner heights averaged, falls full), or the edge reads a step the water lacks.
+    private static final BlockPos.MutableBlockPos SCRATCH = new BlockPos.MutableBlockPos(); // render thread
     private static final int WATER_PROXY_RANGE = 48;  // blocks from the camera, horizontally
     private static final int WATER_PROXY_ROWS = 4;    // rows either side of the surface row
 
@@ -40,7 +41,7 @@ public final class WaterProxies {
             return;
         }
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos pos = SCRATCH;
         int boxes = 0;
         for (int i = 0; i < count; i++) {
             int bx = WaterlineMap.flowingColumnX(i);

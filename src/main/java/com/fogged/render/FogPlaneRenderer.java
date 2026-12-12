@@ -496,7 +496,7 @@ public class FogPlaneRenderer {
         pass.nearDither = nearDither();
         pass.depthValid = depthValid;
         IrisCompatibility.draw(packPlane(cam, relY, s), RenderSystem.getShader(), true,
-                program -> packUniforms(program, pass, below, holes, true));
+                pass.surface(below, holes, true));
         drawPackRooms(mc, pass);
         drawPackShips(mc, pass, partial);
 
@@ -511,7 +511,7 @@ public class FogPlaneRenderer {
 
     // What every surface drawn through the pack this frame shares (packUniforms). One instance, refilled
     // each frame on the render thread.
-    private static final class PackPass {
+    private static final class PackPass implements IrisCompatibility.Uniforms {
         Vec3 cam;
         double ax;
         double az;
@@ -519,6 +519,22 @@ public class FogPlaneRenderer {
         float fadeEnd;
         float[] nearDither;
         float depthValid;
+        // The one surface about to be drawn, set before each draw.
+        private boolean below;
+        private int holes;
+        private boolean columns;
+
+        PackPass surface(boolean below, int holes, boolean columns) {
+            this.below = below;
+            this.holes = holes;
+            this.columns = columns;
+            return this;
+        }
+
+        @Override
+        public void set(int program) {
+            packUniforms(program, this, below, holes, columns);
+        }
     }
 
     private static final PackPass PACK_PASS = new PackPass();
@@ -555,7 +571,7 @@ public class FogPlaneRenderer {
             BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             LocalSurfaces.roomFaces(rb, surface.faces(), cam, y, 1.0F, 1.0F, 1.0F, true);
             IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
-                    program -> packUniforms(program, pass, under, roomHoles, false));
+                    pass.surface(under, roomHoles, false));
         }
     }
 
@@ -583,7 +599,7 @@ public class FogPlaneRenderer {
             LocalSurfaces.shipFaces(rb, f, toWorld, cam, true);
             LocalSurfaces.shipSides(rb, sd, toWorld, cam, true);
             IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
-                    program -> packUniforms(program, pass, under, shipHoles, false));
+                    pass.surface(under, shipHoles, false));
         }
     }
 
