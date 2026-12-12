@@ -3,6 +3,7 @@ package com.fogged.air;
 import com.fogged.Config;
 import com.fogged.AirConfig;
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableFrames;
 import java.util.ArrayList;
 import java.util.List;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -138,7 +139,7 @@ final class AirPocketReshape {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         // A body that takes in another frame's blocks (a roof of another ship's set on its walls) has
         // them among its highest cells, and a fill seeded in one is blocked from the start: skip them.
-        AirFill.Others others = SABLE && p.foreign && !p.cells.isEmpty() ? SableCompatibility.frames(level,
+        AirFill.Others others = SABLE && p.foreign && !p.cells.isEmpty() ? SableFrames.frames(level,
                 List.of(new AirFill.Seed(BlockPos.of(p.cells.iterator().nextLong()), Direction.DOWN)), p.cells.size() + 8) : null;
         for (int y = p.top; y >= p.bottom && out.size() < REFILL_SEEDS; y--) {
             for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {

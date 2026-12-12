@@ -128,7 +128,7 @@ public final class SequenceRules {
         for (String from : raw.from()) {
             String id = from.trim();
             if (id.startsWith("#")) {
-                TagKey<Block> tag = ScourRules.blockTag(id.substring(1));
+                TagKey<Block> tag = ScourRuleBuilder.blockTag(id.substring(1));
                 if (tag != null) {
                     partTags.add(tag);
                 }
@@ -136,7 +136,7 @@ public final class SequenceRules {
                 globs.add(RuleEntries.idGlob(RuleEntries.withNamespace(id)));
             }
         }
-        Set<Block> matched = ScourRules.matchingBlocks(globs);
+        Set<Block> matched = ScourRuleBuilder.matchingBlocks(globs);
         if (matched.isEmpty() && partTags.isEmpty()) {
             Fogged.LOGGER.warn("Fogged: murk sequence {} has a part nothing matches ({}) -- skipped.",
                     describe(spec), raw.from());
@@ -147,8 +147,8 @@ public final class SequenceRules {
         Optional<String> to = raw.to().map(String::trim).filter(s -> !s.isEmpty());
         if (to.isPresent()) {
             String id = RuleEntries.withNamespace(to.get());
-            toBlock = ScourRules.block(id);
-            toItem = toBlock == null ? ScourRules.item(id) : null;
+            toBlock = ScourRuleBuilder.block(id);
+            toItem = toBlock == null ? ScourRuleBuilder.item(id) : null;
             if (toBlock == null && toItem == null) {
                 Fogged.LOGGER.warn("Fogged: murk sequence {} names an unknown target \"{}\" -- "
                         + "skipped. (A mod that owns it may simply not be installed.)", describe(spec), to.get());

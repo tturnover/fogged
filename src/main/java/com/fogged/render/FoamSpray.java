@@ -5,6 +5,7 @@ import com.fogged.Config;
 import com.fogged.CompatConfig;
 import com.fogged.RenderConfig;
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableSurfaceSamples;
 import com.fogged.registry.ModParticles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -108,7 +109,7 @@ final class FoamSpray {
         // Sable ships are not entities but break the surface as a boat does; their waterline is probed.
         if (SABLE && CompatConfig.SABLE_FOAM.getAsBoolean()) {
             HULLS.set(level, foam, rnd, surfaceY);
-            SableCompatibility.sampleWakes(level, surfaceY, band, SUBLEVEL_PROBES, rnd, HULLS);
+            SableSurfaceSamples.sampleWakes(level, surfaceY, band, SUBLEVEL_PROBES, rnd, HULLS);
             HULLS.set(null, null, null, 0.0); // hold no level past the tick
         }
     }
@@ -187,7 +188,7 @@ final class FoamSpray {
     private static final HullSink HULLS = new HullSink();
     private static final net.minecraft.core.BlockPos.MutableBlockPos SPAWN_AT = new net.minecraft.core.BlockPos.MutableBlockPos();
 
-    private static final class HullSink implements SableCompatibility.WakeSink {
+    private static final class HullSink implements SableSurfaceSamples.WakeSink {
         private Level level;
         private ParticleOptions foam;
         private RandomSource rnd;

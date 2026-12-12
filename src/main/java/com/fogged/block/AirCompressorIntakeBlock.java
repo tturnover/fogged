@@ -4,6 +4,7 @@ import com.fogged.murk.MurkField;
 
 
 import com.fogged.air.AirFill;
+import com.fogged.air.AirFillFaces;
 import com.fogged.Config;
 import com.fogged.AirConfig;
 import com.fogged.murk.PlaneSensor;
@@ -134,7 +135,7 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
         if (!level.isLoaded(mouth)) {
             return Supply.UNKNOWN;
         }
-        if (AirFill.closes(level, mouth, level.getBlockState(mouth), state.getValue(FACING))) {
+        if (AirFillFaces.closes(level, mouth, level.getBlockState(mouth), state.getValue(FACING))) {
             return Supply.BLOCKED;
         }
         if (state.getValue(FILTERED) && state.getValue(POLLUTION) >= CLOGGED) {

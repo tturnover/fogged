@@ -4,6 +4,7 @@ import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
 import com.fogged.air.AirFill;
+import com.fogged.air.AirFillFaces;
 import com.fogged.air.AirPockets;
 import com.fogged.air.AirtightSync;
 
@@ -99,8 +100,8 @@ public final class RoomSurfaces {
                 at.set(c);
                 under.set(below);
                 if (!p.cells().contains(below) && (!level.isLoaded(under)
-                        || AirFill.closes(level, at, level.getBlockState(at), Direction.DOWN)
-                        || AirFill.closes(level, under, level.getBlockState(under), Direction.UP))) {
+                        || AirFillFaces.closes(level, at, level.getBlockState(at), Direction.DOWN)
+                        || AirFillFaces.closes(level, under, level.getBlockState(under), Direction.UP))) {
                     continue;
                 }
             }
@@ -146,8 +147,8 @@ public final class RoomSurfaces {
             at.set(c);
             under.set(below);
             if (!level.isLoaded(under)
-                    || AirFill.closes(level, at, level.getBlockState(at), Direction.DOWN)
-                    || AirFill.closes(level, under, level.getBlockState(under), Direction.UP)) {
+                    || AirFillFaces.closes(level, at, level.getBlockState(at), Direction.DOWN)
+                    || AirFillFaces.closes(level, under, level.getBlockState(under), Direction.UP)) {
                 continue; // the room's floor, not murk
             }
             surface.add(c);

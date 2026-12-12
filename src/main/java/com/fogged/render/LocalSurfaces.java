@@ -81,7 +81,7 @@ final class LocalSurfaces {
     // its kind, and the entity holes at its height. fade: fade start, end and depthValid.
     private static void begin(ShaderInstance shader, Minecraft mc, Vec3 cam, float[] fade, double y, float kind) {
         boolean under = cam.y < y;
-        FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fade[0], fade[1], fade[2], under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
+        PlaneUniforms.setSurfaceUniforms(shader, mc, cam, fade[0], fade[1], fade[2], under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
         MurkColumns.unbind(shader);
         shader.safeGetUniform("LocalSurface").set(kind);
         int holes = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean() ? EntityHoles.gather(mc.level, cam, y) : 0;
@@ -97,8 +97,8 @@ final class LocalSurfaces {
         if (toWorld == null) {
             return;
         }
-        it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level), SHIP_FACES);
-        it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level), SHIP_SIDES);
+        it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRoomGeometry.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level), SHIP_FACES);
+        it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRoomGeometry.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level), SHIP_SIDES);
         if (f.isEmpty() && sd.isEmpty()) {
             return;
         }
@@ -213,7 +213,7 @@ final class LocalSurfaces {
         }
     }
 
-    // One ship room's sides (x, y, z, side, bits in fives; ShipRooms.sides), as shipFaces draws its
+    // One ship room's sides (x, y, z, side, bits in fives; ShipRoomGeometry.sides), as shipFaces draws its
     // faces: the corner's place across the side and down it in the vertex colour, so the foam rings the
     // ends it has no side next to.
     static void shipSides(BufferBuilder bb, it.unimi.dsi.fastutil.ints.IntArrayList sides,
@@ -225,15 +225,15 @@ final class LocalSurfaces {
             float a = (sides.getInt(i + 4) & 255) / 255.0F;
             for (float[] c : corners) {
                 // On the wall: drawn pulled toward the camera (sideDepth), so it never fights the block's face.
-                ShipRooms.sideCorner(x, y, z, d, c[0], c[1], 0.0, w);
+                ShipRoomGeometry.sideCorner(x, y, z, d, c[0], c[1], 0.0, w);
                 w.y += MurkSurfaces.LIFT; // with the faces it joins (MurkSurfaces)
                 toWorld.transformPosition(w);
                 float px = (float) (w.x - cam.x), py = (float) (w.y - cam.y), pz = (float) (w.z - cam.z);
                 if (pack) {
                     bb.addVertex(px, py, pz).setUv(-1.0F, -1.0F).setColor(1.0F, 1.0F, 1.0F, 1.0F);
                 } else {
-                    // b: standing (fog_plane.vsh), and over half its place on the ship's grid (ShipRooms.sideCode).
-                    bb.addVertex(px, py, pz).setColor(c[0], 1.0F - c[1], (128 + ShipRooms.sideCode(x, y, z, d) + 0.5F) / 255.0F, a);
+                    // b: standing (fog_plane.vsh), and over half its place on the ship's grid (ShipRoomGeometry.sideCode).
+                    bb.addVertex(px, py, pz).setColor(c[0], 1.0F - c[1], (128 + ShipRoomGeometry.sideCode(x, y, z, d) + 0.5F) / 255.0F, a);
                 }
             }
         }
@@ -256,7 +256,7 @@ final class LocalSurfaces {
             for (int y = net.minecraft.util.Mth.floor(lo); y < hi; y++) {
                 pos.set(x, y, z);
                 boolean wall = level.isLoaded(pos)
-                        && com.fogged.air.AirFill.closes(level, pos, level.getBlockState(pos), face);
+                        && com.fogged.air.AirFillFaces.closes(level, pos, level.getBlockState(pos), face);
                 if (!wall) {
                     continue;
                 }
@@ -322,7 +322,7 @@ final class LocalSurfaces {
             for (int r = 0; r < count; r++) {
                 float lo = (float) (runs[2 * r] - cam.y), hi = (float) (runs[2 * r + 1] - cam.y);
                 for (float[] c : corners) {
-                    ShipRooms.sideCorner(x, 0, z, d, c[0], 0.0, 0.0, w);
+                    ShipRoomGeometry.sideCorner(x, 0, z, d, c[0], 0.0, 0.0, w);
                     float py = c[1] == 0.0F ? lo : hi;
                     // g: how far down the whole wall, 0 at its top, so its flow runs on across a gap. a: 1,
                     // its top meeting the ring round the edge it falls from -- the open surface's round the

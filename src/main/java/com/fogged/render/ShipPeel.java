@@ -2,6 +2,7 @@ package com.fogged.render;
 
 import net.minecraft.world.level.Level;
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableFrames;
 import com.fogged.air.AirFill;
 import com.fogged.Fogged;
 import com.fogged.air.AirtightSync;
@@ -251,11 +252,11 @@ public final class ShipPeel {
     }
 
     // The outer faces of a room's air and the block over each top block of it, wound to face out. Not
-    // over a top block that is another ship's (a roof set on the room's walls, AirFill.holdForeign):
+    // over a top block that is another ship's (a roof set on the room's walls, AirFillWalk.holdForeign):
     // the room ends at that roof, and the block over it is outside, where the surface is the murk's own.
     private static Mesh build(Level level, LongOpenHashSet cells) {
         LongOpenHashSet volume = new LongOpenHashSet(cells);
-        AirFill.Others others = cells.isEmpty() ? null : SableCompatibility.frames(level,
+        AirFill.Others others = cells.isEmpty() ? null : SableFrames.frames(level,
                 List.of(new AirFill.Seed(BlockPos.of(cells.iterator().nextLong()), Direction.UP)), cells.size() + 8);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {

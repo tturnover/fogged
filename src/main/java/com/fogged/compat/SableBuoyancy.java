@@ -25,7 +25,6 @@ import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
-import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyHelper;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
@@ -48,6 +47,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import static com.fogged.compat.SableHull.*;
 
 /**
  * Floats Sable's sub-levels on the murk by Archimedes per block: each float block under the surface is pushed
@@ -63,37 +63,37 @@ public final class SableBuoyancy {
 
     // Cells one hull rebuild may look at. A bigger hull is walked on a coarser lattice instead (see
     // build), so this bounds the rebuild rather than the size of ship that can float.
-    private static final long MAX_SCAN_CELLS = 262_144L; // 64^3
+    static final long MAX_SCAN_CELLS = 262_144L; // 64^3
     // A lattice this coarse holds a ship four thousand blocks a side within MAX_SCAN_CELLS; none is bigger.
-    private static final int MAX_STRIDE = 64;
+    static final int MAX_STRIDE = 64;
 
     // Hulls are re-measured this often even when the mass says nothing changed -- cheap insurance
     // against a shape change that happens to keep the mass (a block swapped for an equal one).
-    private static final long REBUILD_TICKS = 100;
+    static final long REBUILD_TICKS = 100;
 
-    private static final Map<SubLevel, Hull> HULLS = new WeakHashMap<>();
+    static final Map<SubLevel, Hull> HULLS = new WeakHashMap<>();
 
     // The surface each level's hulls were last floated against, so a step of the surface can be told
     // from the steady state.
-    private static final Map<Level, Double> LAST_SURFACE = new WeakHashMap<>();
+    static final Map<Level, Double> LAST_SURFACE = new WeakHashMap<>();
 
     // What the configured list resolved to, rebuilt when the list itself changes (it is replaced
     // wholesale on a reload). Globs are matched against the registry once, here, rather than per block,
     // so what is left at lookup time is a map hit and a walk over however many tags were listed.
-    private static List<? extends String> cachedFloatList;
-    private static Map<Block, List<Lift>> floatBlocks = Map.of();
-    private static List<FloatTag> floatTags = List.of();
+    static List<? extends String> cachedFloatList;
+    static Map<Block, List<Lift>> floatBlocks = Map.of();
+    static List<FloatTag> floatTags = List.of();
 
     /**
      * How hard the murk lifts one listed block: a flat strength, or -- with {@code byWeight} -- that
      * multiple of the block's own Sable mass, which is only known once there is a block to weigh.
      */
-    private record Lift(double strength, boolean byWeight) {}
+    record Lift(double strength, boolean byWeight) {}
 
     /** One listed block tag and the lift it gives what it covers. */
-    private record FloatTag(TagKey<Block> tag, Lift lift) {}
+    record FloatTag(TagKey<Block> tag, Lift lift) {}
 
-    private static void ensureFloatBlocks() {
+    static void ensureFloatBlocks() {
         assert CompatConfig.SABLE_FLOAT_BLOCKS.get() != null : "no float block list";
         List<? extends String> raw = CompatConfig.SABLE_FLOAT_BLOCKS.get();
         if (raw == cachedFloatList) {
@@ -138,7 +138,7 @@ public final class SableBuoyancy {
     // How hard the murk lifts this block, 0 if unlisted: the strongest entry naming it wins, so a tag sets a
     // baseline and one block can be raised or removed regardless of order. Settled per block, as a weighed
     // entry needs Sable's mass for it.
-    private static double floatStrength(Level level, BlockPos pos, BlockState state) {
+    static double floatStrength(Level level, BlockPos pos, BlockState state) {
         assert level != null && pos != null && state != null : "float strength of nothing";
         assert floatBlocks != null : "float blocks not read";
         double best = 0.0;
@@ -156,7 +156,7 @@ public final class SableBuoyancy {
         return best;
     }
 
-    private static double resolve(Lift lift, Level level, BlockPos pos, BlockState state) {
+    static double resolve(Lift lift, Level level, BlockPos pos, BlockState state) {
         if (!lift.byWeight()) {
             return lift.strength();
         }
@@ -167,19 +167,19 @@ public final class SableBuoyancy {
     // under balloon_lift, which is where this used to file, a hull's buoyancy was listed as a balloon's.
     // Registered into Sable's registry with NeoForge's own DeferredRegister rather than through Veil's
     // provider, which this mod does not compile against.
-    private static final DeferredRegister<ForceGroup> FORCE_GROUPS =
+    static final DeferredRegister<ForceGroup> FORCE_GROUPS =
             DeferredRegister.create(ForceGroups.REGISTRY_KEY, Fogged.MODID);
 
     // The murk's own green, as the plane is drawn by default, so its arrows are told apart at a glance.
-    private static final int MURK_COLOR = 0x406440;
+    static final int MURK_COLOR = 0x406440;
 
-    private static final DeferredHolder<ForceGroup, ForceGroup> FOG_BUOYANCY = FORCE_GROUPS.register(
+    static final DeferredHolder<ForceGroup, ForceGroup> FOG_BUOYANCY = FORCE_GROUPS.register(
             "fog_buoyancy", () -> new ForceGroup(
                     Component.translatable("force_group.fogged.fog_buoyancy"), null, MURK_COLOR, true));
 
     // Sable's drag group, looked up by name as its registry objects are Veil types this mod doesn't compile
     // against; null if renamed, and the drag goes ungrouped.
-    private static final ResourceLocation DRAG_GROUP = ResourceLocation.fromNamespaceAndPath("sable", "drag");
+    static final ResourceLocation DRAG_GROUP = ResourceLocation.fromNamespaceAndPath("sable", "drag");
 
     private SableBuoyancy() {}
 
@@ -188,7 +188,7 @@ public final class SableBuoyancy {
         SableEventPlatform.INSTANCE.onPhysicsTick(SableBuoyancy::prePhysicsTick);
     }
 
-    private static void prePhysicsTick(SubLevelPhysicsSystem system, double timeStep) {
+    static void prePhysicsTick(SubLevelPhysicsSystem system, double timeStep) {
         if (!CompatConfig.SABLE_BUOYANCY.get()) {
             return;
         }
@@ -221,15 +221,15 @@ public final class SableBuoyancy {
     }
 
     // Scratch for buoy and drag, which run on the physics thread one sub-level at a time.
-    private static final Vector3d SCRATCH_POINT = new Vector3d();
-    private static final Vector3d SCRATCH_WORLD = new Vector3d();
-    private static final Vector3d SCRATCH_IMPULSE = new Vector3d();
-    private static final Vector3d SCRATCH_VELOCITY = new Vector3d();
-    private static final Vector3d SCRATCH_SPIN = new Vector3d();
-    private static final net.minecraft.core.BlockPos.MutableBlockPos SCRATCH_CELL =
+    static final Vector3d SCRATCH_POINT = new Vector3d();
+    static final Vector3d SCRATCH_WORLD = new Vector3d();
+    static final Vector3d SCRATCH_IMPULSE = new Vector3d();
+    static final Vector3d SCRATCH_VELOCITY = new Vector3d();
+    static final Vector3d SCRATCH_SPIN = new Vector3d();
+    static final net.minecraft.core.BlockPos.MutableBlockPos SCRATCH_CELL =
             new net.minecraft.core.BlockPos.MutableBlockPos();
 
-    private static void buoy(ServerSubLevel sub, SubLevelPhysicsSystem system, double surfaceY, double timeStep) {
+    static void buoy(ServerSubLevel sub, SubLevelPhysicsSystem system, double surfaceY, double timeStep) {
         BoundingBox3dc bounds = sub.boundingBox();
         if (bounds.minY() >= surfaceY) {
             return; // rides entirely above the surface: nothing is displacing murk
@@ -290,7 +290,7 @@ public final class SableBuoyancy {
 
     // How deep hull block i (at world) sits in murk, 0 or less where it displaces none: over the surface
     // or a well's floor, in a pumped room aboard, or with the ship in a sealed space of the world.
-    private static double murkDepth(ServerSubLevel sub, Hull hull, int i, Vector3d world,
+    static double murkDepth(ServerSubLevel sub, Hull hull, int i, Vector3d world,
             net.minecraft.core.BlockPos.MutableBlockPos cell) {
         double depth = MurkField.surface(sub.getLevel(), world.x, world.z) - world.y;
         if (depth <= 0.0) {
@@ -308,7 +308,7 @@ public final class SableBuoyancy {
 
     // The murk's viscosity: bleed a share of the submerged hull's speed and spin per second. Capped at
     // taking all of it in one substep, so a large drag can never push the motion back the other way.
-    private static void drag(ServerSubLevel sub, RigidBodyHandle handle, Pose3dc pose, MassData mass,
+    static void drag(ServerSubLevel sub, RigidBodyHandle handle, Pose3dc pose, MassData mass,
             double submerged, double timeStep) {
         double linear = Math.min(1.0, CompatConfig.SABLE_MURK_DRAG.get() * submerged * timeStep);
         double spin = Math.min(1.0, SPIN_DRAG * submerged * timeStep);
@@ -330,102 +330,9 @@ public final class SableBuoyancy {
     }
 
     /** The sub-level's queue for one of Sable's force groups, or null when Sable has no such group. */
-    private static QueuedForceGroup group(ServerSubLevel sub, ResourceLocation id) {
+    static QueuedForceGroup group(ServerSubLevel sub, ResourceLocation id) {
         ForceGroup group = ForceGroups.REGISTRY.get(id);
         return group == null ? null : sub.getOrCreateQueuedForceGroup(group);
-    }
-
-    /** The hull's float blocks, remeasured when its mass moves or the cache goes stale. */
-    private static Hull hull(ServerSubLevel sub, double mass) {
-        Hull cached = HULLS.get(sub);
-        long now = sub.getLevel().getGameTime();
-        if (cached != null && now - cached.builtTick < REBUILD_TICKS
-                && Math.abs(mass - cached.mass) <= 0.01 * cached.mass) {
-            return cached.size == 0 ? null : cached;
-        }
-        Hull built = build(sub, mass, now);
-        HULLS.put(sub, built);
-        return built.size == 0 ? null : built;
-    }
-
-    // Every float block of the sub-level, walked on a lattice if huge and thinned through the whole hull (not
-    // off its keel) past the probe budget; each keeps its own lift scaled by what it stands for, so the float
-    // depth doesn't change with sampling.
-    private static Hull build(ServerSubLevel sub, double mass, long tick) {
-        BoundingBox3ic bounds = sub.getPlot().getBoundingBox();
-        Level level = sub.getLevel();
-        int width = bounds.maxX() - bounds.minX() + 1;
-        int height = bounds.maxY() - bounds.minY() + 1;
-        int length = bounds.maxZ() - bounds.minZ() + 1;
-        if (width <= 0 || height <= 0 || length <= 0) {
-            return new Hull(0, tick, mass);
-        }
-        int stride = 1;
-        long cells = (long) width * height * length;
-        for (; stride < MAX_STRIDE && cells / ((long) stride * stride * stride) > MAX_SCAN_CELLS; stride++) {
-            // the coarsest lattice that keeps the scan within MAX_SCAN_CELLS
-        }
-        double latticeShare = (double) stride * stride * stride; // blocks each scanned cell stands in for
-        // First pass: how many float blocks there are, and how much lift they carry between them.
-        int found = 0;
-        double liftTotal = 0.0;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int y = bounds.minY(); y <= bounds.maxY(); y += stride) {
-            for (int x = bounds.minX(); x <= bounds.maxX(); x += stride) {
-                for (int z = bounds.minZ(); z <= bounds.maxZ(); z += stride) {
-                    double lift = liftVolume(level, pos.set(x, y, z));
-                    if (lift > 0.0) {
-                        found++;
-                        liftTotal += lift * latticeShare;
-                    }
-                }
-            }
-        }
-        if (found == 0) {
-            return new Hull(0, tick, mass);
-        }
-        int keepEvery = (found + PROBES - 1) / PROBES;
-        Hull hull = new Hull((found + keepEvery - 1) / keepEvery, tick, mass);
-        hull.liftTotal = liftTotal;
-        sample(level, bounds, stride, hull, keepEvery, latticeShare * (double) found / (double) hull.size);
-        return hull;
-    }
-
-    // Every keepEvery-th float block into the hull, each with its own lift (so the hull sits as it is
-    // built), scaled by `thinned` so the total stays the same however thinly it is sampled.
-    private static void sample(Level level, BoundingBox3ic bounds, int stride, Hull hull, int keepEvery, double thinned) {
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int seen = 0;
-        int kept = 0;
-        for (int y = bounds.minY(); y <= bounds.maxY() && kept < hull.size; y += stride) {
-            for (int x = bounds.minX(); x <= bounds.maxX() && kept < hull.size; x += stride) {
-                for (int z = bounds.minZ(); z <= bounds.maxZ() && kept < hull.size; z += stride) {
-                    double lift = liftVolume(level, pos.set(x, y, z));
-                    if (lift <= 0.0) {
-                        continue;
-                    }
-                    if (seen++ % keepEvery != 0) {
-                        continue;
-                    }
-                    hull.x[kept] = x;
-                    hull.y[kept] = y;
-                    hull.z[kept] = z;
-                    hull.lift[kept] = lift * thinned;
-                    kept++;
-                }
-            }
-        }
-    }
-
-    /**
-     * What the block at {@code pos} is worth to the lift: its Sable volume times its listed strength, so
-     * one entry can float harder than another. 0 for everything unlisted -- air, and the rest of the
-     * ship, which is weight without lift.
-     */
-    private static double liftVolume(Level level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        double strength = floatStrength(level, pos, state);
-        return strength <= 0.0 ? 0.0 : strength * Math.max(0.0, PhysicsBlockPropertyHelper.getVolume(state));
     }
 
     // One hull's float blocks, in the sub-level's own plot coordinates, with the lift each one carries
@@ -463,7 +370,7 @@ public final class SableBuoyancy {
     }
 
     // Each compressor within three blocks of the hull's float blocks: its state, last fill and leak path.
-    private static void describeCompressors(ServerSubLevel server, Hull hull, List<String> out) {
+    static void describeCompressors(ServerSubLevel server, Hull hull, List<String> out) {
         assert server != null && hull != null && out != null : "describe without a ship";
         assert server.getLevel() != null : "ship outside a level";
         int lx = Integer.MAX_VALUE, ly = Integer.MAX_VALUE, lz = Integer.MAX_VALUE, hx = Integer.MIN_VALUE, hy = Integer.MIN_VALUE, hz = Integer.MIN_VALUE;
@@ -489,7 +396,7 @@ public final class SableBuoyancy {
     }
 
     // Each float block: its depth in the murk, whether it lifts (as buoy asks), and what each face touches.
-    private static void describeBlocks(ServerSubLevel server, Hull hull, List<String> out) {
+    static void describeBlocks(ServerSubLevel server, Hull hull, List<String> out) {
         assert server != null && hull != null && out != null : "describe without a ship";
         assert server.getLevel() != null : "ship outside a level";
         Pose3dc pose = server.logicalPose();
@@ -514,24 +421,4 @@ public final class SableBuoyancy {
         }
     }
 
-    private static final class Hull {
-        final int[] x;
-        final int[] y;
-        final int[] z;
-        final double[] lift;
-        final int size;
-        final long builtTick;
-        final double mass;
-        double liftTotal;
-
-        Hull(int size, long builtTick, double mass) {
-            this.size = size;
-            this.x = new int[size];
-            this.y = new int[size];
-            this.z = new int[size];
-            this.lift = new double[size];
-            this.builtTick = builtTick;
-            this.mass = mass;
-        }
-    }
 }

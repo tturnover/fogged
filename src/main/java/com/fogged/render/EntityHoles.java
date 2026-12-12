@@ -1,6 +1,7 @@
 package com.fogged.render;
 
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableSurfaceSamples;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
@@ -62,14 +63,14 @@ final class EntityHoles {
         }
 
         // Sable ships and contraptions are not entities, so the query above never sees them; their
-        // discs are sampled off the hulls themselves (see SableCompatibility.sampleHoles). Added after
+        // discs are sampled off the hulls themselves (see SableSurfaceSamples.sampleHoles). Added after
         // the entities so that, with more discs than slots, the nearest of the two sets survive
         // together rather than a big hull crowding every mob out.
         if (SABLE) {
             HULLS.camX = cam.x;
             HULLS.camZ = cam.z;
             HULLS.count = count;
-            SableCompatibility.sampleHoles(level, surfaceY, ENTITY_HOLE_VERT, HULL_HOLE_SPACING,
+            SableSurfaceSamples.sampleHoles(level, surfaceY, ENTITY_HOLE_VERT, HULL_HOLE_SPACING,
                     HULL_HOLE_RADIUS, cam.x, cam.z, ENTITY_HOLE_RANGE, HULLS);
             count = HULLS.count;
         }
@@ -79,7 +80,7 @@ final class EntityHoles {
     // Takes the hull discs SableCompatibility samples, reused every frame rather than a capturing lambda.
     private static final HullSink HULLS = new HullSink();
 
-    private static final class HullSink implements SableCompatibility.HoleSink {
+    private static final class HullSink implements SableSurfaceSamples.HoleSink {
         double camX;
         double camZ;
         int count;

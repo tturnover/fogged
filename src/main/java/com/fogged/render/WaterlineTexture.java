@@ -5,6 +5,7 @@ import com.fogged.Config;
 import com.fogged.CompatConfig;
 import com.fogged.RenderConfig;
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableSurfaceSamples;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import com.mojang.blaze3d.platform.GlStateManager;
@@ -199,7 +200,7 @@ public final class WaterlineTexture {
         }
         double surfaceY = MurkField.openSurface(level);
         if (SABLE) {
-            SableCompatibility.stampSubLevels(level, surfaceY, MurkSurfaces.lowestNear(wx, wz, 64, surfaceY),
+            SableSurfaceSamples.stampSubLevels(level, surfaceY, MurkSurfaces.lowestNear(wx, wz, 64, surfaceY),
                     (x, z) -> MurkSurfaces.at(x, z, surfaceY, surfaceY), foamBand(), originX, originZ, size, C,
                     (x, z, w) -> {
                         int a = x - cx + r, b = z - cz + r;

@@ -4,6 +4,7 @@ import com.fogged.Config;
 import com.fogged.CompatConfig;
 import com.fogged.RenderConfig;
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableSurfaceSamples;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -50,7 +51,7 @@ final class WaterlineStamps {
         stampEntities(crossing, surfaceY, band, foamWidth);
         if (sable) {
             ShipStamper ships = SHIPS.reset(foamWidth * cellsPerBlock, surfaceY);
-            SableCompatibility.stampSubLevels(level, surfaceY, low, ships, band, originX, originZ, size, cellsPerBlock,
+            SableSurfaceSamples.stampSubLevels(level, surfaceY, low, ships, band, originX, originZ, size, cellsPerBlock,
                     ships);
             if (ships.u[0] <= ships.u[2]) {
                 addStampBox(ships.u[0], ships.u[1], ships.u[2], ships.u[3]);
@@ -107,7 +108,7 @@ final class WaterlineStamps {
     }
 
     // Also the surface height Sable asks after over each column (the open surface or a well's floor).
-    static final class ShipStamper implements SableCompatibility.CellStamper, java.util.function.DoubleBinaryOperator {
+    static final class ShipStamper implements SableSurfaceSamples.CellStamper, java.util.function.DoubleBinaryOperator {
         final int[] u = new int[4];
         private float ringWidth;
         private double surfaceY;

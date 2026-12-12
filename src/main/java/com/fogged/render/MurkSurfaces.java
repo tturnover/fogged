@@ -74,7 +74,7 @@ public final class MurkSurfaces {
             if (toWorld == null) {
                 continue;
             }
-            IntArrayList faces = ShipRooms.submerged(ship.faces(), toWorld, open, FACES);
+            IntArrayList faces = ShipRoomGeometry.submerged(ship.faces(), toWorld, open, FACES);
             for (int i = 0; i < faces.size(); i += 4) {
                 org.joml.Vector3d w = ShipRooms.world(toWorld, faces.getInt(i) + 0.5, faces.getInt(i + 1) + LIFT,
                         faces.getInt(i + 2) + 0.5, W);

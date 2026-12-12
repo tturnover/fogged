@@ -4,6 +4,7 @@ import com.fogged.murk.MurkField;
 import com.fogged.Config;
 import com.fogged.AirConfig;
 import com.fogged.compat.SableCompatibility;
+import com.fogged.compat.SableFrames;
 import com.fogged.murk.PlaneSensor;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,7 +112,7 @@ public final class AirPocketPressure {
             // The other frames that help wall it in -- a ship's room roofed by another ship, a room in the
             // world closed by a hull -- as the fill asks them (AirFill.Others.blocks).
             AirFill.Others others = p.foreign && SABLE
-                    ? com.fogged.compat.SableCompatibility.frames(level, List.of(new AirFill.Seed(p.anchor, Direction.UP)), p.cells.size())
+                    ? com.fogged.compat.SableFrames.frames(level, List.of(new AirFill.Seed(p.anchor, Direction.UP)), p.cells.size())
                     : null;
             for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
                 long c = cIt.nextLong();
@@ -121,8 +122,8 @@ public final class AirPocketPressure {
                     if (p.cells.contains(n.asLong())) {
                         continue;
                     }
-                    if (!level.isLoaded(n) || AirFill.closes(level, n, level.getBlockState(n), d.getOpposite())
-                            || AirFill.closes(level, at, level.getBlockState(at), d)
+                    if (!level.isLoaded(n) || AirFillFaces.closes(level, n, level.getBlockState(n), d.getOpposite())
+                            || AirFillFaces.closes(level, at, level.getBlockState(at), d)
                             || others != null && others.blocks(at, n)) {
                         continue;
                     }

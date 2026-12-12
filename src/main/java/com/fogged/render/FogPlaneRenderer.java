@@ -32,6 +32,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import static com.fogged.render.PlanePackPass.*;
+import static com.fogged.render.PlaneUniforms.*;
 
 // The murk's surface: a camera-centred quad at the open surface, then rooms', wells' and ships' surfaces.
 // It writes depth before the water pass, and every soft edge is a Bayer discard, so it never hides what
@@ -39,10 +41,10 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogPlaneRenderer {
     // Render thread scratch for drawing ship rooms.
-    private static final org.joml.Matrix4d SHIP_TO_WORLD = new org.joml.Matrix4d();
-    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_FACES = new it.unimi.dsi.fastutil.ints.IntArrayList();
-    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_SIDES = new it.unimi.dsi.fastutil.ints.IntArrayList();
-    private static final org.joml.Vector3d SHIP_W = new org.joml.Vector3d();
+    static final org.joml.Matrix4d SHIP_TO_WORLD = new org.joml.Matrix4d();
+    static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_FACES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_SIDES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    static final org.joml.Vector3d SHIP_W = new org.joml.Vector3d();
 
     /** Distance from the camera inside which the plane is thinned all the way. */
     public static final float NEAR_DITHER_START = 0.5F;
@@ -58,16 +60,16 @@ public class FogPlaneRenderer {
     static final double NOISE_ANCHOR = 4096.0;
 
     // Last frame's render state, for the debug HUD (FogDebugOverlay) to read back. Written only here.
-    private static boolean lastBelow;
-    private static float lastFadeEnd;
+    static boolean lastBelow;
+    static float lastFadeEnd;
     // Fog state seen at the plane draw, for the debug HUD.
-    private static float lastFogStart, lastFogEnd;
-    private static int lastFogShape;
-    private static final float[] lastFogColor = new float[4];
+    static float lastFogStart, lastFogEnd;
+    static int lastFogShape;
+    static final float[] lastFogColor = new float[4];
     // The colour this frame was cleared to, read at renderSky: the dry-side plane fogs into it, not the
     // scene fog colour, since fog mods can set the two apart and the plane's edge then shows as a cut.
-    private static final float[] frameClearColor = new float[4];
-    private static boolean frameClearValid;
+    static final float[] frameClearColor = new float[4];
+    static boolean frameClearValid;
 
     /** Reads the colour this frame was just cleared to; called at renderSky, before anything else clears. */
     public static void captureClearColor() {
@@ -86,23 +88,23 @@ public class FogPlaneRenderer {
         assert i >= 0 && i < 4;
         return i >= 0 && i < 4 ? lastFogColor[i] : 0.0F;
     }
-    private static int lastHoles;
-    private static boolean lastDepthValid;
-    private static boolean lastDrawn;
-    private static boolean lastThroughPack;
+    static int lastHoles;
+    static boolean lastDepthValid;
+    static boolean lastDrawn;
+    static boolean lastThroughPack;
     // Wall times of this stage's handler last frame, for the debug HUD: whole, and its parts.
-    private static double lastStageMs;
-    private static double lastMapMs;
-    private static double lastCaptureMs;
-    private static double lastProxyMs;
+    static double lastStageMs;
+    static double lastMapMs;
+    static double lastCaptureMs;
+    static double lastProxyMs;
     public static final GpuTimer gpu = new GpuTimer();
 
     // This frame's rim (rim()): the quad's half-size, and where its fade starts and ends. Reused each
     // frame, written and read only on the render thread inside onRenderLevelStage.
-    private static final float[] RIM = new float[3];
-    private static final int RIM_SIZE = 0;
-    private static final int RIM_FADE_START = 1;
-    private static final int RIM_FADE_END = 2;
+    static final float[] RIM = new float[3];
+    static final int RIM_SIZE = 0;
+    static final int RIM_FADE_START = 1;
+    static final int RIM_FADE_END = 2;
 
     /**
      * Draws at AFTER_BLOCK_ENTITIES, reading live depth and a soft-edge snapshot and writing depth, so water
@@ -168,7 +170,7 @@ public class FogPlaneRenderer {
     }
 
     // Whether the surface is drawn at this stage of this frame; lastDrawn says so for the debug HUD.
-    private static boolean drawsThisStage(Minecraft mc, RenderLevelStageEvent event) {
+    static boolean drawsThisStage(Minecraft mc, RenderLevelStageEvent event) {
         if (mc.level == null) {
             return false;
         }
@@ -196,7 +198,7 @@ public class FogPlaneRenderer {
      * Snapshots scene depth before the plane writes its own, plus water boxes, for the soft edges.
      * Returns 1 when the snapshot can be read, else 0, so the shader never samples stale depth.
      */
-    private static float captureScene(Minecraft mc, Matrix4f view, Vec3 cam, double surfaceY, boolean softEdges,
+    static float captureScene(Minecraft mc, Matrix4f view, Vec3 cam, double surfaceY, boolean softEdges,
             boolean pack) {
         assert mc != null && view != null && cam != null : "a frame to capture";
         lastCaptureMs = 0.0;
@@ -221,7 +223,7 @@ public class FogPlaneRenderer {
      * Into RIM: the quad's half-size and its fade. In the murk it fades over the last fifth of what can be seen;
      * on the dry side only past the last terrain and the fog's end, and inside the far plane, which would cut it.
      */
-    private static void rim(Minecraft mc, Camera camera, boolean below) {
+    static void rim(Minecraft mc, Camera camera, boolean below) {
         assert Config.planeColor().length >= 3 : "plane colour has no rgb";
         assert mc != null && camera != null : "a frame to measure";
         float reach = MurkFog.visibleReach(mc, camera, below);
@@ -252,7 +254,7 @@ public class FogPlaneRenderer {
      * The surface without a shader pack: the quad, the DH mask, then the local surfaces, under planeFog.
      * Vertices stay camera-relative with the view in ModelViewMat, so the shader can anchor foam in world space.
      */
-    private static void drawCore(Minecraft mc, Matrix4f view, Vec3 cam, float relY, boolean below, int holes,
+    static void drawCore(Minecraft mc, Matrix4f view, Vec3 cam, float relY, boolean below, int holes,
             float depthValid, float partial) {
         assert mc != null && view != null && cam != null : "a frame to draw";
         float s = RIM[RIM_SIZE];
@@ -315,7 +317,7 @@ public class FogPlaneRenderer {
 
     // Distant Horizons' fade mask: the same quad again through the same vertex maths, so it lands on its
     // own depth exactly (DhFarPass).
-    private static void drawFadeMask(Minecraft mc, ShaderInstance shader, float s, float relY, float r, float g, float b) {
+    static void drawFadeMask(Minecraft mc, ShaderInstance shader, float s, float relY, float r, float g, float b) {
         if (!DhFarPass.beginFadeMask(mc.getMainRenderTarget().getDepthTextureId())) {
             return;
         }
@@ -331,7 +333,7 @@ public class FogPlaneRenderer {
      * (foam rings), Sampler3 the scene depth snapshot for soft edges. The plain position-colour shader
      * if ours failed to load, and then null.
      */
-    private static ShaderInstance bindPlaneShader(Minecraft mc, Vec3 cam, boolean below, int holes,
+    static ShaderInstance bindPlaneShader(Minecraft mc, Vec3 cam, boolean below, int holes,
             float depthValid, float fadeStart, float fadeEnd) {
         RenderSystem.setShaderTexture(0, WaterlineMap.textureId());
         RenderSystem.setShaderTexture(3, SceneDepth.SCENE.depthTextureId());
@@ -350,67 +352,6 @@ public class FogPlaneRenderer {
         shader.safeGetUniform("NearDither").set(nd[0], nd[1], nd[2], nd[3]);
         shader.safeGetUniform("DitherPixelSize").set((float) DITHER_PIXEL_SIZE);
         return shader;
-    }
-
-    /**
-     * Only in the murk does the surface get the murk fog; above it, the scene fog stays, so the plane
-     * dissolves into whatever the world fades to instead of cutting a hard edge at the chunk border.
-     */
-    private static void planeFog(boolean below, float r, float g, float b) {
-        assert r >= 0.0F && g >= 0.0F && b >= 0.0F : "negative fog colour";
-        assert r <= 1.0F && g <= 1.0F && b <= 1.0F : "fog colour over one";
-        if (below && MurkComposite.volumeOwnsFog()) {
-            // The volumetric murk fogs the surface over the camera by the murk in front of it, as it
-            // does everything else (murk_composite.fsh): a fog of its own here would be a second one.
-            RenderSystem.setShaderFogStart(1.0e6F);
-            RenderSystem.setShaderFogEnd(2.0e6F);
-        } else if (below) {
-            RenderSystem.setShaderFogStart(0.0F);
-            RenderSystem.setShaderFogEnd(MurkFog.surfaceEnd());
-            RenderSystem.setShaderFogColor(r, g, b, 1.0F); // plane colour, like the fog beneath it
-        } else if (DistantHorizonsCompatibility.lodsThisFrame()) {
-            // The far pass is unfogged where it meets the quad, DH's fog starting far beyond, so the
-            // quad has to be too or the two end in different colours whenever vanilla fog is on.
-            RenderSystem.setShaderFogStart(Float.MAX_VALUE / 2.0F);
-            RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
-        } else if (frameClearValid) {
-            // The backdrop's colour, not the scene fog's -- see frameClearColor.
-            RenderSystem.setShaderFogColor(frameClearColor[0], frameClearColor[1], frameClearColor[2], 1.0F);
-        }
-    }
-
-    // What the surface shader needs whichever pass is drawing it: the quad here, or the far pass.
-    static void setSurfaceUniforms(ShaderInstance shader, Minecraft mc, Vec3 cam, float fadeStart, float fadeEnd,
-            float depthValid, float holesActive, float foamFog) {
-        double ax = Math.rint(cam.x / NOISE_ANCHOR) * NOISE_ANCHOR;
-        double az = Math.rint(cam.z / NOISE_ANCHOR) * NOISE_ANCHOR;
-        // Float32 world coords far from spawn make the snapped noise boil, so coords are anchored to a tile
-        // (NOISE_ANCHOR), rounded so its seams fall at +/-2048 rather than on spawn.
-        shader.safeGetUniform("WorldOffset").set((float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
-        shader.safeGetUniform("FoamWidth").set((float) (double) RenderConfig.FOAM_WIDTH.get());
-        shader.safeGetUniform("DebugView").set(RenderConfig.DEBUG_VIEW.get().ordinal());
-        // The baked noise fields, for the surface spots (see NoiseField).
-        RenderSystem.setShaderTexture(1, NoiseField.textureId());
-        setNoiseUniforms(shader, ax, az);
-        float[] foam = Config.foamColor();
-        shader.safeGetUniform("FoamColor").set(foam[0], foam[1], foam[2], foam[3]);
-        // Where the waterline map sits in the world, and how its stored distance is scaled.
-        shader.safeGetUniform("WaterlineOrigin").set((float) (WaterlineMap.originX() - ax), (float) (WaterlineMap.originZ() - az));
-        shader.safeGetUniform("WaterlineSize").set((float) WaterlineMap.size());
-        shader.safeGetUniform("WaterlineMaxDist").set(WaterlineMap.MAX_DIST);
-        // Foam/spot pixel-snap grid must match the map's actual resolution (Config.waterlineCellsPerBlock).
-        shader.safeGetUniform("FoamPixelsPerBlock").set((float) WaterlineMap.cellsPerBlock());
-        shader.safeGetUniform("PlaneFadeStart").set(fadeStart);
-        shader.safeGetUniform("PlaneFadeEnd").set(fadeEnd);
-        // Framebuffer size so the shader maps gl_FragCoord into the scene-depth snapshot.
-        shader.safeGetUniform("ScreenSize").set((float) mc.getMainRenderTarget().width, (float) mc.getMainRenderTarget().height);
-        shader.safeGetUniform("DepthValid").set(depthValid);
-        // Dissolve holes only on the fogged side: from the dry side they'd be a clear window down
-        // through the murk. On the fogged side the revealed content is hidden by the murk fog.
-        shader.safeGetUniform("HolesActive").set(holesActive);
-        shader.safeGetUniform("FoamFog").set(foamFog);
-        MurkFrame.bind(shader, ax, 0.0, az, true);
-        DistantHorizonsCompatibility.applyUniforms(shader);
     }
 
     // The surface past where LODs begin, opaque and depth-written into DH's buffers so DH fogs it as terrain.
@@ -451,7 +392,7 @@ public class FogPlaneRenderer {
     }
 
     // One camera-centred quad at the surface height, opaque (see the note on config alpha above).
-    private static void drawQuad(float s, float relY, float r, float g, float b) {
+    static void drawQuad(float s, float relY, float r, float g, float b) {
         float va = 1.0F;
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -462,210 +403,7 @@ public class FogPlaneRenderer {
         BufferUploader.drawWithShader(bb.buildOrThrow());
     }
 
-    // Hand a core shader the baked noise fields (see NoiseField): where the texture sits, anchored as
-    // the shader's worldXZ is, and the clock it was baked at for the shader's fallback to match.
-    static void setNoiseUniforms(ShaderInstance shader, double ax, double az) {
-        boolean valid = NoiseField.valid();
-        shader.safeGetUniform("NoiseValid").set(valid ? 1.0F : 0.0F);
-        shader.safeGetUniform("NoiseOrigin").set((float) (NoiseField.originX() - ax), (float) (NoiseField.originZ() - az));
-        shader.safeGetUniform("NoiseCells").set((float) NoiseField.cells());
-        shader.safeGetUniform("NoiseCellsPerBlock").set((float) NoiseField.cellsPerBlock());
-        shader.safeGetUniform("NoiseTime").set(valid ? NoiseField.time() : FogShaders.animTimeSeconds());
-        shader.safeGetUniform("WispScale").set(FogVapor.WISP_SCALE);
-    }
-
-    // The near-camera dither's shader parameters: start, end, min visibility, enabled. The end is kept
-    // past the start so the smoothstep between them is well defined.
-    static float[] nearDither() {
-        float start = NEAR_DITHER_START;
-        float end = Math.max(NEAR_DITHER_END, start + 0.01F);
-        return new float[] { start, end, NEAR_DITHER_MIN_VISIBILITY,
-                RenderConfig.PLANE_NEAR_DITHER.getAsBoolean() ? 1.0F : 0.0F };
-    }
-
-    // The plane under a shader pack: drawn through the pack's own program with our code spliced in, the
-    // foam baked into its texture and every soft edge one Bayer discard, so it is lit and fogged like a block.
-    private static void drawThroughPack(Minecraft mc, Matrix4f view, Vec3 cam, float relY, boolean below,
-            float s, float fadeStart, float fadeEnd, int holes, float depthValid, float r, float g, float b, float partial) {
-        // Bail before any render state is touched: the plane IS its colour map, and painting a
-        // render-distance-wide quad with texture 0 would black out the world.
-        int foamColorTex = WaterlineMap.foamColorTextureId();
-        if (foamColorTex == 0) {
-            return;
-        }
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableCull();
-        RenderSystem.setShaderTexture(0, foamColorTex);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-
-        // The murk fog on the fogged side, as the core path sets it; whether the pack's fog uniforms
-        // follow is the pack's business, but a pack that reads vanilla's fog gets the same answer.
-        float savedFogStart = RenderSystem.getShaderFogStart();
-        float savedFogEnd = RenderSystem.getShaderFogEnd();
-        float[] savedFogColor = RenderSystem.getShaderFogColor();
-        if (below) {
-            RenderSystem.setShaderFogStart(0.0F);
-            RenderSystem.setShaderFogEnd(MurkFog.surfaceEnd());
-            RenderSystem.setShaderFogColor(r, g, b, 1.0F);
-        }
-        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
-        mvStack.pushMatrix();
-        mvStack.set(view);
-        RenderSystem.applyModelViewMatrix();
-
-        PackPass pass = PACK_PASS;
-        pass.cam = cam;
-        // World anchoring as the core path does it (see NOISE_ANCHOR there), for the waterline lookup.
-        pass.ax = Math.rint(cam.x / NOISE_ANCHOR) * NOISE_ANCHOR;
-        pass.az = Math.rint(cam.z / NOISE_ANCHOR) * NOISE_ANCHOR;
-        pass.fadeStart = fadeStart;
-        pass.fadeEnd = fadeEnd;
-        pass.nearDither = nearDither();
-        pass.depthValid = depthValid;
-        IrisCompatibility.draw(packPlane(cam, relY, s), RenderSystem.getShader(), true,
-                pass.surface(below, holes, true));
-        drawPackRooms(mc, pass);
-        drawPackShips(mc, pass, partial);
-
-        mvStack.popMatrix();
-        RenderSystem.applyModelViewMatrix();
-        RenderSystem.setShaderFogStart(savedFogStart);
-        RenderSystem.setShaderFogEnd(savedFogEnd);
-        RenderSystem.setShaderFogColor(savedFogColor[0], savedFogColor[1], savedFogColor[2], savedFogColor[3]);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-    }
-
-    // What every surface drawn through the pack this frame shares (packUniforms). One instance, refilled
-    // each frame on the render thread.
-    private static final class PackPass implements IrisCompatibility.Uniforms {
-        Vec3 cam;
-        double ax;
-        double az;
-        float fadeStart;
-        float fadeEnd;
-        float[] nearDither;
-        float depthValid;
-        // The one surface about to be drawn, set before each draw.
-        private boolean below;
-        private int holes;
-        private boolean columns;
-
-        PackPass surface(boolean below, int holes, boolean columns) {
-            this.below = below;
-            this.holes = holes;
-            this.columns = columns;
-            return this;
-        }
-
-        @Override
-        public void set(int program) {
-            packUniforms(program, this, below, holes, columns);
-        }
-    }
-
-    private static final PackPass PACK_PASS = new PackPass();
-
-    /**
-     * One quad with UVs running past the foam map's footprint, its clamped edge being bare plane colour.
-     * One quad, not a 3x3 patch: packs that derive normals from UV derivatives drew the patch's seams.
-     */
-    private static com.mojang.blaze3d.vertex.MeshData packPlane(Vec3 cam, float relY, float s) {
-        assert cam != null : "plane without a camera";
-        assert s > 0.0F : "plane half-size " + s;
-        float mapSize = Math.max(1.0F, (float) WaterlineMap.size());
-        float mx0 = (float) (WaterlineMap.originX() - cam.x);
-        float mz0 = (float) (WaterlineMap.originZ() - cam.z);
-        float u0 = (-s - mx0) / mapSize;
-        float u1 = (s - mx0) / mapSize;
-        float v0 = (-s - mz0) / mapSize;
-        float v1 = (s - mz0) / mapSize;
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        bb.addVertex(-s, relY, -s).setUv(u0, v0).setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        bb.addVertex(-s, relY, s).setUv(u0, v1).setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        bb.addVertex(s, relY, s).setUv(u1, v1).setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        bb.addVertex(s, relY, -s).setUv(u1, v0).setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        return bb.buildOrThrow();
-    }
-
-    // The murk's surface at sealed rooms' air lines (see RoomSurfaces): bare plane colour here, without
-    // the foam the core path rings them with.
-    private static void drawPackRooms(Minecraft mc, PackPass pass) {
-        assert mc != null && pass != null : "rooms without a pass";
-        assert pass.cam != null : "pass without a camera";
-        boolean softEdges = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean();
-        Vec3 cam = pass.cam;
-        for (RoomSurfaces.Surface surface : RoomSurfaces.surfaces(mc.level)) {
-            double y = surface.y();
-            boolean under = cam.y < y;
-            int roomHoles = softEdges ? EntityHoles.gather(mc.level, cam, y) : 0;
-            BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            LocalSurfaces.roomFaces(rb, surface.faces(), cam, y, 1.0F, 1.0F, 1.0F, true);
-            IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
-                    pass.surface(under, roomHoles, false));
-        }
-    }
-
-    // Ship rooms' surfaces, faces and sides on the ship's grid, likewise bare.
-    private static void drawPackShips(Minecraft mc, PackPass pass, float partial) {
-        boolean softEdges = RenderConfig.PLANE_SOFT_OCCLUSION.getAsBoolean();
-        Vec3 cam = pass.cam;
-        double surface = MurkField.openSurface(mc.level);
-        for (ShipRooms.Ship ship : ShipRooms.ships()) {
-            org.joml.Matrix4d toWorld = ship.faces().isEmpty() && ship.sides().isEmpty() ? null
-                    : ShipRooms.toWorld(mc.level, ship, partial, SHIP_TO_WORLD);
-            if (toWorld == null) {
-                continue;
-            }
-            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, surface, SHIP_FACES);
-            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, surface, SHIP_SIDES);
-            if (f.isEmpty() && sd.isEmpty()) {
-                continue;
-            }
-            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5, SHIP_W).y
-                    : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5, SHIP_W).y;
-            boolean under = cam.y < faceY;
-            int shipHoles = softEdges ? EntityHoles.gather(mc.level, cam, faceY) : 0;
-            BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            LocalSurfaces.shipFaces(rb, f, toWorld, cam, true);
-            LocalSurfaces.shipSides(rb, sd, toWorld, cam, true);
-            IrisCompatibility.draw(rb.buildOrThrow(), RenderSystem.getShader(), true,
-                    pass.surface(under, shipHoles, false));
-        }
-    }
-
-    // The uniforms this mod's code spliced into the pack's program reads for the surface. `columns`
-    // leaves out where sealed rooms' air runs up through the surface (MurkColumns); a room's own air
-    // line is drawn without it.
-    private static void packUniforms(int program, PackPass pass, boolean below, int holes, boolean columns) {
-        assert pass != null && pass.cam != null : "uniforms without a pass";
-        assert holes >= 0 : "negative hole count";
-        Vec3 cam = pass.cam;
-        double ax = pass.ax;
-        double az = pass.az;
-        float fadeStart = pass.fadeStart;
-        float fadeEnd = pass.fadeEnd;
-        float[] nd = pass.nearDither;
-        float pixelSize = DITHER_PIXEL_SIZE;
-        float depthValid = pass.depthValid;
-        IrisCompatibility.uniform1f(program, "fogged_PixelSize", pixelSize);
-        IrisCompatibility.uniform1i(program, "fogged_DebugView", RenderConfig.DEBUG_VIEW.get().ordinal());
-        IrisCompatibility.uniform3f(program, "fogged_WorldOffset", (float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
-        IrisCompatibility.sampler(program, "fogged_Waterline", WaterlineMap.textureId(), 1);
-        IrisCompatibility.uniform4f(program, "fogged_WaterlineInfo", (float) (WaterlineMap.originX() - ax),
-                (float) (WaterlineMap.originZ() - az), (float) WaterlineMap.size(), WaterlineMap.MAX_DIST);
-        IrisCompatibility.uniform2f(program, "fogged_Fade", fadeStart, fadeEnd);
-        IrisCompatibility.uniform4f(program, "fogged_NearDither", nd[0], nd[1], nd[2], nd[3]);
-        IrisCompatibility.uniform1f(program, "fogged_HolesActive", below ? 1.0F : 0.0F);
-        IrisCompatibility.uniform1i(program, "fogged_HoleCount", holes);
-        IrisCompatibility.uniform4fv(program, "fogged_Holes", EntityHoles.BUF);
-        IrisCompatibility.uniform1f(program, "fogged_DepthValid", depthValid);
-        IrisCompatibility.sampler(program, "fogged_SceneDepth", SceneDepth.SCENE.depthTextureId(), 0);
-        MurkFrame.bindToPack(program, ax, az, columns);
-    }
+    static final PackPass PACK_PASS = new PackPass();
 
     /** Last frame's lastBelow, for the debug HUD. */
     public static boolean lastBelow() {
