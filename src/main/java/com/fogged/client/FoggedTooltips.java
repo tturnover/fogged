@@ -37,7 +37,8 @@ public final class FoggedTooltips {
                 event.getToolTip().add(net.minecraft.network.chat.Component.translatable("fogged.tooltip.filter.polluted",
                         polluted, com.fogged.registry.ModDataComponents.MAX_POLLUTION).withStyle(net.minecraft.ChatFormatting.GRAY));
             }
-            FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.filter.summary",
+            FoggedTooltip.appendShiftSections(event.getToolTip(), id, FoggedTooltip.hasShiftHint(event.getToolTip()),
+                    "fogged.tooltip.filter.summary",
                     "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
                     "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
             return;

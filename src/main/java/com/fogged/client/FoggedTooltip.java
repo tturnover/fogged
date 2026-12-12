@@ -52,6 +52,18 @@ public final class FoggedTooltip {
         }
     }
 
+    /** Whether {@code tooltip} already holds a "Hold [Shift]" prompt, as Create's items carry their own. */
+    public static boolean hasShiftHint(List<Component> tooltip) {
+        assert tooltip != null : "no tooltip to search";
+        String hint = holdShiftHint().getString();
+        for (Component line : tooltip) {
+            if (hint.equals(line.getString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * As {@link #appendShiftSection}, laid out the way Create lays out its tools: the summary, a blank line,
      * then each condition ("When worn") in grey with what happens then under it, indented a space.
