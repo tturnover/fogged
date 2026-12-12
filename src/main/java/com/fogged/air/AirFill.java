@@ -116,6 +116,12 @@ public final class AirFill {
 
     /** Cells of murk surface walled in this far or less are a shaft's; more, the murk outside. */
     static final int SURFACE_ENCLOSURE_LIMIT = 1024;
+    // Hard stops for the walks, past any budget they keep themselves: a fill steps a cell at a time
+    // (held, clean or let out), and a cell is taken from the height queue a block of height at a time.
+    private static final int MAX_WALK_STEPS = 1 << 20;
+    private static final int MAX_HEIGHT_SPAN = 8192;
+    // Another frame's cells added to a room along its walls (holdForeign): a roof's rim, never a world.
+    private static final int MAX_FOREIGN_CELLS = 4096;
     /** The fewest cells above the surface a fill walks before it takes what is up there for open air. */
     private static final int MIN_ABOVE_BUDGET = 64;
 
@@ -212,16 +218,20 @@ public final class AirFill {
             return size == 0;
         }
 
+        /** The next cell, highest first; call only when not {@link #isEmpty()}. */
         long take() {
-            while (true) {
+            assert size > 0 : "take from an empty height queue";
+            // Neighbours differ by a block or two in height, so the gaps are short; the world is never
+            // MAX_HEIGHT_SPAN tall, so a cell is always found before the cap.
+            for (int gap = 0; gap < MAX_HEIGHT_SPAN; gap++, top--) {
                 LongArrayFIFOQueue q = buckets.get(top);
                 if (q != null && !q.isEmpty()) {
                     size--;
                     level = top;
                     return q.dequeueLong();
                 }
-                top--; // neighbours differ by a block or two in height, so the gaps are short
             }
+            throw new IllegalStateException("height queue holds " + size + " cells it cannot find");
         }
     }
 
@@ -407,7 +417,11 @@ public final class AirFill {
         // above the trap, not above the way out.
         int peak = Integer.MIN_VALUE;
         int low = Integer.MAX_VALUE;
-        while (!queue.isEmpty()) {
+        for (int step = 0; !queue.isEmpty(); step++) {
+            if (step >= MAX_WALK_STEPS) {
+                // Never reached by a room the budgets let through; too big to be one either way.
+                return new AirFill(Result.OVERSIZE, w, new LongArrayList(), 0L, 0L);
+            }
             long cur = queue.take();
             int lv = queue.level;
             if (low == Integer.MAX_VALUE) {
@@ -573,41 +587,21 @@ public final class AirFill {
         seen.add(start);
         queue.enqueue(start);
         byte answer = 0;
-        search:
-        while (!queue.isEmpty()) {
+        // seen stops at SURFACE_ENCLOSURE_LIMIT cells, so the queue never gives more than that.
+        for (int step = 0; step <= SURFACE_ENCLOSURE_LIMIT && !queue.isEmpty(); step++) {
             long cur = queue.dequeueLong();
             byte met = w.surfaceCells.get(cur);
             if (met >= 0) {
                 answer = met; // joins a stretch of surface already judged
                 break;
             }
-            at.set(cur);
-            BlockState here = stateAt(level, others, at);
-            for (Direction d : Direction.Plane.HORIZONTAL) {
-                if (closes(level, at, here, d)) {
-                    continue;
-                }
-                next.setWithOffset(at, d);
-                long key = next.asLong();
-                if (seen.contains(key)) {
-                    continue;
-                }
-                if (others != null && !others.ownHas(next)) {
-                    answer = 1; // out past the ship's plot: the open murk
-                    break search;
-                }
-                if (!loaded(level, others, next)) {
-                    return -1;
-                }
-                if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
-                    continue;
-                }
-                seen.add(key);
-                if (seen.size() > SURFACE_ENCLOSURE_LIMIT) {
-                    answer = 1;
-                    break search;
-                }
-                queue.enqueue(key);
+            byte found = spreadSurface(w, cur, seen, queue, at, next);
+            if (found < 0) {
+                return -1;
+            }
+            if (found > 0) {
+                answer = 1;
+                break;
             }
         }
         for (long c : seen) {
@@ -616,7 +610,44 @@ public final class AirFill {
         return answer;
     }
 
-    // The fill's own block at pos: air where its own frame has nothing (a ship's frame past its plot).
+    /**
+     * One step of {@link #opensToMurk}'s search across the murk's top layer: queues {@code cur}'s open
+     * neighbours. 1 when one is the open murk (off the ship's plot, or the layer runs past
+     * SURFACE_ENCLOSURE_LIMIT cells), -1 when one is in a chunk not loaded, else 0.
+     */
+    private static byte spreadSurface(Walk w, long cur, LongOpenHashSet seen, LongArrayFIFOQueue queue,
+            BlockPos.MutableBlockPos at, BlockPos.MutableBlockPos next) {
+        Level level = w.level;
+        Others others = w.others;
+        at.set(cur);
+        BlockState here = stateAt(level, others, at);
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (closes(level, at, here, d)) {
+                continue;
+            }
+            next.setWithOffset(at, d);
+            long key = next.asLong();
+            if (seen.contains(key)) {
+                continue;
+            }
+            if (others != null && !others.ownHas(next)) {
+                return 1; // out past the ship's plot: the open murk
+            }
+            if (!loaded(level, others, next)) {
+                return -1;
+            }
+            if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
+                continue;
+            }
+            seen.add(key);
+            if (seen.size() > SURFACE_ENCLOSURE_LIMIT) {
+                return 1;
+            }
+            queue.enqueue(key);
+        }
+        return 0;
+    }
+
     /**
      * Another frame's block in the room, {@code pos}: the room's, if any of it is under the surface. And
      * so, on along the room's own walls, is each of that frame's blocks that rests on one -- a roof set
@@ -629,7 +660,7 @@ public final class AirFill {
         todo.enqueue(pos.asLong());
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
-        while (!todo.isEmpty()) {
+        for (int step = 0; step < MAX_FOREIGN_CELLS && !todo.isEmpty(); step++) {
             long c = todo.dequeueLong();
             at.set(c);
             if (w.lowestY(at) < w.surfaceAt(at)) {

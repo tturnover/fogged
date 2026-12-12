@@ -75,6 +75,8 @@ public final class SableBuoyancy {
     // Cells one hull rebuild may look at. A bigger hull is walked on a coarser lattice instead (see
     // build), so this bounds the rebuild rather than the size of ship that can float.
     private static final long MAX_SCAN_CELLS = 262_144L; // 64^3
+    // A lattice this coarse holds a ship four thousand blocks a side within MAX_SCAN_CELLS; none is bigger.
+    private static final int MAX_STRIDE = 64;
 
     // Hulls are re-measured this often even when the mass says nothing changed -- cheap insurance
     // against a shape change that happens to keep the mass (a block swapped for an equal one).
@@ -364,8 +366,8 @@ public final class SableBuoyancy {
         }
         int stride = 1;
         long cells = (long) width * height * length;
-        while (cells / ((long) stride * stride * stride) > MAX_SCAN_CELLS) {
-            stride++;
+        for (; stride < MAX_STRIDE && cells / ((long) stride * stride * stride) > MAX_SCAN_CELLS; stride++) {
+            // the coarsest lattice that keeps the scan within MAX_SCAN_CELLS
         }
         double latticeShare = (double) stride * stride * stride; // blocks each scanned cell stands in for
 

@@ -89,6 +89,9 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
 
     /** Max column length (base + extensions). Capped at 15 so one segment == one redstone level. */
     public static final int MAX_COLUMN = 15;
+    // How far any walk along a column of detectors goes: past the longest one that can be built, so a
+    // stack set block by block (taller than MAX_COLUMN) still ends, wherever it is walked from.
+    static final int COLUMN_SCAN_LIMIT = 64;
     /** Max number of extensions that may be stacked above a base detector. */
     public static final int MAX_EXTENSIONS = MAX_COLUMN - 1;
 
@@ -185,14 +188,8 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
 
         // Tower grows along VERTICAL_DIRECTION; the base sits at the opposite end.
         Direction stackDir = state.getValue(VERTICAL_DIRECTION);
-        BlockPos base = pos;
-        while (level.getBlockState(base.relative(stackDir.getOpposite())).getBlock() instanceof FogDetectorBlock) {
-            base = base.relative(stackDir.getOpposite());
-        }
-        BlockPos tip = pos;
-        while (level.getBlockState(tip.relative(stackDir)).getBlock() instanceof FogDetectorBlock) {
-            tip = tip.relative(stackDir);
-        }
+        BlockPos base = columnEnd(level, pos, stackDir.getOpposite());
+        BlockPos tip = columnEnd(level, pos, stackDir);
 
         int extensions = Math.abs(tip.getY() - base.getY()); // stackDir is vertical
         BlockPos placePos = tip.relative(stackDir);
@@ -360,10 +357,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
     // peel the tower down to the clicked point; once nothing is above it, the clicked segment itself goes.
     private static void removeTip(Level level, BlockPos clicked, BlockState state, Player player) {
         Direction up = state.getValue(VERTICAL_DIRECTION);
-        BlockPos tip = clicked;
-        while (level.getBlockState(tip.relative(up)).getBlock() instanceof FogDetectorBlock) {
-            tip = tip.relative(up);
-        }
+        BlockPos tip = columnEnd(level, clicked, up);
         level.removeBlock(tip, false);
         if (!player.getAbilities().instabuild) {
             NozzleFilterEvents.giveOrDrop(player, new ItemStack(ModBlocks.FOG_DETECTOR.get()));
@@ -376,11 +370,22 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
     /** The block entity on the base of this segment's column (walks down; only the base carries one). */
     static FogDetectorBlockEntity baseEntity(BlockGetter level, BlockPos pos, BlockState state) {
         Direction down = state.getValue(VERTICAL_DIRECTION).getOpposite();
-        BlockPos p = pos;
-        while (level.getBlockState(p.relative(down)).getBlock() instanceof FogDetectorBlock) {
-            p = p.relative(down);
-        }
+        BlockPos p = columnEnd(level, pos, down);
         return level.getBlockEntity(p) instanceof FogDetectorBlockEntity be ? be : null;
+    }
+
+    /** The last detector from {@code pos} towards {@code way}, along an unbroken run of them: {@code pos} with none. */
+    static BlockPos columnEnd(BlockGetter level, BlockPos pos, Direction way) {
+        assert level != null && pos != null && way != null : "a level, a start and a way are needed";
+        BlockPos end = pos;
+        for (int n = 0; n < COLUMN_SCAN_LIMIT; n++) {
+            BlockPos next = end.relative(way);
+            if (!(level.getBlockState(next).getBlock() instanceof FogDetectorBlock)) {
+                break;
+            }
+            end = next;
+        }
+        return end;
     }
 
     @Override

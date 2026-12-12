@@ -60,7 +60,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
         int minY = worldPosition.getY();
         int maxY = worldPosition.getY();
         BlockPos p = worldPosition;
-        while (level.getBlockState(p).getBlock() instanceof FogDetectorBlock) {
+        for (int n = 0; n < FogDetectorBlock.COLUMN_SCAN_LIMIT && level.getBlockState(p).getBlock() instanceof FogDetectorBlock; n++) {
             if (level.getBlockEntity(p) instanceof FogDetectorBlockEntity be) {
                 be.requestModelDataUpdate();
             }
@@ -114,7 +114,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
         Direction up = state.getValue(FogDetectorBlock.VERTICAL_DIRECTION);
         BlockPos waterline = null;
         BlockPos scan = pos;
-        while (level.getBlockState(scan).getBlock() instanceof FogDetectorBlock) {
+        for (int n = 0; n < FogDetectorBlock.COLUMN_SCAN_LIMIT && level.getBlockState(scan).getBlock() instanceof FogDetectorBlock; n++) {
             net.minecraft.world.phys.Vec3 at = com.fogged.murk.PlaneSensor.worldCenter(level, scan);
             if (murk && MurkField.inMurk(level, at)) { // a room's air is no contact
                 waterline = scan; // keeps rising to the topmost submerged segment
@@ -122,7 +122,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
             scan = scan.relative(up);
         }
         BlockPos p = pos;
-        while (level.getBlockState(p).getBlock() instanceof FogDetectorBlock) {
+        for (int n = 0; n < FogDetectorBlock.COLUMN_SCAN_LIMIT && level.getBlockState(p).getBlock() instanceof FogDetectorBlock; n++) {
             BlockState st = level.getBlockState(p);
             // The base lights whenever any part is submerged; the waterline segment lights too.
             boolean lit = p.equals(waterline) || (p.equals(pos) && waterline != null);

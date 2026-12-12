@@ -243,32 +243,58 @@ public final class ConfigMigration {
         return !out.isEmpty();
     }
 
+    // Past any config fogged writes: the walks below stop here rather than run on through a broken file.
+    private static final int MAX_NODES = 65_536;
+
+    // Every value under `config`, depth first in file order, with its path from `at`.
     private static void walk(UnmodifiableConfig config, List<String> at, BiConsumer<List<String>, Object> leaf) {
-        for (UnmodifiableConfig.Entry e : config.entrySet()) {
-            List<String> path = new ArrayList<>(at);
+        java.util.ArrayDeque<java.util.Iterator<? extends UnmodifiableConfig.Entry>> entries = new java.util.ArrayDeque<>();
+        java.util.ArrayDeque<List<String>> paths = new java.util.ArrayDeque<>();
+        entries.push(config.entrySet().iterator());
+        paths.push(at);
+        for (int step = 0; step < MAX_NODES && !entries.isEmpty(); step++) {
+            java.util.Iterator<? extends UnmodifiableConfig.Entry> it = entries.peek();
+            if (!it.hasNext()) {
+                entries.pop();
+                paths.pop();
+                continue;
+            }
+            UnmodifiableConfig.Entry e = it.next();
+            List<String> path = new ArrayList<>(paths.peek());
             path.add(e.getKey());
             Object v = e.getValue();
             if (v instanceof UnmodifiableConfig sub) {
-                walk(sub, path, leaf);
+                entries.push(sub.entrySet().iterator());
+                paths.push(path);
             } else {
                 leaf.accept(path, v);
             }
         }
     }
 
-    // Sections the strays left empty.
+    // Sections the strays left empty: each section's, inner ones first, so a section emptied by
+    // that goes too.
     private static void prune(CommentedConfig config) {
-        List<String> empty = new ArrayList<>();
-        for (CommentedConfig.Entry e : config.entrySet()) {
-            if (e.getValue() instanceof CommentedConfig sub) {
-                prune(sub);
-                if (sub.isEmpty()) {
-                    empty.add(e.getKey());
+        List<CommentedConfig> sections = new ArrayList<>();
+        sections.add(config);
+        for (int i = 0; i < sections.size() && i < MAX_NODES; i++) {
+            for (CommentedConfig.Entry e : sections.get(i).entrySet()) {
+                if (e.getValue() instanceof CommentedConfig sub) {
+                    sections.add(sub);
                 }
             }
         }
-        for (String key : empty) {
-            config.remove(List.of(key));
+        for (int i = sections.size() - 1; i >= 0; i--) {
+            CommentedConfig section = sections.get(i);
+            List<String> empty = new ArrayList<>();
+            for (CommentedConfig.Entry e : section.entrySet()) {
+                if (e.getValue() instanceof CommentedConfig sub && sub.isEmpty()) {
+                    empty.add(e.getKey());
+                }
+            }
+            for (String key : empty) {
+                section.remove(List.of(key));
+            }
         }
     }
 
@@ -385,22 +411,30 @@ public final class ConfigMigration {
         return t.from().stream().allMatch(from -> OLD_DEFAULTS.contains(from + "=" + t.to() + "@" + t.depth()));
     }
 
+    // Equal values, numbers by value (TOML reads 5 and 5.0 apart), lists item by item at any depth.
     private static boolean same(Object a, Object b) {
-        if (a instanceof Number x && b instanceof Number y) {
-            return x.doubleValue() == y.doubleValue();
-        }
-        if (a instanceof List<?> x && b instanceof List<?> y) {
-            if (x.size() != y.size()) {
-                return false;
-            }
-            for (int i = 0; i < x.size(); i++) {
-                if (!same(x.get(i), y.get(i))) {
+        java.util.ArrayDeque<Object[]> todo = new java.util.ArrayDeque<>();
+        todo.push(new Object[] {a, b});
+        for (int step = 0; step < MAX_NODES && !todo.isEmpty(); step++) {
+            Object[] pair = todo.pop();
+            Object x = pair[0];
+            Object y = pair[1];
+            if (x instanceof Number nx && y instanceof Number ny) {
+                if (nx.doubleValue() != ny.doubleValue()) {
                     return false;
                 }
+            } else if (x instanceof List<?> lx && y instanceof List<?> ly) {
+                if (lx.size() != ly.size()) {
+                    return false;
+                }
+                for (int i = 0; i < lx.size(); i++) {
+                    todo.push(new Object[] {lx.get(i), ly.get(i)});
+                }
+            } else if (x == null ? y != null : !x.equals(y)) {
+                return false;
             }
-            return true;
         }
-        return a.equals(b);
+        return todo.isEmpty(); // a value too deep to finish comparing is not taken for the default
     }
 
     // TOML reads 5 and 5.0 apart; the spec wants the type of its default.

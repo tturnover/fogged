@@ -217,7 +217,8 @@ public final class ClearWells {
     }
 
     private static int find(int[] parent, int i) {
-        while (parent[i] != i) {
+        // A chain is never longer than the forest it is in.
+        for (int n = 0; n < parent.length && parent[i] != i; n++) {
             parent[i] = parent[parent[i]];
             i = parent[i];
         }

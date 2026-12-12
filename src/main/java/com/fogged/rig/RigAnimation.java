@@ -70,8 +70,8 @@ public final class RigAnimation {
                 return;
             }
             int i = 0;
-            while (k[i + 1].time <= t) {
-                i++;
+            for (; i < last - 1 && k[i + 1].time <= t; i++) {
+                // k[0].time < t < k[last].time: the pair round t is found before the last key
             }
             Key a = k[i];
             Key b = k[i + 1];

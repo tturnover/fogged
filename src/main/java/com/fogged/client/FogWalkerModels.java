@@ -157,16 +157,31 @@ public final class FogWalkerModels extends SimplePreparableReloadListener<Map<St
         return !group.has("export") || group.get("export").getAsBoolean();
     }
 
-    // A group's own turn, about its origin, then everything in it.
+    // Past any model's outliner: the walk stops here rather than run on through a broken file.
+    private static final int MAX_NODES = 16_384;
+
+    // A group's own turn, about its origin, then everything in it, depth first in the outliner's order.
     private static void walk(JsonObject node, Map<String, JsonObject> groups, Map<String, JsonObject> elements,
             List<Texture> textures, Matrix4f parent, Vector3f pivot, List<Quad> out) {
-        JsonObject group = groupData(node, groups);
-        Matrix4f m = new Matrix4f(parent).mul(turn(group));
-        for (JsonElement child : node.getAsJsonArray("children")) {
+        java.util.ArrayDeque<java.util.Iterator<JsonElement>> children = new java.util.ArrayDeque<>();
+        java.util.ArrayDeque<Matrix4f> turns = new java.util.ArrayDeque<>();
+        children.push(node.getAsJsonArray("children").iterator());
+        turns.push(new Matrix4f(parent).mul(turn(groupData(node, groups))));
+        for (int step = 0; step < MAX_NODES && !children.isEmpty(); step++) {
+            java.util.Iterator<JsonElement> it = children.peek();
+            if (!it.hasNext()) {
+                children.pop();
+                turns.pop();
+                continue;
+            }
+            JsonElement child = it.next();
+            Matrix4f m = turns.peek();
             if (child.isJsonObject()) {
                 JsonObject sub = child.getAsJsonObject();
-                if (exported(groupData(sub, groups))) {
-                    walk(sub, groups, elements, textures, m, pivot, out);
+                JsonObject group = groupData(sub, groups);
+                if (exported(group)) {
+                    children.push(sub.getAsJsonArray("children").iterator());
+                    turns.push(new Matrix4f(m).mul(turn(group)));
                 }
                 continue;
             }
