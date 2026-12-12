@@ -141,7 +141,7 @@ public class FoggedJeiPlugin implements IModPlugin {
 
     private static void addBlock(List<ItemStack> out, Block block) {
         ItemStack stack = new ItemStack(block.asItem());
-        if (!stack.isEmpty() && out.stream().noneMatch(s -> s.is(stack.getItem()))) {
+        if (!stack.isEmpty() && !holds(out, stack.getItem())) {
             out.add(stack);
         }
     }
@@ -327,5 +327,14 @@ public class FoggedJeiPlugin implements IModPlugin {
                 graphics.pose().popPose();
             }
         }
+    }
+
+    private static boolean holds(List<ItemStack> stacks, net.minecraft.world.item.Item item) {
+        for (ItemStack s : stacks) {
+            if (s.is(item)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

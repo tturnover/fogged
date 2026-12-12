@@ -144,7 +144,12 @@ public final class AirCompressorDisplaySources {
         protected MutableComponent provideLine(DisplayLinkContext context, DisplayTargetStats stats) {
             AirCompressorCore c = core(context);
             return c == null ? EMPTY_LINE : Component.translatable(
-                    "fogged.goggles.state." + c.state().name().toLowerCase(Locale.ROOT));
+                    "fogged.goggles.state." + stateKey(c));
+        }
+
+        private static String stateKey(AirCompressorCore core) {
+            AirCompressorCore.State state = core.state();
+            return state.name().toLowerCase(Locale.ROOT);
         }
 
         @Override

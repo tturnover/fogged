@@ -273,7 +273,8 @@ public final class AirtightSync {
     @SubscribeEvent
     static void onServerTick(ServerTickEvent.Post event) {
         float decay = decay();
-        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+        net.minecraft.server.players.PlayerList players = event.getServer().getPlayerList();
+        for (ServerPlayer player : players.getPlayers()) {
             UUID id = player.getUUID();
             float signal = AirPockets.isBreathable(player.level(), player.getEyePosition())
                     ? 1.0F

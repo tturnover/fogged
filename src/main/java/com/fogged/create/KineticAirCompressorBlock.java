@@ -94,7 +94,8 @@ public final class KineticAirCompressorBlock extends KineticBlock implements IBE
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
         if (!level.isClientSide) {
-            level.setBlockAndUpdate(pos, ModBlocks.AIR_COMPRESSOR.get().defaultBlockState().setValue(FACING, state.getValue(FACING)));
+            BlockState plain = ModBlocks.AIR_COMPRESSOR.get().defaultBlockState();
+            level.setBlockAndUpdate(pos, plain.setValue(FACING, state.getValue(FACING)));
             level.playSound(null, pos, SoundEvents.NETHERITE_BLOCK_BREAK, SoundSource.BLOCKS, 0.6F, 1.4F);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

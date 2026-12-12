@@ -55,11 +55,8 @@ public final class ShipRooms {
     public static final int TILE = 64;
     private static final int REBUILD_TICKS = 20;
 
-    // One ship room: its compressor (which finds its plot), its cells, where its square starts in the
-    // plot, and the faces of its air line (x, y, z, neighbour bits, in fours, in plot coordinates).
-    // And its sides: where its air meets open murk across a block's side, as a room whose floor opens
-    // at two heights does at the step between them (x, y, z, the side as SIDES, neighbour bits, in fives).
-    // bounds: the cells' box in the plot, x0 y0 z0 x1 y1 z1 (max exclusive); first: one of its cells.
+    // One ship room in plot coordinates: faces are its air line (x, y, z, neighbour bits, in fours), sides where
+    // its air meets murk across a block side (x, y, z, side as SIDES, bits, in fives), bounds its box (max exclusive).
     public record Ship(BlockPos anchor, LongOpenHashSet cells, int ox, int oy, int oz, IntArrayList faces, IntArrayList sides,
             int[] bounds, long first) {}
 
@@ -193,7 +190,7 @@ public final class ShipRooms {
     private static void rebuild(ClientLevel level, List<AirtightSync.ClientRoom> nearby, AirtightSync.ClientRoom room) {
         List<AirtightSync.ClientRoom> all = new ArrayList<>(nearby);
         if (room.plot() && !room.cells().isEmpty()
-                && all.stream().noneMatch(r -> r.anchor().equals(room.anchor()))) {
+                && !hasAnchor(all, room.anchor())) {
             all.add(0, room); // the one the player is in comes first, should there be too many
         }
         List<Ship> out = new ArrayList<>();
@@ -574,5 +571,14 @@ public final class ShipRooms {
         }
         IrisCompatibility.uniform1i(program, "fogged_ShipCount", on ? count : 0);
         IrisCompatibility.uniform4fv(program, "fogged_ShipMats", MATS);
+    }
+
+    private static boolean hasAnchor(List<AirtightSync.ClientRoom> rooms, BlockPos anchor) {
+        for (AirtightSync.ClientRoom r : rooms) {
+            if (r.anchor().equals(anchor)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

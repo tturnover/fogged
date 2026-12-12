@@ -205,7 +205,8 @@ public final class FoggedTooltip {
      * whatever key it names. Cached per language: tooltips re-render every frame while hovered.
      */
     private static List<String> hintPrefixes() {
-        String selected = Minecraft.getInstance().getLanguageManager().getSelected();
+        net.minecraft.client.resources.language.LanguageManager languages = Minecraft.getInstance().getLanguageManager();
+        String selected = languages.getSelected();
         if (selected.equals(language)) {
             return prefixes;
         }

@@ -96,7 +96,7 @@ public final class CirclePlayerGoal extends Goal {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof PathfinderMob mob)) {
             return;
         }
-        if (mob.goalSelector.getAvailableGoals().stream().noneMatch(g -> g.getGoal() instanceof CirclePlayerGoal)) {
+        if (!hasCircleGoal(mob)) {
             mob.goalSelector.addGoal(PRIORITY, new CirclePlayerGoal(mob));
         }
     }
@@ -347,5 +347,14 @@ public final class CirclePlayerGoal extends Goal {
         return nodes.getPathType(mob, ahead) == PathType.WALKABLE
                 || nodes.getPathType(mob, ahead.above()) == PathType.WALKABLE
                 || nodes.getPathType(mob, ahead.below()) == PathType.WALKABLE;
+    }
+
+    private static boolean hasCircleGoal(PathfinderMob mob) {
+        for (net.minecraft.world.entity.ai.goal.WrappedGoal g : mob.goalSelector.getAvailableGoals()) {
+            if (g.getGoal() instanceof CirclePlayerGoal) {
+                return true;
+            }
+        }
+        return false;
     }
 }

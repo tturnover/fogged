@@ -75,7 +75,12 @@ public class FogWalkerItem extends ArmorItem {
         // Which filter only, bracketed the way Create brackets [Shift]: how polluted it is shows as the bar.
         Component name = fitted == null
                 ? Component.translatable("fogged.tooltip.fog_walker.none").withStyle(NONE)
-                : fitted.stack().getHoverName().copy().withStyle(FILTER_NAME);
+                : filterName(fitted.stack());
         tooltip.add(Component.literal("[").append(name).append("]").withStyle(ChatFormatting.GRAY));
+    }
+
+    private static Component filterName(ItemStack filter) {
+        Component name = filter.getHoverName();
+        return name.copy().withStyle(FILTER_NAME);
     }
 }

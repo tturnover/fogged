@@ -69,7 +69,9 @@ public final class RigGameplay {
         String prefix = "animation." + name + ".";
         try (Reader reader = open(path)) {
             if (reader != null) {
-                for (String key : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("animations").keySet()) {
+                com.google.gson.JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                com.google.gson.JsonObject animations = root.getAsJsonObject("animations");
+                for (String key : animations.keySet()) {
                     if (key.startsWith(prefix) && !MOVEMENT.contains(key.substring(prefix.length()))) {
                         actions.add(key.substring(prefix.length()));
                     }

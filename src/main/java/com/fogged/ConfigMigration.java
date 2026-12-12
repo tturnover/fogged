@@ -359,7 +359,13 @@ public final class ConfigMigration {
         add(merged, strays.get("silentTransforms"), true);
         add(merged, strays.get("recipeTransforms"), false);
         add(merged, strays.get("itemTransforms"), false);
-        merged.removeIf(line -> RuleEntries.parseTransform(line) == null || oldDefault(line));
+        java.util.Iterator<String> lines = merged.iterator();
+        while (lines.hasNext()) {
+            String line = lines.next();
+            if (RuleEntries.parseTransform(line) == null || oldDefault(line)) {
+                lines.remove();
+            }
+        }
         if (merged.isEmpty()) {
             return; // only the old defaults, which the built-in datapacks make now
         }
@@ -418,7 +424,12 @@ public final class ConfigMigration {
 
     private static boolean oldDefault(String line) {
         RuleEntries.Transform t = RuleEntries.parseTransform(line);
-        return t.from().stream().allMatch(from -> OLD_DEFAULTS.contains(from + "=" + t.to() + "@" + t.depth()));
+        for (String from : t.from()) {
+            if (!OLD_DEFAULTS.contains(from + "=" + t.to() + "@" + t.depth())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Equal values, numbers by value (TOML reads 5 and 5.0 apart), lists item by item at any depth.

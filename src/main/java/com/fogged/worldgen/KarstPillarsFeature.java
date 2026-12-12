@@ -201,7 +201,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         // Everything needed to ask what biome a point is in without touching its chunk.
         BiomeSource biomeSource = context.chunkGenerator().getBiomeSource();
         net.minecraft.world.level.biome.Climate.Sampler sampler =
-                level.getLevel().getChunkSource().randomState().sampler();
+                sampler(level.getLevel());
 
         int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
         double towerReach = worstCaseTowerReach(waterMark);
@@ -790,7 +790,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         double waterMark = com.fogged.murk.MurkSchedule.peakHeight();
         int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
         long seed = level.getSeed();
-        BlockPos spawn = spawnAnchor(seed, level.getChunkSource().randomState().sampler());
+        BlockPos spawn = spawnAnchor(seed, sampler(level));
         Group group = groupAt(seed, Math.floorDiv(x, spacing), Math.floorDiv(z, spacing), spacing, spawn);
         int count = towerCount(group);
         int chance = 0;
@@ -1232,5 +1232,11 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         return BuiltInRegistries.BLOCK.getOptional(id)
                 .map(net.minecraft.world.level.block.Block::defaultBlockState)
                 .orElseGet(Blocks.STONE::defaultBlockState);
+    }
+
+    // The level's climate sampler, which places spawn and so the pillar groups around it.
+    private static net.minecraft.world.level.biome.Climate.Sampler sampler(net.minecraft.server.level.ServerLevel level) {
+        net.minecraft.world.level.levelgen.RandomState random = level.getChunkSource().randomState();
+        return random.sampler();
     }
 }

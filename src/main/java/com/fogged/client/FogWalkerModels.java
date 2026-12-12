@@ -130,7 +130,9 @@ public final class FogWalkerModels extends SimplePreparableReloadListener<Map<St
                     parts.computeIfAbsent(part, p -> new ArrayList<>()));
         }
         Map<Part, Quad[]> baked = new EnumMap<>(Part.class);
-        parts.forEach((p, quads) -> baked.put(p, quads.toArray(new Quad[0])));
+        for (Map.Entry<Part, List<Quad>> e : parts.entrySet()) {
+            baked.put(e.getKey(), e.getValue().toArray(new Quad[0]));
+        }
         return new Model(baked);
     }
 

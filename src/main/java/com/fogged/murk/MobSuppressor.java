@@ -59,7 +59,7 @@ public class MobSuppressor {
             return;
         }
         // An entity can join a level more than once over its life; without this the goals would stack.
-        if (mob.goalSelector.getAvailableGoals().stream().anyMatch(g -> g.getGoal() instanceof FogEscapeGoal)) {
+        if (hasEscapeGoal(mob)) {
             return;
         }
         // Priority 0: drowning outranks whatever else the mob (or another mod) wants to do.
@@ -96,5 +96,14 @@ public class MobSuppressor {
         if (ticks > delayTicks && (ticks - delayTicks) % 20 == 0 && damage > 0.0) {
             mob.hurt(ModDamageTypes.fogSuffocation(level), (float) damage);
         }
+    }
+
+    private static boolean hasEscapeGoal(net.minecraft.world.entity.Mob mob) {
+        for (net.minecraft.world.entity.ai.goal.WrappedGoal g : mob.goalSelector.getAvailableGoals()) {
+            if (g.getGoal() instanceof FogEscapeGoal) {
+                return true;
+            }
+        }
+        return false;
     }
 }

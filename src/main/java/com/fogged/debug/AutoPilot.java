@@ -215,7 +215,8 @@ public final class AutoPilot {
             StringBuilder below = new StringBuilder();
             for (int i = 0; i < sh.faces().size(); i += 4) {
                 BlockPos u = new BlockPos(sh.faces().getInt(i), sh.faces().getInt(i + 1) - 1, sh.faces().getInt(i + 2));
-                below.append(' ').append(lv.getBlockState(u).getBlock().getDescriptionId().replace("block.minecraft.", ""));
+                net.minecraft.world.level.block.Block block = lv.getBlockState(u).getBlock();
+                below.append(' ').append(block.getDescriptionId().replace("block.minecraft.", ""));
             }
             LOGGER.info("[autopilot] under faces:{}", below);
         }

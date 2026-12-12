@@ -112,7 +112,8 @@ public final class WaterProxies {
         var state = level.getBlockState(pos);
         var fluidState = state.getFluidState();
         if (fluid.isSame(fluidState.getType())) {
-            return fluid.isSame(level.getBlockState(pos.above()).getFluidState().getType()) ? 1.0F : fluidState.getOwnHeight();
+            FluidState above = level.getFluidState(pos.above());
+            return fluid.isSame(above.getType()) ? 1.0F : fluidState.getOwnHeight();
         }
         return com.fogged.Solidity.isSolid(state) ? -1.0F : 0.0F;
     }

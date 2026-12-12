@@ -63,7 +63,8 @@ public class FogDetectorLogModel extends BakedModelWrapper<BakedModel> {
         TextureAtlasSprite target = sprite(ResourceLocation.fromNamespaceAndPath(logId.getNamespace(), "block/" + logId.getPath()));
         List<BakedQuad> out = new ArrayList<>(quads.size());
         for (BakedQuad quad : quads) {
-            if (quad.getSprite().contents().name().equals(POLE_PLACEHOLDER)) {
+            net.minecraft.client.renderer.texture.SpriteContents contents = quad.getSprite().contents();
+            if (contents.name().equals(POLE_PLACEHOLDER)) {
                 out.add(reSprite(quad, quad.getSprite(), target));
             } else {
                 out.add(quad);

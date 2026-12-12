@@ -188,7 +188,9 @@ public sealed interface ZoneShape permits ZoneShape.Circle, ZoneShape.Box, ZoneS
                     }
                 }
             }
-            build.long2ObjectEntrySet().forEach(e -> cells.put(e.getLongKey(), e.getValue().toIntArray()));
+            for (it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<IntArrayList> e : build.long2ObjectEntrySet()) {
+                cells.put(e.getLongKey(), e.getValue().toIntArray());
+            }
         }
 
         private static double catmull(double p0, double p1, double p2, double p3, double t) {

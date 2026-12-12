@@ -98,7 +98,8 @@ public final class IrisShaderPatcher {
 
     private static String include(String name) throws IOException {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "shaders/include/" + name + ".glsl");
-        Resource resource = Minecraft.getInstance().getResourceManager().getResourceOrThrow(id);
+        net.minecraft.server.packs.resources.ResourceManager resources = Minecraft.getInstance().getResourceManager();
+        Resource resource = resources.getResourceOrThrow(id);
         return resource.openAsReader().lines()
                 // Core-shader directives have no place inside a foreign program.
                 .filter(line -> !line.startsWith("#version") && !line.startsWith("#moj_import"))

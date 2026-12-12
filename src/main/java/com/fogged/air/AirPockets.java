@@ -917,7 +917,8 @@ public final class AirPockets {
         // As far as the player sees, not only as far as the world ticks: a pocket is drawn wherever its
         // chunk is in view, and a server set to a small simulation distance would leave those beyond it
         // flooded. Chunks not loaded are passed over (getChunkNow) and caught up on when they are.
-        int radius = Math.max(2, level.getServer().getPlayerList().getViewDistance());
+        net.minecraft.server.players.PlayerList players = level.getServer().getPlayerList();
+        int radius = Math.max(2, players.getViewDistance());
         int side = 2 * radius + 1;
         for (ServerPlayer player : level.players()) {
             ChunkPos at = player.chunkPosition();

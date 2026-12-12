@@ -125,7 +125,8 @@ public class FogPlaneRenderer {
 
         // NeoForge fires this stage before cutout batches (Create's moving parts) are drawn; flushing them
         // puts them in depth before the plane, or they paint over it. (Iris flushes these itself.)
-        mc.renderBuffers().bufferSource().endBatch();
+        net.minecraft.client.renderer.RenderBuffers renderBuffers = mc.renderBuffers();
+        renderBuffers.bufferSource().endBatch();
 
         Vec3 cam = event.getCamera().getPosition();
         double surfaceY = MurkField.openSurface(mc.level);

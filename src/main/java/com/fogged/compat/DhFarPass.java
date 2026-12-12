@@ -160,7 +160,8 @@ public final class DhFarPass {
 
     private static void draw(Minecraft mc, DhApiRenderParam param) {
         IDhApiRenderProxy proxy = DhApi.Delayed.renderProxy;
-        Integer chunks = DhApi.Delayed.configs.graphics().chunkRenderDistance().getValue();
+        com.seibel.distanthorizons.api.interfaces.config.client.IDhApiGraphicsConfig graphics = DhApi.Delayed.configs.graphics();
+        Integer chunks = graphics.chunkRenderDistance().getValue();
         if (chunks == null || chunks <= 0) {
             return;
         }

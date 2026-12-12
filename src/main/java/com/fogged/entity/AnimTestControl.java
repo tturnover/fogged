@@ -1,7 +1,6 @@
 package com.fogged.entity;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
@@ -86,8 +85,9 @@ public final class AnimTestControl {
             mob = circling(source);
         }
         if (mob == null) {
-            mob = source.getLevel().getEntitiesOfClass(PathfinderMob.class, player.getBoundingBox().inflate(REACH), Entity::isAlive)
-                    .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+            net.minecraft.world.phys.AABB around = player.getBoundingBox().inflate(REACH);
+            List<PathfinderMob> near = source.getLevel().getEntitiesOfClass(PathfinderMob.class, around, Entity::isAlive);
+            mob = nearest(near, player.position(), null);
         }
         if (mob == null) {
             source.sendFailure(Component.literal("No mob within " + (int) REACH + " blocks."));
@@ -170,11 +170,7 @@ public final class AnimTestControl {
 
     /** The circling mob, or the nearest if tags made more than one; null if there is none. */
     private static PathfinderMob circling(CommandSourceStack source) {
-        Vec3 from = source.getPosition();
-        return allCircling(source).stream()
-                .filter(mob -> mob.level() == source.getLevel())
-                .min(Comparator.comparingDouble(mob -> mob.distanceToSqr(from)))
-                .orElse(null);
+        return nearest(allCircling(source), source.getPosition(), source.getLevel());
     }
 
     private static PathfinderMob circlingOrFail(CommandSourceStack source) {
@@ -221,5 +217,19 @@ public final class AnimTestControl {
                 .withColor(on ? ChatFormatting.GREEN : ChatFormatting.GRAY)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(hover))));
+    }
+
+    // The mob nearest from (in level, when level is given), or null.
+    private static PathfinderMob nearest(List<PathfinderMob> mobs, Vec3 from, net.minecraft.world.level.Level level) {
+        PathfinderMob best = null;
+        double bestSq = Double.MAX_VALUE;
+        for (PathfinderMob mob : mobs) {
+            double d = mob.distanceToSqr(from);
+            if ((level == null || mob.level() == level) && d < bestSq) {
+                best = mob;
+                bestSq = d;
+            }
+        }
+        return best;
     }
 }

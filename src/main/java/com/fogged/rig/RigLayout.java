@@ -61,8 +61,8 @@ public final class RigLayout {
     public static RigLayout of(RigGeometry g) {
         List<String> problems = new ArrayList<>();
         List<Leg> legs = new ArrayList<>();
-        List<Integer> tilt = new ArrayList<>();
-        List<Integer> level = new ArrayList<>();
+        it.unimi.dsi.fastutil.ints.IntArrayList tilt = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        it.unimi.dsi.fastutil.ints.IntArrayList level = new it.unimi.dsi.fastutil.ints.IntArrayList();
         for (int i = 0; i < g.bones.length; i++) {
             String name = g.bones[i].name;
             if (name.endsWith("_level")) {
@@ -89,12 +89,12 @@ public final class RigLayout {
         }
         // A leg hangs from a leaning body but doesn't lean with it: only its animation angles it.
         for (Leg leg : legs) {
-            if (tilt.stream().anyMatch(t -> g.descendsFrom(leg.upper, t))) {
+            if (descendsFromAny(g, leg.upper, tilt)) {
                 level.add(leg.upper);
             }
         }
-        return new RigLayout(legs.toArray(new Leg[0]), bodyBones(g), tilt.stream().mapToInt(Integer::intValue).toArray(),
-                level.stream().mapToInt(Integer::intValue).toArray(), ground, problems);
+        return new RigLayout(legs.toArray(new Leg[0]), bodyBones(g), tilt.toIntArray(),
+                level.toIntArray(), ground, problems);
     }
 
     // The leg whose top bone is bone i (leg_<id> or leg_<id>_upper), or null; a malformed one is a problem.
@@ -139,11 +139,10 @@ public final class RigLayout {
     private static void checkStrays(RigGeometry g, List<Leg> legs, List<String> problems) {
         for (int i = 0; i < g.bones.length; i++) {
             String name = g.bones[i].name;
-            int bone = i;
-            if (name.startsWith("contact_") && legs.stream().noneMatch(l -> l.contact == bone)) {
+            if (name.startsWith("contact_") && !contactOfAny(legs, i)) {
                 problems.add(name + " belongs to no leg");
             }
-            if (name.startsWith("reach_") && legs.stream().noneMatch(l -> name.equals("reach_" + l.id + "_up") || name.equals("reach_" + l.id + "_down"))) {
+            if (name.startsWith("reach_") && !reachOfAny(legs, name)) {
                 problems.add(name + " belongs to no leg (reach_<id>_up / reach_<id>_down)");
             }
         }
@@ -155,12 +154,39 @@ public final class RigLayout {
         if (root >= 0) {
             return new int[] {root};
         }
-        List<Integer> top = new ArrayList<>();
+        it.unimi.dsi.fastutil.ints.IntArrayList top = new it.unimi.dsi.fastutil.ints.IntArrayList();
         for (int i = 0; i < g.bones.length; i++) {
             if (g.bones[i].parent < 0) {
                 top.add(i);
             }
         }
-        return top.stream().mapToInt(Integer::intValue).toArray();
+        return top.toIntArray();
+    }
+
+    private static boolean descendsFromAny(RigGeometry g, int bone, it.unimi.dsi.fastutil.ints.IntArrayList ancestors) {
+        for (int i = 0; i < ancestors.size(); i++) {
+            if (g.descendsFrom(bone, ancestors.getInt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean contactOfAny(List<Leg> legs, int bone) {
+        for (Leg l : legs) {
+            if (l.contact == bone) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean reachOfAny(List<Leg> legs, String name) {
+        for (Leg l : legs) {
+            if (name.equals("reach_" + l.id + "_up") || name.equals("reach_" + l.id + "_down")) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -41,6 +41,7 @@ public final class ModDamageTypes {
     }
 
     private static Holder<DamageType> holder(Level level, ResourceKey<DamageType> key) {
-        return level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(key);
+        net.minecraft.core.HolderLookup.RegistryLookup<DamageType> types = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
+        return types.getOrThrow(key);
     }
 }

@@ -78,7 +78,9 @@ public final class MurkZones {
                 }
             }
             Long2ObjectOpenHashMap<MurkZone[]> cells = new Long2ObjectOpenHashMap<>(build.size());
-            build.long2ObjectEntrySet().forEach(e -> cells.put(e.getLongKey(), e.getValue().toArray(MurkZone[]::new)));
+            for (it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<List<MurkZone>> e : build.long2ObjectEntrySet()) {
+                cells.put(e.getLongKey(), e.getValue().toArray(new MurkZone[0]));
+            }
             return new Index(List.copyOf(all), cells);
         }
     }
@@ -226,7 +228,7 @@ public final class MurkZones {
         Data data = data(level);
         boolean gone;
         synchronized (data) {
-            gone = data.zones.removeIf(z -> z.id() == id);
+            gone = removeById(data.zones, id);
             if (gone) {
                 data.setDirty();
             }
@@ -322,8 +324,10 @@ public final class MurkZones {
     }
 
     private static void sendDim(ServerPlayer p) {
-        Dim dim = SERVER.dims.get(p.level().dimension());
-        send(p, new Sync(p.level().dimension().location(), Clearings.salt(p.level()), dim == null ? List.of() : dim.saved));
+        Level level = p.level();
+        ResourceKey<Level> key = level.dimension();
+        Dim dim = SERVER.dims.get(key);
+        send(p, new Sync(key.location(), Clearings.salt(level), dim == null ? List.of() : dim.saved));
     }
 
     private static void send(ServerPlayer p, Sync sync) {
@@ -368,4 +372,17 @@ public final class MurkZones {
     }
 
     private MurkZones() {}
+
+    // Removes the zone with this id from zones; whether there was one.
+    private static boolean removeById(List<MurkZone> zones, int id) {
+        java.util.Iterator<MurkZone> it = zones.iterator();
+        boolean gone = false;
+        while (it.hasNext()) {
+            if (it.next().id() == id) {
+                it.remove();
+                gone = true;
+            }
+        }
+        return gone;
+    }
 }

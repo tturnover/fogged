@@ -121,7 +121,8 @@ public final class FilterPollution {
             return;
         }
         int step = 0;
-        net.minecraft.world.item.Item item = event.getPlacedBlock().getBlock().asItem();
+        net.minecraft.world.level.block.Block placed = event.getPlacedBlock().getBlock();
+        net.minecraft.world.item.Item item = placed.asItem();
         if (event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
             for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
                 ItemStack held = living.getItemInHand(hand);
@@ -155,7 +156,8 @@ public final class FilterPollution {
         }
         changed(event.getLevel(), event.getPos());
         sync(event.getLevel(), event.getPos());
-        net.minecraft.world.item.Item item = event.getState().getBlock().asItem();
+        net.minecraft.world.level.block.Block broken = event.getState().getBlock();
+        net.minecraft.world.item.Item item = broken.asItem();
         int step = Math.min(ModDataComponents.MAX_POLLUTION,
                 (int) Math.ceil((double) murk / capacityOf(item) * ModDataComponents.MAX_POLLUTION - 1.0E-6));
         if (step <= 0) {
@@ -210,7 +212,8 @@ public final class FilterPollution {
             while (entries.hasNext()) {
                 java.util.Map.Entry<Long, Integer> e = entries.next();
                 net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(e.getKey());
-                net.minecraft.world.item.Item item = level.getBlockState(pos).getBlock().asItem();
+                net.minecraft.world.level.block.Block block = level.getBlockState(pos).getBlock();
+                net.minecraft.world.item.Item item = block.asItem();
                 if (Config.filterCapacity(item) < 0) {
                     entries.remove();
                     dirty = true;

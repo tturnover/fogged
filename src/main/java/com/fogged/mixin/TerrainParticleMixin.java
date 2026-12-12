@@ -35,7 +35,8 @@ public abstract class TerrainParticleMixin extends TextureSheetParticle {
             return;
         }
         ModelData data = level.getModelDataManager().getAt(pos);
-        setSprite(Minecraft.getInstance().getBlockRenderer().getBlockModel(state)
-                .getParticleIcon(data == null ? ModelData.EMPTY : data));
+        net.minecraft.client.renderer.block.BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();
+        net.minecraft.client.resources.model.BakedModel model = blocks.getBlockModel(state);
+        setSprite(model.getParticleIcon(data == null ? ModelData.EMPTY : data));
     }
 }

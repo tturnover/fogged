@@ -30,7 +30,8 @@ public final class SableClientCompat {
      * this frame's pose; null when {@code anchor} is not in a plot.
      */
     public static Vec3 worldToPlot(Level level, BlockPos anchor, Vec3 world) {
-        float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        net.minecraft.client.DeltaTracker timer = Minecraft.getInstance().getTimer();
+        float partial = timer.getGameTimeDeltaPartialTick(false);
         Matrix4d m = plotToWorld(level, anchor, partial);
         if (m == null) {
             return null;

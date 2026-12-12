@@ -98,7 +98,8 @@ public final class FogScour {
 
         int phase = (int) (level.getGameTime() % SCAN_PERIOD);
         int top = MurkField.activeTopBlock(level);
-        int radius = level.getServer().getPlayerList().getSimulationDistance();
+        net.minecraft.server.players.PlayerList players = level.getServer().getPlayerList();
+        int radius = players.getSimulationDistance();
         int side = 2 * radius + 1;
         sweptThisTick.clear();
         for (ServerPlayer player : level.players()) {

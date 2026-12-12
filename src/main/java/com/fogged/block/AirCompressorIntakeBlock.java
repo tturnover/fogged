@@ -226,9 +226,11 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
     // The filter block's own sounds: set in as it is placed, taken out as it is broken, and clogging with a
     // dull, low knock -- its hit sound, deep. Wool sounds like wool; any other filter like itself.
     private static void filterSound(Level level, BlockPos pos, ItemStack filter, Sound sound) {
-        net.minecraft.world.level.block.SoundType type = filter.getItem() instanceof net.minecraft.world.item.BlockItem block
-                ? block.getBlock().defaultBlockState().getSoundType(level, pos, null)
-                : net.minecraft.world.level.block.SoundType.WOOL;
+        net.minecraft.world.level.block.SoundType type = net.minecraft.world.level.block.SoundType.WOOL;
+        if (filter.getItem() instanceof net.minecraft.world.item.BlockItem block) {
+            BlockState placed = block.getBlock().defaultBlockState();
+            type = placed.getSoundType(level, pos, null);
+        }
         net.minecraft.sounds.SoundEvent event = switch (sound) {
             case FIT -> type.getPlaceSound();
             case REMOVE -> type.getBreakSound();

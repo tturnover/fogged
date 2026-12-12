@@ -64,7 +64,7 @@ public record MurkSequenceRecipe(List<Part> pattern, int depth, boolean rotate, 
     // A pattern that changes nothing is a mistake rather than a rule, and one that reaches across half a
     // chunk would have the sweep reading blocks it has no business loading.
     private static DataResult<MurkSequenceRecipe> validate(MurkSequenceRecipe recipe) {
-        if (recipe.pattern().stream().noneMatch(p -> p.to().isPresent())) {
+        if (!anyTo(recipe.pattern())) {
             return DataResult.error(() -> "murk_sequence: no part of the pattern has a \"to\"");
         }
         for (BlockPos offset : recipe.offsets()) {
@@ -143,5 +143,14 @@ public record MurkSequenceRecipe(List<Part> pattern, int depth, boolean rotate, 
         public StreamCodec<RegistryFriendlyByteBuf, MurkSequenceRecipe> streamCodec() {
             return STREAM_CODEC;
         }
+    }
+
+    private static boolean anyTo(List<Part> pattern) {
+        for (Part p : pattern) {
+            if (p.to().isPresent()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

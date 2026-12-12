@@ -150,7 +150,8 @@ public final class AirtightDebugRenderer {
         view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        net.minecraft.client.renderer.RenderBuffers renderBuffers = Minecraft.getInstance().renderBuffers();
+        MultiBufferSource.BufferSource buffers = renderBuffers.bufferSource();
 
         VertexConsumer skin = buffers.getBuffer(SKIN);
         for (Mesh mesh : list) {

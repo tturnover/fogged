@@ -90,11 +90,15 @@ public final class FoamSites {
         int camChunkZ = Mth.floor(cam.z) >> 4;
         long tick = level.getGameTime();
 
-        cache.keySet().removeIf(key -> {
+        it.unimi.dsi.fastutil.longs.LongIterator keys = cache.keySet().iterator();
+        while (keys.hasNext()) {
+            long key = keys.nextLong();
             int dx = ChunkPos.getX(key) - camChunkX;
             int dz = ChunkPos.getZ(key) - camChunkZ;
-            return Math.abs(dx) > chunkReach || Math.abs(dz) > chunkReach;
-        });
+            if (Math.abs(dx) > chunkReach || Math.abs(dz) > chunkReach) {
+                keys.remove();
+            }
+        }
 
         int budget = CHUNKS_PER_TICK;
         for (int dz = -chunkReach; dz <= chunkReach && budget > 0; dz++) {

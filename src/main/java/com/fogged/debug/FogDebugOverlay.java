@@ -125,8 +125,8 @@ public final class FogDebugOverlay {
                     + (SodiumCompatibility.loaded() ? " (Sodium loaded)" : ""), BAD);
         }
         float want = Config.synced(Config.FOG_DISTANCE);
-        boolean fogged = MurkField.foggedView(Minecraft.getInstance().level,
-                Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+        net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        boolean fogged = MurkField.foggedView(Minecraft.getInstance().level, camera.getPosition());
         // The volumetric murk fogs the inside itself, and FogModifier then leaves the distances to the
         // weather or vanilla (for the world over the surface): any fog is the one wanted then.
         boolean volume = MurkComposite.volumeOwnsFog();

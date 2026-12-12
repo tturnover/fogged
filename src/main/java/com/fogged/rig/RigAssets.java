@@ -5,14 +5,12 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.fogged.Fogged;
 import com.google.gson.JsonObject;
@@ -162,8 +160,7 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
         RigTuning tuning = RigTuning.parse(id, tuningFile);
 
         Fogged.LOGGER.info("[rig] {}: {} bones, legs [{}], tilt [{}], animations [{}]{}", id, geometry.bones.length,
-                Arrays.stream(layout.legs).map(RigLayout.Leg::id).collect(Collectors.joining(", ")),
-                Arrays.stream(layout.tiltBones).mapToObj(i -> geometry.bones[i].name).collect(Collectors.joining(", ")),
+                legIds(layout), tiltNames(layout, geometry),
                 String.join(", ", animations.keySet()),
                 tuningFile != null ? "" : ", default tuning");
         for (String problem : layout.problems) {
@@ -204,11 +201,13 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
 
     private static Set<ResourceLocation> liveIds() {
         Set<ResourceLocation> ids = new TreeSet<>();
-        try (Stream<Path> files = Files.list(SOURCE.resolve("assets").resolve(Fogged.MODID).resolve(GEO))) {
-            files.map(p -> p.getFileName().toString())
-                    .filter(name -> name.endsWith(GEO_SUFFIX))
-                    .forEach(name -> ids.add(ResourceLocation.fromNamespaceAndPath(Fogged.MODID,
-                            name.substring(0, name.length() - GEO_SUFFIX.length()))));
+        Path assets = SOURCE.resolve("assets");
+        Path geo = assets.resolve(Fogged.MODID).resolve(GEO);
+        try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(geo, "*" + GEO_SUFFIX)) {
+            for (Path p : files) {
+                String name = p.getFileName().toString();
+                ids.add(ResourceLocation.fromNamespaceAndPath(Fogged.MODID, name.substring(0, name.length() - GEO_SUFFIX.length())));
+            }
         } catch (IOException ignored) {
             // no folder yet: nothing to load
         }
@@ -243,11 +242,28 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
         try (InputStream in = Files.newInputStream(path)) {
             NativeImage image = NativeImage.read(in);
             ResourceLocation live = ResourceLocation.fromNamespaceAndPath(texture.getNamespace(), "rig_live/" + texture.getPath());
-            Minecraft.getInstance().getTextureManager().register(live, new DynamicTexture(image));
+            net.minecraft.client.renderer.texture.TextureManager textures = Minecraft.getInstance().getTextureManager();
+            textures.register(live, new DynamicTexture(image));
             return new RigModel(model.id(), model.geometry(), model.layout(), model.animations(), model.tuning().withTexture(live));
         } catch (IOException ex) {
             Fogged.LOGGER.error("[rig] {}: could not read texture {}: {}", model.id(), path, ex.toString());
             return model;
         }
+    }
+
+    private static String legIds(RigLayout layout) {
+        StringJoiner out = new StringJoiner(", ");
+        for (RigLayout.Leg leg : layout.legs) {
+            out.add(leg.id());
+        }
+        return out.toString();
+    }
+
+    private static String tiltNames(RigLayout layout, RigGeometry geometry) {
+        StringJoiner out = new StringJoiner(", ");
+        for (int i : layout.tiltBones) {
+            out.add(geometry.bones[i].name);
+        }
+        return out.toString();
     }
 }

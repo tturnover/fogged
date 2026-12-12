@@ -188,8 +188,8 @@ public final class FoggedCommands {
         int fromX = Mth.floor(from.x);
         int fromZ = Mth.floor(from.z);
         int range = locateRange();
-        BlockPos spawn = KarstPillarsFeature.spawnAnchor(level.getSeed(),
-                level.getChunkSource().randomState().sampler());
+        net.minecraft.world.level.levelgen.RandomState random = level.getChunkSource().randomState();
+        BlockPos spawn = KarstPillarsFeature.spawnAnchor(level.getSeed(), random.sampler());
         BlockPos found = KarstPillarsFeature.findNearest(level.getSeed(), spawn, fromX, fromZ, range,
                 com.fogged.murk.MurkSchedule.peakHeight(), level.getMinBuildHeight(), level.getMaxBuildHeight(), kind);
         if (found == null) {

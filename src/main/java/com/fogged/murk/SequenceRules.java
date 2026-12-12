@@ -100,7 +100,7 @@ public final class SequenceRules {
                 continue;
             }
             // Only a pattern that reaches sideways has anywhere to turn: a column faces every way at once.
-            boolean sideways = parts.stream().anyMatch(p -> p.offset().getX() != 0 || p.offset().getZ() != 0);
+            boolean sideways = reachesSideways(parts);
             Sequence sequence = new Sequence(List.copyOf(parts), spec.depth(), spec.rotate() && sideways ? 4 : 1);
             index(sequence, blocks, tags);
             if (!spec.silent()) {
@@ -108,7 +108,9 @@ public final class SequenceRules {
             }
         }
         Map<Block, List<Hit>> frozen = new HashMap<>();
-        blocks.forEach((block, hits) -> frozen.put(block, List.copyOf(hits)));
+        for (Map.Entry<Block, List<Hit>> e : blocks.entrySet()) {
+            frozen.put(e.getKey(), List.copyOf(e.getValue()));
+        }
         byBlock = Map.copyOf(frozen);
         byTag = List.copyOf(tags);
         shown = List.copyOf(display);
@@ -176,7 +178,11 @@ public final class SequenceRules {
     }
 
     private static String describe(MurkSequenceRecipe spec) {
-        return spec.pattern().stream().map(p -> String.join(",", p.from())).toList().toString();
+        List<String> parts = new ArrayList<>();
+        for (MurkSequenceRecipe.Part p : spec.pattern()) {
+            parts.add(String.join(",", p.from()));
+        }
+        return parts.toString();
     }
 
     // --- Asking ---------------------------------------------------------------
@@ -223,8 +229,9 @@ public final class SequenceRules {
     private static Match tryHit(Level level, BlockPos pos, BlockState state, Hit hit) {
         Sequence sequence = hit.sequence();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos offset = sequence.parts().get(hit.part()).offset();
         for (int facing = 0; facing < sequence.facings(); facing++) {
-            BlockPos origin = pos.subtract(rotate(sequence.parts().get(hit.part()).offset(), facing));
+            BlockPos origin = pos.subtract(rotate(offset, facing));
             if (whole(level, sequence, origin, facing, hit.part(), state, at)) {
                 return new Match(sequence, origin, facing);
             }
@@ -330,5 +337,15 @@ public final class SequenceRules {
         BlockPos turned = rotate(offset, facing);
         return out.set(origin.getX() + turned.getX(), origin.getY() + turned.getY(),
                 origin.getZ() + turned.getZ());
+    }
+
+    // Only a pattern that reaches sideways has anywhere to turn.
+    private static boolean reachesSideways(List<Part> parts) {
+        for (Part p : parts) {
+            if (p.offset().getX() != 0 || p.offset().getZ() != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 }

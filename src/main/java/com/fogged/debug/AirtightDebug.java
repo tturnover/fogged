@@ -119,13 +119,15 @@ public final class AirtightDebug {
         if (WATCHING.isEmpty() || event.getServer().getTickCount() % INTERVAL != 0) {
             return;
         }
+        net.minecraft.server.players.PlayerList players = event.getServer().getPlayerList();
         for (UUID id : WATCHING) {
-            ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
+            ServerPlayer player = players.getPlayer(id);
             if (player == null) {
                 continue;
             }
             List<Room> rooms = new ArrayList<>();
-            long print = player.level().dimension().location().hashCode();
+            ResourceLocation dim = player.level().dimension().location();
+            long print = dim.hashCode();
             for (AirBody p : AirPockets.near(player.level(), player.blockPosition(), RANGE)) {
                 long[] cells = p.airCells();
                 if (cells.length > MAX_CELLS) {

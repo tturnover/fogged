@@ -151,7 +151,12 @@ public final class ClearWells {
             for (Group g : now) {
                 used.add(g.key());
             }
-            CACHE.keySet().removeIf(k -> !used.contains(k));
+            java.util.Iterator<Long> keys = CACHE.keySet().iterator();
+            while (keys.hasNext()) {
+                if (!used.contains(keys.next())) {
+                    keys.remove();
+                }
+            }
         }
         setGroups(now);
         for (Group g : now) {

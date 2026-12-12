@@ -83,7 +83,7 @@ public final class PlacedFilterRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int grime = Config.filterPollutionColor();
         BlockRenderDispatcher blocks = mc.getBlockRenderer();
-        RandomSource random = RandomSource.create();
+        RandomSource random = RANDOM;
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
         // As AirtightDebugRenderer: the view onto RenderSystem's modelview, camera-relative positions.
@@ -92,8 +92,9 @@ public final class PlacedFilterRenderer {
         view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         VertexConsumer out = buffers.getBuffer(TINT);
-        PoseStack pose = new PoseStack();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        PoseStack pose = POSE;
+        BlockPos.MutableBlockPos pos = POS;
+        Matrix4f poseMatrix = pose.last().pose();
         for (Long2ObjectMap.Entry<Long2FloatOpenHashMap> chunk : FilterPollution.clientTint().long2ObjectEntrySet()) {
             for (Long2FloatMap.Entry e : chunk.getValue().long2FloatEntrySet()) {
                 pos.set(e.getLongKey());
@@ -101,14 +102,8 @@ public final class PlacedFilterRenderer {
                 if (state.getRenderShape() != RenderShape.MODEL) {
                     continue;
                 }
-                Matrix4d m = new Matrix4d().translation(-cam.x, -cam.y, -cam.z);
-                Matrix4d ship = SABLE ? SableClientCompat.plotToWorld(level, pos, partial) : null;
-                if (ship != null) {
-                    m.mul(ship); // set down on a Sable ship: where the ship has it this frame
-                }
-                m.translate(pos.getX(), pos.getY(), pos.getZ());
-                double dx = m.m30(), dy = m.m31(), dz = m.m32();
-                if (dx * dx + dy * dy + dz * dz > RANGE * RANGE) {
+                Matrix4d m = place(level, pos, cam, partial);
+                if (m == null) {
                     continue;
                 }
                 // White when clean, all the way to the grime colour clogged, as in an intake.
@@ -116,9 +111,10 @@ public final class PlacedFilterRenderer {
                 int r = (int) (255 + (((grime >> 16) & 0xFF) - 255) * t);
                 int g = (int) (255 + (((grime >> 8) & 0xFF) - 255) * t);
                 int b = (int) (255 + ((grime & 0xFF) - 255) * t);
-                pose.last().pose().set(new Matrix4f(m));
-                blocks.getModelRenderer().tesselateBlock(level, blocks.getBlockModel(state), state, pos, pose,
-                        new Tinted(out, r, g, b), true, random, state.getSeed(pos), OverlayTexture.NO_OVERLAY,
+                poseMatrix.set(m);
+                net.minecraft.client.renderer.block.ModelBlockRenderer model = blocks.getModelRenderer();
+                model.tesselateBlock(level, blocks.getBlockModel(state), state, pos, pose,
+                        TINTED.set(out, r, g, b), true, random, state.getSeed(pos), OverlayTexture.NO_OVERLAY,
                         ModelData.EMPTY, null);
             }
         }
@@ -127,11 +123,25 @@ public final class PlacedFilterRenderer {
         RenderSystem.applyModelViewMatrix();
     }
 
+    // The camera-relative place of the filter at pos, on a Sable ship where the ship has it this frame;
+    // null past RANGE. Fills PLACE.
+    private static Matrix4d place(ClientLevel level, BlockPos pos, Vec3 cam, float partial) {
+        Matrix4d m = PLACE.translation(-cam.x, -cam.y, -cam.z);
+        Matrix4d ship = SABLE ? SableClientCompat.plotToWorld(level, pos, partial, SHIP) : null;
+        if (ship != null) {
+            m.mul(ship);
+        }
+        m.translate(pos.getX(), pos.getY(), pos.getZ());
+        double dx = m.m30(), dy = m.m31(), dz = m.m32();
+        return dx * dx + dy * dy + dz * dz > RANGE * RANGE ? null : m;
+    }
+
     // Unloaded on the client: the server sends it again with the chunk.
     @SubscribeEvent
     static void onChunkUnload(ChunkEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
-            FilterPollution.forgetClientChunk(event.getChunk().getPos().toLong());
+            net.minecraft.world.level.ChunkPos chunk = event.getChunk().getPos();
+            FilterPollution.forgetClientChunk(chunk.toLong());
         }
     }
 
@@ -141,8 +151,27 @@ public final class PlacedFilterRenderer {
         shownFor = null;
     }
 
+    // Render thread scratch, reused for every filter drawn.
+    private static final RandomSource RANDOM = RandomSource.create();
+    private static final PoseStack POSE = new PoseStack();
+    private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
+    private static final Matrix4d PLACE = new Matrix4d();
+    private static final Matrix4d SHIP = new Matrix4d();
+    private static final Tinted TINTED = new Tinted();
+
     /** Passes vertices on with their colour multiplied by a tint. */
-    private record Tinted(VertexConsumer out, int r, int g, int b) implements VertexConsumer {
+    private static final class Tinted implements VertexConsumer {
+        private VertexConsumer out;
+        private int r, g, b;
+
+        Tinted set(VertexConsumer out, int r, int g, int b) {
+            this.out = out;
+            this.r = r;
+            this.g = g;
+            this.b = b;
+            return this;
+        }
+
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
             out.addVertex(x, y, z);

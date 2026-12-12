@@ -818,9 +818,8 @@ public final class WaterlineMap {
         }
     }
 
-    // Stamps Sable ships' hulls into the fields, and each ship's footprint (its rooms' hole too) into
-    // shipDist, from which the vapour's thinning band round it (targetH) is taken. u: the stamped cells' box.
-    // Reused every tick (render thread): reset before each stamp.
+    // Stamps Sable ships' hulls into the fields, and each footprint into shipDist for the vapour's thinning
+    // band (targetH); u is the stamped cells' box. Reused every tick on the render thread, reset before each stamp.
     private static final ShipStamper SHIPS = new ShipStamper();
     private static final java.util.List<Entity> CROSSING = new java.util.ArrayList<>();
 

@@ -583,8 +583,11 @@ public final class AirCompressorCore {
                     && there.getValue(AirCompressorIntakeBlock.FACING) == facing) {
                 found.merge(back.immutable(), 0, Math::min);
             } else {
-                AirDuctBlock.intakes(level, back, facing.getOpposite(), ducts)
-                        .forEach((in, n) -> found.merge(in, n, Math::min));
+                java.util.Map<BlockPos, Integer> reached = AirDuctBlock.intakes(level, back, facing.getOpposite(), ducts);
+                for (java.util.Map.Entry<BlockPos, Integer> e : reached.entrySet()) {
+                    Integer had = found.get(e.getKey());
+                    found.put(e.getKey(), had == null ? e.getValue() : Math.min(had, e.getValue()));
+                }
             }
         }
         intakes = found;
@@ -632,7 +635,13 @@ public final class AirCompressorCore {
         if (gone) {
             // Broken or replaced: drop it now; the next look (a re-check, or soon) finds any new one.
             intakes = new java.util.LinkedHashMap<>(intakes);
-            intakes.keySet().removeIf(in -> !(level.getBlockState(in).getBlock() instanceof AirCompressorIntakeBlock));
+            java.util.Iterator<BlockPos> it = intakes.keySet().iterator();
+            while (it.hasNext()) {
+                net.minecraft.world.level.block.Block block = level.getBlockState(it.next()).getBlock();
+                if (!(block instanceof AirCompressorIntakeBlock)) {
+                    it.remove();
+                }
+            }
         }
         if (!liveMouths.isEmpty()) {
             return State.PRESSURIZING;
