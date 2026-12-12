@@ -38,6 +38,7 @@ public abstract class ParticleRainWeatherMixin extends Particle {
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$stopAtPlane(CallbackInfo ci) {
+        com.fogged.debug.HookFlags.particleRainWeatherFired = true;
         // Only while the plane is actually drawn: with nothing there to land on, weather cutting out
         // in mid-air would read as a bug rather than as rain hitting a surface.
         if (!Config.RENDER_PLANE.getAsBoolean()) {

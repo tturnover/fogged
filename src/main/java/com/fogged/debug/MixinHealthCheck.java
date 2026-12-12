@@ -12,18 +12,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Best-effort diagnostic, not a guarantee: a short while after joining a world, checks whether
- * {@link LevelRendererMixin}'s sky/weather/cloud-suppression injectors have actually run at all. Every
- * one of them is {@code require = 0} (see fogged.mixins.json), so a renderer that restructures
- * {@code LevelRenderer}'s {@code renderSky}/{@code renderSnowAndRain}/{@code tickRain}/
- * {@code renderClouds} methods degrades silently instead of crashing mod load -- this just surfaces
- * that degradation once, for players/pack maintainers to notice, rather than leaving it invisible.
- *
- * <p>The fired-flags themselves live here rather than on {@link LevelRendererMixin} because Mixin
- * merges a mixin class's members directly into its target class at apply time, and rejects any new
- * non-private static field a mixin tries to add there (a public field would silently become part of
- * vanilla's {@code LevelRenderer}, which Mixin's validator specifically forbids) -- so the injected
- * methods report here, into an ordinary class, instead of declaring the flags on themselves.
+ * Best-effort diagnostic, not a guarantee: checks whether each of fogged's {@code require = 0} mixin
+ * injectors ({@link HookFlags}) has actually run -- {@link LevelRendererMixin}'s a short while after
+ * joining a world, the ones that run only in the rain once it has rained a while. A mod that restructures
+ * a hooked method degrades the hook silently instead of crashing mod load; this surfaces that once, for
+ * players and pack maintainers to notice, rather than leaving it invisible.
  *
  * <p>This CANNOT distinguish "the mixin failed to apply" from "the hook exists but genuinely wasn't
  * reached in the check window" -- e.g. the clouds flag can stay unfired simply because the player's own
@@ -33,48 +26,71 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MixinHealthCheck {
     private static final int CHECK_AFTER_TICKS = 400; // ~20 seconds
+    // The hooks that run only in the rain are checked once it has rained this long in the session.
+    private static final int CHECK_AFTER_RAIN_TICKS = 400;
 
-    // Set unconditionally by LevelRendererMixin's injectors the moment each one actually runs,
-    // regardless of whether it goes on to cancel anything -- proof the injection applied and the
-    // vanilla hook is still being invoked by whatever renderer is active.
-    public static volatile boolean skyFired = false;
-    public static volatile boolean weatherFired = false;
-    public static volatile boolean rainTickFired = false;
-    public static volatile boolean cloudsFired = false;
-    /** The terrain-pass fog re-assert; without it another mod's fog override wins (see FogModifier). */
-    public static volatile boolean terrainFogFired = false;
-    /** The same re-assert on Sodium's own terrain draw (see SodiumCompatibility). */
-    public static volatile boolean sodiumFogFired = false;
+    static final boolean ADVANCED_WEATHER = net.neoforged.fml.ModList.get().isLoaded("advancedweather");
+    static final boolean PARTICLE_RAIN = net.neoforged.fml.ModList.get().isLoaded("particlerain");
 
     private static int ticks = 0;
+    private static int rainTicks = 0;
     private static boolean checked = false;
+    private static boolean rainChecked = false;
 
     private MixinHealthCheck() {
     }
 
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
-        if (checked || Minecraft.getInstance().level == null) {
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || checked && rainChecked) {
             return;
         }
-        if (++ticks < CHECK_AFTER_TICKS) {
-            return;
+        if (!checked && ++ticks >= CHECK_AFTER_TICKS) {
+            checked = true;
+            checkAlways();
         }
-        checked = true;
-        warnIfNotFired("renderSky", skyFired, "sky suppression under the murk");
-        warnIfNotFired("renderSnowAndRain", weatherFired, "rain/snow suppression under the murk");
-        warnIfNotFired("tickRain", rainTickFired, "rain-splash suppression under the murk");
-        warnIfNotFired("renderClouds", cloudsFired,
+        if (!rainChecked && level.isRaining() && ++rainTicks >= CHECK_AFTER_RAIN_TICKS) {
+            rainChecked = true;
+            checkInRain();
+        }
+    }
+
+    // The hooks every session reaches within the first ticks.
+    private static void checkAlways() {
+        warnIfNotFired("LevelRenderer.renderSky", HookFlags.skyFired, "sky suppression under the murk");
+        warnIfNotFired("LevelRenderer.renderSnowAndRain", HookFlags.weatherFired, "rain/snow suppression under the murk");
+        warnIfNotFired("LevelRenderer.tickRain", HookFlags.rainTickFired, "rain-splash suppression under the murk");
+        warnIfNotFired("LevelRenderer.renderClouds", HookFlags.cloudsFired,
                 "cloud suppression under the murk (also stays unfired if your own Clouds option is Off)");
-        warnIfNotFired("renderSectionLayer", terrainFogFired,
+        warnIfNotFired("LevelRenderer.renderSectionLayer", HookFlags.terrainFogFired,
                 "the murk fog re-assert, which is what keeps the fog from being overwritten by another "
                         + "mod injecting at the return of FogRenderer.setupFog");
         if (SodiumCompatibility.loaded()) {
             // Sodium overwrites renderSectionLayer, so the vanilla flag above says nothing about
             // whether the terrain it actually draws is being fogged.
-            warnIfNotFired("SodiumWorldRenderer.drawChunkLayer", sodiumFogFired,
+            warnIfNotFired("SodiumWorldRenderer.drawChunkLayer", HookFlags.sodiumFogFired,
                     "the murk fog re-assert on Sodium's terrain draw, without which the world under the "
                             + "plane can stay clear out to the render distance");
+        }
+    }
+
+    // The hooks that run only while it rains. Advanced Weather's sky tests for hail, sandstorms and
+    // lightning wait for that weather, so they are shown on the debug overlay, not checked here.
+    private static void checkInRain() {
+        if (!PARTICLE_RAIN) { // Particle Rain draws its own splashes, and vanilla's never run
+            warnIfNotFired("LevelRenderer.tickRain's splash height", HookFlags.splashFired,
+                    "rain splashing on the murk's surface rather than the ground under it");
+        }
+        if (ADVANCED_WEATHER) {
+            warnIfNotFired("Advanced Weather's PlayerChecks.isShielded", HookFlags.advancedWeatherShelterFired,
+                    "Advanced Weather's storms staying out of the murk");
+        }
+        if (PARTICLE_RAIN) {
+            warnIfNotFired("Particle Rain's ParticleSpawner.getHeight", HookFlags.particleRainHeightFired,
+                    "Particle Rain spawning its weather over the murk's surface");
+            warnIfNotFired("Particle Rain's WeatherParticle.tick", HookFlags.particleRainWeatherFired,
+                    "Particle Rain's drops stopping at the murk's surface");
         }
     }
 
@@ -82,10 +98,9 @@ public final class MixinHealthCheck {
         if (fired) {
             return;
         }
-        Fogged.LOGGER.warn("Fogged: LevelRenderer.{} never ran in the first ~{} ticks after joining -- {} "
-                + "may not work with the currently active renderer. This is a best-effort heuristic (it "
-                + "can't fully rule out the hook simply not being reached in this window) but is worth "
-                + "investigating if you notice sky, rain or clouds showing through the fog.",
-                method, CHECK_AFTER_TICKS, feature);
+        Fogged.LOGGER.warn("Fogged: {} never ran when it should have -- {} may not work with the mods in this "
+                + "pack. This is a best-effort heuristic (it can't fully rule out the hook simply not being "
+                + "reached yet) but is worth investigating if you notice that going wrong in game.",
+                method, feature);
     }
 }

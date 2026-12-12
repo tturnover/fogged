@@ -147,13 +147,19 @@ public final class FogDebugOverlay {
     // shows up in game as sky or rain bleeding through the murk.
     private static Line mixinLine() {
         String text = "hooks:"
-                + flag(" sky", MixinHealthCheck.skyFired)
-                + flag(" weather", MixinHealthCheck.weatherFired)
-                + flag(" rain", MixinHealthCheck.rainTickFired)
-                + flag(" clouds", MixinHealthCheck.cloudsFired)
-                + (SodiumCompatibility.loaded() ? flag(" sodium", MixinHealthCheck.sodiumFogFired) : "");
-        boolean all = MixinHealthCheck.skyFired && MixinHealthCheck.weatherFired
-                && MixinHealthCheck.rainTickFired && MixinHealthCheck.cloudsFired
+                + flag(" sky", HookFlags.skyFired)
+                + flag(" weather", HookFlags.weatherFired)
+                + flag(" rain", HookFlags.rainTickFired)
+                + flag(" clouds", HookFlags.cloudsFired)
+                + flag(" splash", HookFlags.splashFired)
+                + (SodiumCompatibility.loaded() ? flag(" sodium", HookFlags.sodiumFogFired) : "")
+                + (MixinHealthCheck.ADVANCED_WEATHER ? flag(" aw-shelter", HookFlags.advancedWeatherShelterFired)
+                        + flag(" aw-sky", HookFlags.advancedWeatherSkyFired)
+                        + flag(" aw-hail", HookFlags.advancedWeatherHailFired) : "")
+                + (MixinHealthCheck.PARTICLE_RAIN ? flag(" pr-height", HookFlags.particleRainHeightFired)
+                        + flag(" pr-drops", HookFlags.particleRainWeatherFired) : "");
+        boolean all = HookFlags.skyFired && HookFlags.weatherFired
+                && HookFlags.rainTickFired && HookFlags.cloudsFired
                 && !SodiumCompatibility.hookMissing();
         return new Line(text, all ? OK : BAD);
     }

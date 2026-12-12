@@ -1,7 +1,7 @@
 package com.fogged.mixin.compat;
 
 import com.fogged.render.FogModifier;
-import com.fogged.debug.MixinHealthCheck;
+import com.fogged.debug.HookFlags;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,7 +25,7 @@ public abstract class SodiumChunkLayerMixin {
 
     @Inject(method = "drawChunkLayer", at = @At("HEAD"), remap = false, require = 0)
     private void fogged$enforceMurkFog(CallbackInfo ci) {
-        MixinHealthCheck.sodiumFogFired = true;
+        HookFlags.sodiumFogFired = true;
         FogModifier.enforceMurkFog();
         FogModifier.sampleTerrainFog("sodium");
     }

@@ -3,7 +3,7 @@ package com.fogged.mixin;
 import com.fogged.Config;
 import com.fogged.render.FogModifier;
 import com.fogged.render.FogPlaneRenderer;
-import com.fogged.debug.MixinHealthCheck;
+import com.fogged.debug.HookFlags;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // rendering-replacement mods to do) could rename or restructure any of these methods, and this mod
 // should degrade to "sky/rain/clouds occasionally visible through the fog" rather than fail to load
 // at all. FogModifier's short, dense murk fog is the deliberate visual backstop for that case -- see
-// its comment. Each injector reports that it ran to MixinHealthCheck.{flag} rather than a field
+// its comment. Each injector reports that it ran to HookFlags.{flag} rather than a field
 // declared here: Mixin merges this class's members directly into LevelRenderer at apply time, and its
 // validator rejects any new non-private static field a mixin tries to add to the target class -- the
 // flags have to live in an ordinary class instead. MixinHealthCheck does a best-effort check of
@@ -49,7 +49,7 @@ public class LevelRendererMixin {
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipSkyInMurk(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick,
                                       Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {
-        MixinHealthCheck.skyFired = true;
+        HookFlags.skyFired = true;
         // The frame was cleared just before this and nothing has touched the clear value since; the
         // plane fogs into this colour on the dry side (FogPlaneRenderer.frameClearColor).
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, FogPlaneRenderer.frameClearColor);
@@ -72,7 +72,7 @@ public class LevelRendererMixin {
     @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipWeatherInMurk(LightTexture lightTexture, float partialTick,
                                           double camX, double camY, double camZ, CallbackInfo ci) {
-        MixinHealthCheck.weatherFired = true;
+        HookFlags.weatherFired = true;
         Level level = Minecraft.getInstance().level;
         if (level != null && com.fogged.render.AirtightView.viewInMurk(level, new net.minecraft.world.phys.Vec3(camX, camY, camZ))) {
             ci.cancel();
@@ -83,7 +83,7 @@ public class LevelRendererMixin {
     // murk too, otherwise splashes keep popping under the plane even with the weather pass cancelled.
     @Inject(method = "tickRain", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipRainSplashesInMurk(Camera camera, CallbackInfo ci) {
-        MixinHealthCheck.rainTickFired = true;
+        HookFlags.rainTickFired = true;
         Level level = Minecraft.getInstance().level;
         if (level != null && com.fogged.render.AirtightView.viewInMurk(level, camera.getPosition())) {
             ci.cancel();
@@ -112,6 +112,7 @@ public class LevelRendererMixin {
                     ordinal = 0),
             require = 0)
     private BlockPos fogged$splashOnTheMurk(LevelReader reader, Heightmap.Types types, BlockPos pos) {
+        HookFlags.splashFired = true;
         BlockPos found = reader.getHeightmapPos(types, pos);
         Level level = Minecraft.getInstance().level;
         if (level == null) {
@@ -133,7 +134,7 @@ public class LevelRendererMixin {
     // used by BreathHandler/MobSuppressor) rather than reaching for the render camera from a mixin.
     @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipCloudsInMurk(CallbackInfo ci) {
-        MixinHealthCheck.cloudsFired = true;
+        HookFlags.cloudsFired = true;
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         var player = mc.player;
@@ -154,7 +155,7 @@ public class LevelRendererMixin {
     private void fogged$enforceMurkFog(net.minecraft.client.renderer.RenderType renderType, double camX,
                                        double camY, double camZ, Matrix4f frustumMatrix,
                                        Matrix4f projectionMatrix, CallbackInfo ci) {
-        MixinHealthCheck.terrainFogFired = true;
+        HookFlags.terrainFogFired = true;
         FogModifier.enforceMurkFog();
         FogModifier.sampleTerrainFog("vanilla");
     }

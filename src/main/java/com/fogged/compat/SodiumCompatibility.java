@@ -1,6 +1,6 @@
 package com.fogged.compat;
 
-import com.fogged.debug.MixinHealthCheck;
+import com.fogged.debug.HookFlags;
 
 import net.neoforged.fml.ModList;
 
@@ -40,6 +40,6 @@ public final class SodiumCompatibility {
      * it also reads true before the first terrain draw of the session.
      */
     public static boolean hookMissing() {
-        return SODIUM && !MixinHealthCheck.sodiumFogFired;
+        return SODIUM && !HookFlags.sodiumFogFired;
     }
 }
