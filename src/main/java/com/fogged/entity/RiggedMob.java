@@ -103,6 +103,8 @@ public abstract class RiggedMob extends PathfinderMob implements RigActor {
 
         @Override
         public void tick() {
+            assert mob != null : "look control without a mob";
+            assert mob.level() != null : "a mob outside a level";
             clampYaw();
             boolean moving = operation == Operation.MOVE_TO;
             double dx = wantedX - mob.getX();

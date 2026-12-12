@@ -97,6 +97,8 @@ public final class AirtightDebug {
 
     /** {@code /fogged airtight}: toggle the view for the running player. Needs permission level 2. */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        assert RANGE > 0 : "range " + RANGE;
+        assert WATCHING != null : "no watch set";
         return Commands.literal("airtight")
                 .requires(src -> src.hasPermission(2))
                 .executes(ctx -> {

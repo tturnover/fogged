@@ -304,6 +304,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // The group whose cell this is, jittered well inside it so the grid never shows. Crests may cross;
     // groups are made rare instead, and spacing governs it.
     private static Group groupAt(long seed, int gx, int gz, int spacing, BlockPos spawn) {
+        assert spacing > 0 : "group spacing " + spacing;
+        assert spawn != null : "group without a spawn";
         RandomSource rnd = RandomSource.create(mix(seed, gx, gz, 0x6C0A9DL));
         double margin = spacing * 0.2;
         double anchorX = gx * (double) spacing + margin + rnd.nextDouble() * (spacing - margin * 2.0);
@@ -488,6 +490,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
         /** As {@link #contains}, with every spoke lengthened by {@code extra} -- used for the skirt. */
         boolean within(int x, int z, double extra) {
+            assert Double.isFinite(extra) : "extra " + extra;
             double ox = x + 0.5 - cx;
             double oz = z + 0.5 - cz;
             double distSqr = ox * ox + oz * oz;
@@ -560,6 +563,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // reshuffled at every boundary, so a rib begins abruptly at a joint -- and the support clamp then
     // carries it down from there.
     private static double ribBoost(Tower tower, int y, double theta) {
+        assert tower != null : "rib of no tower";
         int band = Math.floorDiv(tower.topY() - y, Math.max(1, Mth.floor(tower.strataFine())));
         double boost = 0.0;
         for (int i = 0; i < RIBS_PER_BAND; i++) {
@@ -680,6 +684,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
     // One slice, over its box clipped to this chunk so a tower across a chunk line costs each side only its columns.
     private static boolean carveLayer(Carve c, int y, Layer above, Layer current, Layer below) {
+        assert c != null && current != null : "carve without a layer";
+        assert c.tower != null : "carve without a tower";
         double scan = current.widest() + c.erosion * 1.6;
         int x0 = Math.max(c.chunkMinX, Mth.floor(current.cx() - scan));
         int x1 = Math.min(c.chunkMinX + 15, Mth.floor(current.cx() + scan));
@@ -787,6 +793,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
     /** Walks the group nearest {@code (x, z)} exactly as generation would, and counts the outcomes. */
     public static GroupReport report(ServerLevel level, int x, int z) {
+        assert level != null : "report without a level";
+        assert !level.isClientSide() : "report on the client";
         double waterMark = com.fogged.murk.MurkSchedule.peakHeight();
         int spacing = Config.PILLAR_GROUP_SPACING.getAsInt();
         long seed = level.getSeed();
@@ -809,6 +817,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // The real floor a scree slope can rest on: from the ocean floor heightmap, down through ice (which
     // blocks motion) and the water under it.
     private static int solidGround(WorldGenLevel level, BlockPos.MutableBlockPos probe, int x, int z) {
+        assert level.getMinBuildHeight() < level.getMaxBuildHeight() : "a world of no height";
+        assert level != null && probe != null : "ground without a level";
         int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
         int floor = level.getMinBuildHeight() + 1;
         while (y > floor) {
@@ -890,6 +900,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
     // Radius multiplier at height fraction t (world height y), before the cross-section is applied.
     private static double verticalProfile(Tower tower, double t, int y, double waterMark) {
+        assert tower != null : "profile of no tower";
+        assert t >= -1.0e-6 && t <= 1.0 + 1.0e-6 : "profile t " + t;
         double profile = 1.0 - tower.taper() * t;
 
         // Widen downward through the strata: flat through each band, easing out to the next over the
@@ -1024,6 +1036,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // Roll a tower's bedding. Derived from the tower's own seed, so every chunk that touches it builds
     // the same layers and they meet across the join.
     private static Bedding rollBedding(Tower tower, BlockState base) {
+        assert base.getBlock() != null : "bedding of no block";
+        assert tower != null && base != null : "bedding of no tower";
         RandomSource rnd = RandomSource.create(tower.strataSeed() ^ 0xB3DD142L);
 
         // Create's own axis roll: the cube root crowds the vertical, so most beds lie near flat and the
@@ -1128,6 +1142,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // feature point and the second nearest. Zero exactly on a border and rising away from it, so
     // thresholding it low draws the borders as connected lines rather than as scattered dots.
     private static double voronoiEdge(long seed, int x, int y, int z, double cell) {
+        assert cell > 0.0 : "voronoi cell " + cell;
+        assert Double.isFinite(cell) : "voronoi cell " + cell;
         double fx = x / cell;
         double fy = y / cell;
         double fz = z / cell;
@@ -1163,6 +1179,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // Smooth value noise in three dimensions, 0 to 1 -- the boundaries have to wander in y as well, or
     // they are still flat sheets however much they are pushed around in x and z.
     private static double bedNoise3(long seed, int x, int y, int z, double cell) {
+        assert cell > 0.0 : "noise cell " + cell;
+        assert Double.isFinite(cell) : "noise cell " + cell;
         double fx = x / cell;
         double fy = y / cell;
         double fz = z / cell;

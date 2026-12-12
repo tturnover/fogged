@@ -102,6 +102,8 @@ public final class FogDebugOverlay {
 
     // What the plane, vapour, composite and foam map cost, CPU and GPU, and the map's size.
     private static void timingLines(List<Line> lines) {
+        assert lines != null : "timings into no list";
+        assert FogPlaneRenderer.gpu != null : "no plane timer";
         lines.add(new Line(String.format("cpu plane stage %.2f ms = map %.2f + depth copy %.2f + water boxes %.2f + rest",
                 FogPlaneRenderer.lastStageMs(), FogPlaneRenderer.lastMapMs(), FogPlaneRenderer.lastCaptureMs(),
                 FogPlaneRenderer.lastProxyMs()), PLAIN));
@@ -119,6 +121,7 @@ public final class FogDebugOverlay {
     // The fog the terrain shaders were handed at the last terrain draw against what the config asks: it
     // tells a hook that lost (FogModifier, SodiumCompatibility) from the screen-space pass. Shape matters too.
     private static Line fogLine() {
+        assert Minecraft.getInstance().gameRenderer != null : "no renderer";
         String path = FogModifier.lastPath();
         if (path == null) {
             return new Line("terrain fog: no terrain hook has run"
@@ -144,6 +147,8 @@ public final class FogDebugOverlay {
     // never fires means another mod restructured LevelRenderer past it (see LevelRendererMixin), which
     // shows up in game as sky or rain bleeding through the murk.
     private static Line mixinLine() {
+        assert HookFlags.Hook.values().length > 0 : "no hooks";
+        assert Minecraft.getInstance() != null : "no client";
         String text = "hooks:"
                 + flag(" sky", HookFlags.fired(HookFlags.Hook.SKY))
                 + flag(" weather", HookFlags.fired(HookFlags.Hook.WEATHER))

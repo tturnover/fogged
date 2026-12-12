@@ -677,6 +677,7 @@ public final class FogVapor {
     // The columns round a well's sides, for where its standing sheets meet at the corners: open where a
     // well holds a floor, and the sides from its list, looked up by column and side.
     private static ShipRooms.SideCells wellCells(ClearWells.Well well) {
+        assert well.maxX() >= well.minX() && well.maxZ() >= well.minZ() : "well box turned inside out";
         assert well != null : "cells of no well";
         if (wellCellsFor != well) {
             wellCellsFor = well;

@@ -44,6 +44,7 @@ public class RiggedRenderer<T extends LivingEntity> extends EntityRenderer<T> {
 
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light) {
+        assert entity != null && poseStack != null && buffers != null : "render without an entity";
         RigModel m = RigAssets.get(model);
         if (m == null) {
             super.render(entity, entityYaw, partialTick, poseStack, buffers, light);
@@ -78,6 +79,7 @@ public class RiggedRenderer<T extends LivingEntity> extends EntityRenderer<T> {
     }
 
     private static void draw(RigGeometry g, RigPose pose, PoseStack.Pose base, VertexConsumer out, int light, int overlay) {
+        assert g != null && pose != null && base != null && out != null : "draw without a pose";
         Matrix4f matrix = new Matrix4f();
         Matrix3f normalMatrix = new Matrix3f();
         Vector3f n = new Vector3f();

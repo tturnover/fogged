@@ -38,6 +38,8 @@ public class Fogged {
     // The constructor for the mod class is the first code that is run when your mod is loaded.
     // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public Fogged(IEventBus modEventBus, ModContainer modContainer) {
+        assert modEventBus != null && modContainer != null : "mod built without a bus or container";
+        assert MODID.equals(modContainer.getModId()) : "built for another mod";
         // Registries are declared in one place each (ModBlocks / ModItems); datagen reads them.
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);

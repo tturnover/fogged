@@ -823,6 +823,7 @@ public final class WaterlineMap {
     // A seed reaches only MAX_DIST blocks, so relaxing that far round each stamp is its whole effect,
     // where re-running the transform over the map would cost cells^2 a tick.
     private static void relaxStamps() {
+        assert cellsPerBlock >= 1 : "cells per block " + cellsPerBlock;
         assert target.length == cells * cells && targetN.length == cells * cells : "stamp fields are not the map's size";
         if (stampOverflow) {
             chamferDistance(target);
@@ -1374,6 +1375,7 @@ public final class WaterlineMap {
 
     // The map's texture, all far water, linear-filtered and clamped so the border does not wrap.
     private static void newTexture() {
+        assert size > 0 : "texture for a map of no size";
         assert cells > 0 : "texture for an empty map";
         if (texture != null) {
             texture.close();

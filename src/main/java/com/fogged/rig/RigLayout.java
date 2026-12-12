@@ -45,6 +45,8 @@ public final class RigLayout {
 
     /** Adds a leg's reach bones; one inside the leg would move with it and limit nothing, so it is refused. */
     private static Leg withReach(RigGeometry g, Leg leg, List<String> problems) {
+        assert g != null && leg != null && problems != null : "reach of no leg";
+        assert leg.upper >= 0 && leg.upper < g.bones.length : "leg bone " + leg.upper;
         int[] reach = new int[2];
         String[] names = {"reach_" + leg.id() + "_up", "reach_" + leg.id() + "_down"};
         for (int k = 0; k < 2; k++) {
@@ -59,6 +61,8 @@ public final class RigLayout {
     }
 
     public static RigLayout of(RigGeometry g) {
+        assert g != null : "layout of no geometry";
+        assert g.bones.length > 0 : "geometry of no bones";
         List<String> problems = new ArrayList<>();
         List<Leg> legs = new ArrayList<>();
         it.unimi.dsi.fastutil.ints.IntArrayList tilt = new it.unimi.dsi.fastutil.ints.IntArrayList();
@@ -150,6 +154,7 @@ public final class RigLayout {
 
     // The bones the ground lifts: root if there is one, else every top-level bone.
     private static int[] bodyBones(RigGeometry g) {
+        assert g != null : "body bones of no geometry";
         int root = g.bone("root");
         if (root >= 0) {
             return new int[] {root};

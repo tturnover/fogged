@@ -96,6 +96,7 @@ public final class AirtightDebugRenderer {
     // just in front of the wall rather than in it. Relative to the compressor: a room on a Sable ship
     // is kept at plot coordinates millions of blocks out, far past where a float can place a vertex.
     private static float[] skin(long[] cells, long anchor) {
+        assert cells != null : "skin of no cells";
         int ax = BlockPos.getX(anchor), ay = BlockPos.getY(anchor), az = BlockPos.getZ(anchor);
         LongOpenHashSet in = new LongOpenHashSet(cells);
         FloatArrayList q = new FloatArrayList();
@@ -137,6 +138,7 @@ public final class AirtightDebugRenderer {
     // After the level, and after the murk composite at the same stage, so the view sits over the murk.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onRenderLevelStage(RenderLevelStageEvent event) {
+        assert event != null : "no event";
         List<Mesh> list = meshes;
         if (list.isEmpty() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             return;
@@ -221,6 +223,8 @@ public final class AirtightDebugRenderer {
 
     // The twelve edges of a cell, grown by `grow`.
     private static void box(VertexConsumer vc, Matrix4f m, long anchor, long cell, float grow, int argb) {
+        assert vc != null && m != null : "box without a buffer";
+        assert grow >= 0.0F : "negative grow";
         float x0 = BlockPos.getX(cell) - BlockPos.getX(anchor) - grow;
         float y0 = BlockPos.getY(cell) - BlockPos.getY(anchor) - grow;
         float z0 = BlockPos.getZ(cell) - BlockPos.getZ(anchor) - grow;

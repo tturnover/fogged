@@ -42,6 +42,8 @@ public final class FoggedCommands {
 
     @SubscribeEvent
     static void onRegisterCommands(RegisterCommandsEvent event) {
+        assert event != null : "no event";
+        assert event.getDispatcher() != null : "no command dispatcher";
         LiteralArgumentBuilder<CommandSourceStack> fogged = Commands.literal("fogged")
                 .then(AnimTestControl.command())
                 .then(Commands.literal("fogheight")
@@ -75,6 +77,7 @@ public final class FoggedCommands {
     }
 
     private static int fogHeight(CommandContext<CommandSourceStack> ctx) {
+        assert ctx != null : "no context";
         CommandSourceStack src = ctx.getSource();
         if (!(src.getLevel() instanceof ServerLevel level)) {
             src.sendFailure(Component.literal("No server level."));
@@ -123,6 +126,8 @@ public final class FoggedCommands {
     }
 
     private static int depth(CommandContext<CommandSourceStack> ctx, ServerPlayer player) throws CommandSyntaxException {
+        assert ctx != null && player != null : "depth without a player";
+        assert player.level() != null : "a player outside a level";
         CommandSourceStack src = ctx.getSource();
         if (!Config.dimensionEnabled(player.level())) {
             src.sendSuccess(() -> Component.literal(String.format(
@@ -158,6 +163,7 @@ public final class FoggedCommands {
     // Why the towers near you came out as they did: how many the group wanted, how many the density or
     // crest-gap roll turned down, and how many were stopped by a structure standing in the way.
     private static int pillarReport(CommandContext<CommandSourceStack> ctx) {
+        assert ctx != null : "no context";
         CommandSourceStack src = ctx.getSource();
         if (!(src.getLevel() instanceof ServerLevel level)) {
             src.sendFailure(Component.literal("No server level."));

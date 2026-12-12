@@ -37,6 +37,8 @@ public record RigTuning(
         float shadowRadius) {
 
     public static RigTuning parse(ResourceLocation id, JsonObject o) {
+        assert id != null : "tuning of no rig";
+        assert id.getPath() != null && !id.getPath().isEmpty() : "rig id with no path";
         String name = id.getPath();
         return new RigTuning(
                 o != null && o.has("texture") ? ResourceLocation.parse(o.get("texture").getAsString())

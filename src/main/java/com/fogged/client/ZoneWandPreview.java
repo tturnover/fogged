@@ -152,6 +152,8 @@ public final class ZoneWandPreview {
 
     // A shape's edge, as a ring of points x,z; each laid on the ground, or all at height `y`.
     private static void outline(VertexConsumer vc, Matrix4f m, ZoneShape shape, Ground ground, Double y, int argb) {
+        assert vc != null && m != null && shape != null : "outline of nothing";
+        assert ground != null : "outline without ground";
         switch (shape) {
             case ZoneShape.Circle c -> ring(vc, m, c.x() + 0.5, c.z() + 0.5, c.radius(), ground, y, argb);
             case ZoneShape.Box b -> {
@@ -195,6 +197,8 @@ public final class ZoneWandPreview {
 
     // A polyline, broken into pieces of at most a block so it follows the ground.
     private static void path(VertexConsumer vc, Matrix4f m, double[] xs, double[] zs, Ground ground, Double y, int argb) {
+        assert vc != null && m != null && ground != null : "path without a buffer";
+        assert xs.length == zs.length : "path xs and zs differ";
         for (int i = 0; i + 1 < xs.length; i++) {
             int steps = Math.max(1, (int) Math.ceil(Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i])));
             double x0 = xs[i], z0 = zs[i];

@@ -595,6 +595,7 @@ public class Config {
 
     // "id=capacity" or "#tag=capacity"; null when it does not read.
     private static FilterEntry parseFilter(String raw) {
+        assert raw != null : "parse of no filter entry";
         String s = raw.trim();
         int eq = s.lastIndexOf('=');
         if (eq <= 0) {
@@ -1009,6 +1010,7 @@ public class Config {
     private static boolean everyDimension;
 
     private static void ensureDimensions() {
+        assert DIMENSIONS != null : "no dimension option";
         List<? extends String> raw = synced(DIMENSIONS);
         if (raw == cachedDimensionList) {
             return;
@@ -1165,6 +1167,8 @@ public class Config {
     private static final float[] VAPOR_OFFSET = { 0.45F, 0.50F, 0.55F };
 
     public static float[] vaporColor() {
+        assert planeColor().length >= 4 : "plane colour has no rgba";
+        assert VAPOR_STRENGTH != null : "no vapour option";
         float[] plane = planeColor();
         double strength = VAPOR_STRENGTH.get();
         if (vaporColorCache == null || plane != planeColorForVapor || strength != vaporStrengthRaw) {
@@ -1227,6 +1231,8 @@ public class Config {
      * option falls back to this side's file rather than trusting it.
      */
     static void acceptServerValues(Map<String, Object> byPath) {
+        assert byPath == null || byPath.size() < 1 << 16 : "synced value count " + byPath.size();
+        assert SYNCED != null && !SYNCED.isEmpty() : "no synced values";
         if (byPath == null) {
             serverValues = null;
         } else {

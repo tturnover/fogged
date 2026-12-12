@@ -103,6 +103,7 @@ public final class RigAnimation {
 
         /** Writes this animation at {@code time} seconds into {@code pose} (rest is zero/zero/one). */
         public void sample(float time, RigPose pose) {
+            assert pose != null : "sample into no pose";
             RigAnimation a = animation;
             if (a.length > 0) {
                 // A loop played backwards counts down through negative time, so wrap both ways.
@@ -136,6 +137,8 @@ public final class RigAnimation {
 
     /** Binds to {@code geometry}; bone names it does not have go into {@code missing}. */
     public Bound bind(RigGeometry geometry, Set<String> missing) {
+        assert geometry != null && missing != null : "bind without geometry";
+        assert geometry.bones.length > 0 : "geometry of no bones";
         Track[][] byBone = new Track[geometry.bones.length][];
         for (Map.Entry<String, Track[]> e : tracks.entrySet()) {
             int bone = geometry.bone(e.getKey());
@@ -163,6 +166,8 @@ public final class RigAnimation {
     }
 
     private static RigAnimation parse(String name, JsonObject a) {
+        assert name != null && a != null : "parse of nothing";
+        assert !name.isEmpty() : "an animation with no name";
         Loop loop = Loop.ONCE;
         JsonElement l = a.get("loop");
         if (l != null && l.isJsonPrimitive()) {
@@ -195,6 +200,8 @@ public final class RigAnimation {
     }
 
     private static Track track(JsonElement e, int channel, String bone, Set<String> molang) {
+        assert e != null && bone != null && molang != null : "track of nothing";
+        assert channel >= 0 && channel <= SCALE : "channel " + channel;
         List<Key> keys = new ArrayList<>();
         if (e.isJsonObject() && !isKeyObject(e.getAsJsonObject())) {
             for (Map.Entry<String, JsonElement> k : e.getAsJsonObject().entrySet()) {
@@ -212,6 +219,8 @@ public final class RigAnimation {
     }
 
     private static Key key(float time, JsonElement e, int channel, String bone, Set<String> molang) {
+        assert e != null && bone != null && molang != null : "key of nothing";
+        assert time >= 0.0F : "negative key time";
         if (e.isJsonObject()) {
             JsonObject o = e.getAsJsonObject();
             Vector3f pre = o.has("pre") ? value(o.get("pre"), channel, bone, molang) : null;
@@ -230,6 +239,8 @@ public final class RigAnimation {
     }
 
     private static Vector3f value(JsonElement e, int channel, String bone, Set<String> molang) {
+        assert e != null && bone != null && molang != null : "value of nothing";
+        assert channel >= 0 && channel <= SCALE : "channel " + channel;
         float rest = channel == SCALE ? 1 : 0;
         Vector3f v;
         if (e.isJsonArray()) {

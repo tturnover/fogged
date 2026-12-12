@@ -19,6 +19,8 @@ public final class RigPose {
     public final Matrix4f[] world;
 
     public RigPose(int bones) {
+        assert bones >= 0 : "negative bone count";
+        assert bones < 4096 : "bone count " + bones;
         rotation = new float[bones * 3];
         position = new float[bones * 3];
         scale = new float[bones * 3];
@@ -103,6 +105,8 @@ public final class RigPose {
 
     /** Forward kinematics: fills {@link #world} from the rest pose plus this pose. */
     public void solve(RigGeometry geometry) {
+        assert geometry != null : "solve without geometry";
+        assert geometry.bones.length * 3 <= rotation.length : "pose smaller than the geometry";
         RigGeometry.Bone[] bones = geometry.bones;
         for (int i = 0; i < bones.length; i++) {
             RigGeometry.Bone b = bones[i];

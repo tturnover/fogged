@@ -35,6 +35,7 @@ public final class MixinHealthCheck {
 
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
+        assert event != null : "no event";
         net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
         if (level == null || checked && rainChecked) {
             return;
@@ -51,6 +52,8 @@ public final class MixinHealthCheck {
 
     // The hooks every session reaches within the first ticks.
     private static void checkAlways() {
+        assert HookFlags.Hook.values().length > 0 : "no hooks";
+        assert Minecraft.getInstance() != null : "no client";
         warnIfNotFired("LevelRenderer.renderSky", HookFlags.fired(HookFlags.Hook.SKY), "sky suppression under the murk");
         warnIfNotFired("LevelRenderer.renderSnowAndRain", HookFlags.fired(HookFlags.Hook.WEATHER), "rain/snow suppression under the murk");
         warnIfNotFired("LevelRenderer.tickRain", HookFlags.fired(HookFlags.Hook.RAIN_TICK), "rain-splash suppression under the murk");
@@ -71,6 +74,8 @@ public final class MixinHealthCheck {
     // The hooks that run only while it rains. Advanced Weather's sky tests for hail, sandstorms and
     // lightning wait for that weather, so they are shown on the debug overlay, not checked here.
     private static void checkInRain() {
+        assert HookFlags.Hook.values().length > 0 : "no hooks";
+        assert Minecraft.getInstance() != null : "no client";
         if (!PARTICLE_RAIN) { // Particle Rain draws its own splashes, and vanilla's never run
             warnIfNotFired("LevelRenderer.tickRain's splash height", HookFlags.fired(HookFlags.Hook.SPLASH),
                     "rain splashing on the murk's surface rather than the ground under it");

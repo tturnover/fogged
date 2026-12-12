@@ -42,6 +42,8 @@ public final class AnimTestControl {
     private AnimTestControl() {}
 
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        assert ROOT.startsWith("/") : "command root " + ROOT;
+        assert REACH > 0.0 : "reach " + REACH;
         return Commands.literal("animTest")
                 .requires(source -> source.hasPermission(2))
                 .executes(AnimTestControl::pick)
@@ -78,6 +80,7 @@ public final class AnimTestControl {
     }
 
     private static int pick(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        assert ctx != null : "no context";
         CommandSourceStack source = ctx.getSource();
         ServerPlayer player = source.getPlayerOrException();
         PathfinderMob mob = lookedAt(player);
@@ -97,6 +100,7 @@ public final class AnimTestControl {
     }
 
     private static int select(CommandContext<CommandSourceStack> ctx, Entity entity) {
+        assert ctx != null && entity != null : "select nothing";
         CommandSourceStack source = ctx.getSource();
         if (!(entity instanceof PathfinderMob mob)) {
             source.sendFailure(Component.literal(entity.getName().getString() + " can't circle: it doesn't walk by pathfinding."));
@@ -182,6 +186,8 @@ public final class AnimTestControl {
     }
 
     private static int show(CommandSourceStack source, PathfinderMob mob) {
+        assert source != null && mob != null : "show nothing";
+        assert mob.level() != null : "a mob outside a level";
         Mode mode = CirclePlayerGoal.mode(mob.getTags());
         MutableComponent panel = Component.empty()
                 .append(mob.getName().copy().withStyle(ChatFormatting.YELLOW))
@@ -221,6 +227,8 @@ public final class AnimTestControl {
 
     // The mob nearest from (in level, when level is given), or null.
     private static PathfinderMob nearest(List<PathfinderMob> mobs, Vec3 from, net.minecraft.world.level.Level level) {
+        assert mobs != null && from != null : "nearest of nothing";
+        assert mobs.size() < 1 << 16 : "mob count " + mobs.size();
         PathfinderMob best = null;
         double bestSq = Double.MAX_VALUE;
         for (PathfinderMob mob : mobs) {

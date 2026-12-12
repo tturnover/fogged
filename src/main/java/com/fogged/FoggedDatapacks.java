@@ -48,6 +48,7 @@ public final class FoggedDatapacks {
 
     @SubscribeEvent
     static void addPackFinders(AddPackFindersEvent event) {
+        assert event != null : "no event";
         if (event.getPackType() != PackType.SERVER_DATA) {
             return;
         }

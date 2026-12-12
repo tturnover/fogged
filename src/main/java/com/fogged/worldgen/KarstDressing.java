@@ -76,6 +76,8 @@ public final class KarstDressing {
 
     /** What grows on that ground, or {@code null} for bare. */
     public static BlockState plant(Climate climate, RandomSource rnd) {
+        assert climate.ordinal() >= 0 : "climate unreadable";
+        assert climate != null && rnd != null : "plant without a climate";
         float roll = rnd.nextFloat();
         return switch (climate) {
             // Snow is left clean: anything poking through it reads as the snow being a thin dusting,

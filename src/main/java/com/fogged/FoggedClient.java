@@ -43,6 +43,8 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 @Mod(value = Fogged.MODID, dist = Dist.CLIENT)
 public class FoggedClient {
     public FoggedClient(IEventBus modEventBus, ModContainer container) {
+        assert modEventBus != null && container != null : "client built without a bus or container";
+        assert Fogged.MODID.equals(container.getModId()) : "built for another mod";
         // Rendering config is client-only: it never reaches a server and a server never overrides it.
         ConfigMigration.run(); // once, whichever entry point runs first
         container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
@@ -74,6 +76,8 @@ public class FoggedClient {
 
     // Rigged entities: one line each, naming the model under assets/fogged/geo/entity/.
     private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        assert event != null : "no event";
+        assert ModBlockEntities.AIR_COMPRESSOR != null : "block entities not registered";
         event.registerBlockEntityRenderer(ModBlockEntities.AIR_COMPRESSOR.get(), AirCompressorRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AIR_COMPRESSOR_INTAKE.get(), AirIntakeRenderer::new);
         if (ModList.get().isLoaded("create")) {

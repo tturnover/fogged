@@ -216,6 +216,8 @@ public final class CirclePlayerGoal extends Goal {
     // Walks the circle: the tangent in the chosen direction, bent toward or away from the player to hold the
     // radius (right, as it sees it facing the player, shrinks the angle round them); round obstacles by path.
     private void circle(Mode m, double dx, double dz, double radius) {
+        assert m != null : "circle with no mode";
+        assert radius > 0.0 : "radius " + radius;
         if (detour > 0) {
             // Pathfinding round something; steering resumes once it arrives or runs out of time.
             if (--detour == 0 || mob.getNavigation().isDone()) {
@@ -248,6 +250,7 @@ public final class CirclePlayerGoal extends Goal {
      * back; close by, it walks (or, facing the player, side-steps) straight there and slows as it arrives.
      */
     private void follow(Mode m) {
+        assert m != null : "follow with no mode";
         if (offset == null) {
             offset = new Vec3(mob.getX() - player.getX(), 0, mob.getZ() - player.getZ());
             detour = 0;
@@ -294,6 +297,7 @@ public final class CirclePlayerGoal extends Goal {
      * for that and vanilla's move control jumps along a path; steering in a straight line has to ask.
      */
     private void jumpUp(double dirX, double dirZ) {
+        assert Double.isFinite(dirX) && Double.isFinite(dirZ) : "jump direction " + dirX + ", " + dirZ;
         double length = Math.sqrt(dirX * dirX + dirZ * dirZ);
         if (!mob.onGround() || length < 1e-3) {
             return;
@@ -323,6 +327,8 @@ public final class CirclePlayerGoal extends Goal {
 
     /** Pathfinds to a point further round the circle; a free-direction mob that can't, turns back. */
     private void startDetour(double dx, double dz, double radius, Mode m) {
+        assert m != null : "detour with no mode";
+        assert radius > 0.0 : "radius " + radius;
         double angle = Math.atan2(dz, dx) + (right ? -1 : 1) * DETOUR_LEAD / radius;
         boolean found = mob.getNavigation().moveTo(player.getX() + Math.cos(angle) * radius, mob.getY(),
                 player.getZ() + Math.sin(angle) * radius, speed(m));

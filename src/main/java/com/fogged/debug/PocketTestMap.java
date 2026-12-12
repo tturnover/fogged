@@ -44,6 +44,7 @@ public final class PocketTestMap {
     }
 
     private static int build(CommandContext<CommandSourceStack> ctx) {
+        assert ctx != null : "no context";
         CommandSourceStack src = ctx.getSource();
         ServerLevel level = src.getLevel();
         if (!Config.dimensionEnabled(level)) {
@@ -76,6 +77,8 @@ public final class PocketTestMap {
      * to {@code chimneyTop}, and say what each should do.
      */
     public static java.util.List<Probe> buildAt(ServerLevel level, BlockPos feet, int yb, int chimneyTop) {
+        assert level != null && feet != null : "map without a place";
+        assert chimneyTop > yb : "chimney top " + chimneyTop + " under " + yb;
         java.util.List<Probe> probes = new java.util.ArrayList<>();
         int x0 = feet.getX() + 2;
         int z0 = feet.getZ() + 4; // the buildings' fronts
@@ -149,6 +152,8 @@ public final class PocketTestMap {
     // A stone room `w` x `d` outside, walls `h` high from `y` and a roof over them; `floor` lays one
     // under it too (on the platform it is the platform anyway, but makes a sealed room sealed alone).
     private static void shell(ServerLevel level, int x, int y, int z, int w, int h, int d, boolean floor) {
+        assert level != null : "shell without a level";
+        assert w > 0 && h > 0 && d > 0 : "shell " + w + "x" + h + "x" + d;
         BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
         for (int dx = 0; dx < w; dx++) {
             for (int dz = 0; dz < d; dz++) {
@@ -172,6 +177,8 @@ public final class PocketTestMap {
     }
 
     private static void fill(ServerLevel level, int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {
+        assert level != null && state != null : "fill without a level";
+        assert x0 <= x1 && y0 <= y1 && z0 <= z1 : "fill box turned inside out";
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
@@ -187,6 +194,8 @@ public final class PocketTestMap {
 
     // A standing sign facing -Z, toward where the caller stood.
     private static void sign(ServerLevel level, int x, int y, int z, String... lines) {
+        assert level != null && lines != null : "sign without a level";
+        assert lines.length <= 4 : "a sign holds four lines";
         BlockPos pos = new BlockPos(x, y, z);
         level.setBlock(pos, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8), 2);
         if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {

@@ -55,6 +55,8 @@ public final class FogWalkerModels extends SimplePreparableReloadListener<Map<St
 
     @Override
     protected Map<String, Model> prepare(ResourceManager manager, ProfilerFiller profiler) {
+        assert manager != null : "prepare without resources";
+        assert profiler != null : "prepare without a profiler";
         Map<String, Model> out = new HashMap<>();
         for (String name : List.of(WORN, HEADLESS)) {
             ResourceLocation loc = ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "models/armor/" + name + ".bbmodel");
@@ -222,6 +224,8 @@ public final class FogWalkerModels extends SimplePreparableReloadListener<Map<St
     // One face as a quad in the player part's space: Blockbench's x and y flipped (a half turn about Z, so
     // faces keep their winding), about the pivot. Corners top-left, top-right, bottom-left, bottom-right.
     private static Quad face(String face, JsonObject f, Texture tex, Vector3f from, Vector3f to, Matrix4f m, Vector3f pivot) {
+        assert face != null && f != null && tex != null : "face of nothing";
+        assert from != null && to != null && m != null && pivot != null : "face without its box";
         float fx = from.x, fy = from.y, fz = from.z, tx = to.x, ty = to.y, tz = to.z;
         JsonArray uv = f.getAsJsonArray("uv");
         float[] rect = {uv.get(0).getAsFloat(), uv.get(1).getAsFloat(), uv.get(2).getAsFloat(), uv.get(3).getAsFloat()};

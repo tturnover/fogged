@@ -76,6 +76,8 @@ final class RigState {
      * ({@link RigActor}) and being in the air; a missing movement animation falls back to the walk.
      */
     void animate(RigModel model, Entity entity, float bodyYaw, float dt) {
+        assert model != null && entity != null : "animate without a model";
+        assert dt >= 0.0F : "negative frame time";
         int bones = model.geometry().bones.length;
         if (pose == null || pose.world.length != bones) {
             pose = new RigPose(bones); // first frame, or the model was reloaded with other bones
@@ -174,6 +176,7 @@ final class RigState {
 
     /** The animation to play for a move: its own if the model has it, else the walk, else idle. */
     private static String resolve(Move move, RigTuning t, Map<String, RigAnimation.Bound> anims) {
+        assert move != null && t != null && anims != null : "resolve without a move";
         String own = switch (move) {
             case IDLE -> t.idle();
             case FORWARD -> t.walk();

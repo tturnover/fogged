@@ -104,6 +104,8 @@ public final class ConfigSync {
     private static final byte STRINGS = 3;
 
     private static void write(RegistryFriendlyByteBuf buf, Payload payload) {
+        assert buf != null && payload != null : "write without a buffer or payload";
+        assert payload.values().size() < 1 << 16 : "synced value count " + payload.values().size();
         buf.writeVarInt(payload.values().size());
         for (Map.Entry<String, Object> e : payload.values().entrySet()) {
             buf.writeUtf(e.getKey());
@@ -130,6 +132,8 @@ public final class ConfigSync {
     }
 
     private static Payload read(RegistryFriendlyByteBuf buf) {
+        assert buf != null : "read without a buffer";
+        assert buf.isReadable() : "an empty config payload";
         int count = buf.readVarInt();
         Map<String, Object> values = new HashMap<>();
         for (int n = 0; n < count; n++) {

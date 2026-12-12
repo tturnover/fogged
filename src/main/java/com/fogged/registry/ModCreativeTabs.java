@@ -17,6 +17,8 @@ public final class ModCreativeTabs {
 
     @SubscribeEvent
     static void onBuildTabContents(BuildCreativeModeTabContentsEvent event) {
+        assert event != null : "no event";
+        assert event.getTabKey() != null : "a tab with no key";
         if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
             event.accept(ModBlocks.FOG_DETECTOR.get());
             event.accept(ModBlocks.AIR_COMPRESSOR.get());

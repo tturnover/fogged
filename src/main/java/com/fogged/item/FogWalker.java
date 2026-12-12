@@ -141,6 +141,7 @@ public final class FogWalker {
     // while it is doing the work: in clean air, sheltered or under water, nothing reaches it.
     @SubscribeEvent
     static void onPlayerTick(PlayerTickEvent.Post event) {
+        assert event != null : "no event";
         Player player = event.getEntity();
         if (player.level().isClientSide) {
             return;
@@ -180,6 +181,8 @@ public final class FogWalker {
     // Writes the counted murk into its suit and starts over, looking for a moved suit in the player's slots,
     // open menu and cursor. A suit dropped on the ground loses under a second's wear.
     private static void flush(Player player, Breathed b) {
+        assert player != null && b != null : "flush without a player";
+        assert b.wear >= 0.0 : "negative wear";
         if (b.suit != null && b.wear > 0.0) {
             ItemStack target = b.suit.isEmpty() ? find(player, b.counted) : b.suit;
             if (target != null && b.counted.equals(filter(target)) && !b.counted.clogged()) {

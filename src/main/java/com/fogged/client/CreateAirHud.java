@@ -61,6 +61,8 @@ public final class CreateAirHud {
     }
 
     private static void renderIndicator(GuiGraphics g, Font font, ItemStack tank, int air) {
+        assert g != null && font != null && tank != null : "indicator without a tank";
+        assert air >= 0 : "negative air";
         // Same anchor Create uses: right of centre, near the bottom; nudged down for a fire-proof tank.
         boolean fireproof = tank.has(DataComponents.FIRE_RESISTANT);
         int x = g.guiWidth() / 2 + 90;
@@ -107,6 +109,7 @@ public final class CreateAirHud {
 
     // The backtank icon to draw: the first worn item that still has air.
     private static ItemStack displayTank(LocalPlayer player) {
+        assert player != null : "tank of no player";
         DataComponentType<?> airType = BuiltInRegistries.DATA_COMPONENT_TYPE.getOptional(BACKTANK_AIR_ID).orElse(null);
         if (airType != null) {
             for (EquipmentSlot slot : ARMOUR) {

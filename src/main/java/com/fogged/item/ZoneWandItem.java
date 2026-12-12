@@ -85,6 +85,7 @@ public class ZoneWandItem extends Item {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        assert level != null && player != null && hand != null : "use without a player";
         ItemStack stack = player.getItemInHand(hand);
         if (!allowed(player)) {
             return InteractionResultHolder.pass(stack);

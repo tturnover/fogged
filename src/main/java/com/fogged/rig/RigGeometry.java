@@ -126,6 +126,8 @@ public final class RigGeometry {
     // Bones parents first, each name's index into placed; Blockbench writes them so, a hand-edited file may
     // not. Each pass places at least one bone, so as many passes as bones is enough.
     private static List<JsonObject> parentsFirst(List<JsonObject> raw, Map<String, Integer> placed) {
+        assert raw != null && placed != null : "order of nothing";
+        assert raw.size() < 4096 : "bone count " + raw.size();
         List<JsonObject> ordered = new ArrayList<>();
         boolean progress = true;
         for (int pass = 0; pass < raw.size() && ordered.size() < raw.size() && progress; pass++) {
@@ -146,6 +148,8 @@ public final class RigGeometry {
     private static final String[] FACES = {"north", "south", "west", "east", "up", "down"};
 
     private static void cube(JsonObject c, boolean boneMirror, float boneInflate, int texW, int texH, List<Quad> out) {
+        assert c != null && out != null : "cube of nothing";
+        assert texW > 0 && texH > 0 : "texture " + texW + "x" + texH;
         Vector3f origin = vec(c, "origin", 0);
         Vector3f size = vec(c, "size", 0);
         float inflate = c.has("inflate") ? c.get("inflate").getAsFloat() : boneInflate;
@@ -261,6 +265,8 @@ public final class RigGeometry {
 
     /** Blockbench's box UV layout, sizes floored the way it floors them. */
     private static void boxUv(float u, float v, Vector3f size, boolean mirror, Map<String, float[]> out) {
+        assert size != null && out != null : "box uv of nothing";
+        assert size.x >= 0.0F && size.y >= 0.0F && size.z >= 0.0F : "negative cube size";
         float w = (float) Math.floor(size.x + 1e-7);
         float h = (float) Math.floor(size.y + 1e-7);
         float d = (float) Math.floor(size.z + 1e-7);

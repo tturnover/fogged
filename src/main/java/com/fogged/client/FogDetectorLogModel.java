@@ -60,6 +60,8 @@ public class FogDetectorLogModel extends BakedModelWrapper<BakedModel> {
     }
 
     private List<BakedQuad> retexture(List<BakedQuad> quads, ResourceLocation logId) {
+        assert quads != null && logId != null : "retexture without quads";
+        assert POLE_PLACEHOLDER != null : "no placeholder sprite";
         TextureAtlasSprite target = sprite(ResourceLocation.fromNamespaceAndPath(logId.getNamespace(), "block/" + logId.getPath()));
         List<BakedQuad> out = new ArrayList<>(quads.size());
         for (BakedQuad quad : quads) {
@@ -75,6 +77,8 @@ public class FogDetectorLogModel extends BakedModelWrapper<BakedModel> {
 
     // Remap a quad's UVs from one sprite's atlas region into another's.
     private static BakedQuad reSprite(BakedQuad quad, TextureAtlasSprite from, TextureAtlasSprite to) {
+        assert quad != null && from != null && to != null : "re-sprite of nothing";
+        assert quad.getVertices().length % 8 == 0 : "vertex data not in eights";
         int[] verts = quad.getVertices().clone();
         for (int i = 0; i < 4; i++) {
             int o = i * VERTEX_INTS + UV_OFFSET;

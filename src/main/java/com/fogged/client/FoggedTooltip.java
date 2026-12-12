@@ -161,6 +161,7 @@ public final class FoggedTooltip {
     // Our section goes above the last trailing control hint (Create's Ponder line), else the registry-id
     // line, else the end.
     private static int insertIndex(List<Component> tooltip, ResourceLocation itemId) {
+        assert tooltip != null && itemId != null : "insert without a tooltip";
         String id = itemId.toString();
         int lastHint = -1;
         int idLine = -1;
@@ -205,6 +206,7 @@ public final class FoggedTooltip {
      * whatever key it names. Cached per language: tooltips re-render every frame while hovered.
      */
     private static List<String> hintPrefixes() {
+        assert Minecraft.getInstance() != null : "no client";
         net.minecraft.client.resources.language.LanguageManager languages = Minecraft.getInstance().getLanguageManager();
         String selected = languages.getSelected();
         if (selected.equals(language)) {

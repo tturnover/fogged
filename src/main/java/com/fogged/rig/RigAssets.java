@@ -64,6 +64,8 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
 
     @Override
     protected Map<ResourceLocation, RigModel> prepare(ResourceManager manager, ProfilerFiller profiler) {
+        assert manager != null : "prepare without resources";
+        assert profiler != null : "prepare without a profiler";
         Map<ResourceLocation, RigModel> out = new HashMap<>();
         if (SOURCE != null) {
             for (ResourceLocation id : liveIds()) {
@@ -136,6 +138,7 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
     }
 
     private static RigModel load(ResourceLocation id, Source source) throws Exception {
+        assert id != null && source != null : "load without an id or source";
         JsonObject geoFile = source.json(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), GEO + id.getPath() + GEO_SUFFIX));
         if (geoFile == null) {
             throw new IOException("no geometry");
@@ -200,6 +203,8 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
     }
 
     private static Set<ResourceLocation> liveIds() {
+        assert SOURCE != null : "no source folder";
+        assert GEO_SUFFIX.startsWith(".") : "geo suffix " + GEO_SUFFIX;
         Set<ResourceLocation> ids = new TreeSet<>();
         Path assets = SOURCE.resolve("assets");
         Path geo = assets.resolve(Fogged.MODID).resolve(GEO);
@@ -216,6 +221,8 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
 
     /** Newest modification time among a model's files (the texture is the tuning's default one). */
     private static long stamp(ResourceLocation id) {
+        assert id != null : "stamp of no id";
+        assert SOURCE != null : "no source folder";
         String ns = id.getNamespace(), name = id.getPath();
         long newest = 0;
         for (String path : new String[] {GEO + name + GEO_SUFFIX, "animations/entity/" + name + ".animation.json",
@@ -234,6 +241,7 @@ public final class RigAssets extends SimplePreparableReloadListener<Map<Resource
      * model at it, so a repainted texture shows without a resource reload. Render thread.
      */
     private static RigModel withLiveTexture(RigModel model) {
+        assert model != null && model.tuning() != null : "texture of no model";
         ResourceLocation texture = model.tuning().texture();
         Path path = file(texture);
         if (!Files.isRegularFile(path)) {

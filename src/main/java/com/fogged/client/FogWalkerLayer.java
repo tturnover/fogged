@@ -138,6 +138,8 @@ public class FogWalkerLayer<T extends LivingEntity, M extends HumanoidModel<T>> 
     /** On every humanoid renderer: players of both skins, armor stands, zombies and the rest. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        assert event != null : "no event";
+        assert !event.getSkins().isEmpty() : "no player skins";
         for (PlayerSkin.Model skin : event.getSkins()) {
             EntityRenderer<?> renderer = event.getSkin(skin);
             if (renderer instanceof LivingEntityRenderer living && living.getModel() instanceof HumanoidModel) {

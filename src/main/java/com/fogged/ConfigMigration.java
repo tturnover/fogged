@@ -97,6 +97,7 @@ public final class ConfigMigration {
 
     /** Before the configs are registered: move what an older version left in them. */
     public static synchronized void run() {
+        assert Fogged.MODID != null : "no mod id";
         if (done) {
             return;
         }
@@ -236,6 +237,8 @@ public final class ConfigMigration {
      * type it no longer takes but can be converted from, into {@code strays}. True when it took any.
      */
     private static boolean collect(CommentedConfig file, ModConfigSpec spec, Map<String, Object> strays) {
+        assert file != null && spec != null && strays != null : "collect without a file or spec";
+        assert spec.getSpec() != null : "spec has no entries";
         List<List<String>> out = new ArrayList<>();
         walk(file, new ArrayList<>(), (path, value) -> {
             Object at = spec.getSpec().get(path);
@@ -258,6 +261,8 @@ public final class ConfigMigration {
 
     // Every value under `config`, depth first in file order, with its path from `at`.
     private static void walk(UnmodifiableConfig config, List<String> at, BiConsumer<List<String>, Object> leaf) {
+        assert config != null && at != null && leaf != null : "walk without a config";
+        assert MAX_NODES > 0 : "walk cap";
         java.util.ArrayDeque<java.util.Iterator<? extends UnmodifiableConfig.Entry>> entries = new java.util.ArrayDeque<>();
         java.util.ArrayDeque<List<String>> paths = new java.util.ArrayDeque<>();
         entries.push(config.entrySet().iterator());
@@ -285,6 +290,8 @@ public final class ConfigMigration {
     // Sections the strays left empty: each section's, inner ones first, so a section emptied by
     // that goes too.
     private static void prune(CommentedConfig config) {
+        assert config != null : "prune of no config";
+        assert config.entrySet() != null : "config with no entries";
         List<CommentedConfig> sections = new ArrayList<>();
         sections.add(config);
         for (int i = 0; i < sections.size() && i < MAX_NODES; i++) {
@@ -327,6 +334,8 @@ public final class ConfigMigration {
     }
 
     private static Object hexRgba(String hex) {
+        assert hex != null : "hex of nothing";
+        assert hex.length() < 64 : "hex value too long";
         String h = hex.trim().replace("#", "");
         if (h.length() == 6) {
             h = h + "FF";
@@ -354,6 +363,7 @@ public final class ConfigMigration {
 
     // The old lists as one: a block rule without "|jei" was never shown, and the silent list never was.
     private static void transforms(Map<String, Object> strays, BiConsumer<String, Object> out) {
+        assert strays != null && out != null : "transforms without strays";
         List<String> merged = new ArrayList<>();
         add(merged, strays.get("blockTransforms"), null);
         add(merged, strays.get("silentTransforms"), true);

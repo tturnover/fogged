@@ -64,6 +64,7 @@ public final class FoamParticle extends TextureSheetParticle {
 
     @Override
     public void tick() {
+        assert level != null : "particle outside a level";
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;

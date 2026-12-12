@@ -44,6 +44,8 @@ final class GroundRig {
         float heightSum;
 
         Fit(RigModel model, RigPose pose, RigState state, float maxStep, float strength, float ease) {
+            assert model != null && pose != null && state != null : "fit without a model, pose or state";
+            assert maxStep >= 0.0F && strength >= 0.0F && ease >= 0.0F : "negative tuning";
             layout = model.layout();
             g = model.geometry();
             t = model.tuning();
@@ -65,6 +67,7 @@ final class GroundRig {
     }
 
     static void apply(RigModel model, RigPose pose, RigState state, Entity entity, Vec3 origin, float bodyYaw, float dt) {
+        assert entity != null && origin != null : "ground fit without an entity";
         RigLayout layout = model.layout();
         RigGeometry g = model.geometry();
         RigTuning t = model.tuning();
@@ -95,6 +98,7 @@ final class GroundRig {
     // 1. Each contact's place, how planted it is and the ground under it, probed every frame so a lifted
     // foot comes down knowing it; smoothed as world heights, so the entity's instant step up never shows.
     private static void probeFeet(Fit f, Entity entity, Vec3 origin, Quaternionf toWorld, float dt) {
+        assert f != null && entity != null && origin != null && toWorld != null : "probe without a fit";
         RigTuning t = f.t;
         RigState state = f.state;
         float footRate = rate(t.footSmoothing(), dt);
@@ -135,6 +139,7 @@ final class GroundRig {
     // 2. The body eases toward the feet's weighted height, kept where every planted foot can still reach
     // its ground (putting a floating foot down wins); with no foot down it keeps its last lift, so a fall carries it.
     private static void liftBody(Fit f, Vec3 origin, float dt) {
+        assert f != null && origin != null : "lift without a fit";
         RigState state = f.state;
         float lift = f.weightSum > 1e-3f ? f.heightSum / f.weightSum : state.bodyLift * 16;
         float lowest = Float.NEGATIVE_INFINITY;
@@ -167,6 +172,8 @@ final class GroundRig {
 
     // The tilt bones lean to the ground's slope, and the level bones turn back by as much.
     private static void leanBody(Fit f) {
+        assert f != null && f.state != null : "lean without a fit";
+        assert f.g != null : "lean without geometry";
         RigState state = f.state;
         f.pose.solve(f.g);
         Vector3f normal = new Vector3f(-state.slopeX, 1, -state.slopeZ).normalize();
@@ -186,6 +193,7 @@ final class GroundRig {
     // 3. A planted leg bends to put its contact on the ground, within its reach bones (a pillar without
     // one slides a step at most), and a guarded foot, lifted or not, comes up out of it.
     private static void fitLeg(Fit f, int i) {
+        assert f != null && i >= 0 : "leg " + i;
         RigGeometry g = f.g;
         RigPose pose = f.pose;
         RigLayout.Leg leg = f.legs[i];
@@ -228,6 +236,8 @@ final class GroundRig {
      * straightens (it can always fold up). Measured before the body moves, which carries both alike.
      */
     private static float[] reach(RigGeometry g, RigPose pose, RigLayout.Leg leg, Vector3f contact, float maxStep) {
+        assert g != null && pose != null && leg != null && contact != null : "reach without a leg";
+        assert maxStep >= 0.0F : "negative step";
         float up, down;
         if (leg.pillar()) {
             up = down = maxStep * 16;
@@ -261,6 +271,7 @@ final class GroundRig {
      * the leg already bends in, so the contact lands on {@code target} (or as near as the leg allows).
      */
     private static void reach(RigGeometry g, RigPose pose, RigLayout.Leg leg, Vector3f target) {
+        assert g != null && pose != null && leg != null && target != null : "reach without a leg";
         Vector3f hip = pose.pivotOf(g, leg.upper());
         Vector3f knee = pose.pivotOf(g, leg.lower());
         Vector3f foot = pose.pivotOf(g, leg.contact());

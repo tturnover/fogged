@@ -14,6 +14,7 @@ public final class GpuTimer {
     double lastMs;
 
     public void begin() {
+        assert queries.length == 2 : "two queries";
         if (queries[0] == 0) {
             GL15.glGenQueries(queries);
         }

@@ -126,6 +126,8 @@ public final class AutoPilot {
     }
 
     private static void read() {
+        assert FILE != null && !FILE.isEmpty() : "autopilot without a file";
+        assert consumed >= 0 : "consumed " + consumed;
         try {
             List<String> lines = Files.readAllLines(Path.of(FILE), StandardCharsets.UTF_8);
             for (int i = consumed; i < lines.size(); i++) {
@@ -141,6 +143,8 @@ public final class AutoPilot {
     }
 
     private static void run(Minecraft mc, String line) {
+        assert mc != null && line != null : "run without a line";
+        assert !line.isBlank() : "blank autopilot line";
         String[] w = line.split("\\s+", 2);
         String arg = w.length > 1 ? w[1] : "";
         switch (w[0].toLowerCase(Locale.ROOT)) {
@@ -179,6 +183,8 @@ public final class AutoPilot {
 
     // Logs every ship room's plot box and world place, each ship surface's faces and cells, and the blocks under its faces.
     private static void logShips(Minecraft mc) {
+        assert mc != null : "no client";
+        assert AirtightSync.nearbyShips() != null : "no nearby rooms";
         for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips()) {
             Matrix4d m = SableClientCompat.plotToWorld(mc.level, r.anchor(), 1.0F);
             int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
@@ -226,6 +232,7 @@ public final class AutoPilot {
 
     // Logs the camera, the surface and the peel, and for each ship room where the camera sits in its plot.
     private static void logState(Minecraft mc) {
+        assert mc != null && mc.gameRenderer != null : "no client";
         var cam = mc.gameRenderer.getMainCamera().getPosition();
         LOGGER.info(String.format(Locale.ROOT, "[autopilot] camera %.2f %.2f %.2f yaw %.1f pitch %.1f; surface %.2f; peel rooms %d inside %s",
                 cam.x, cam.y, cam.z, mc.player.getYRot(), mc.player.getXRot(), MurkField.openSurface(mc.level),

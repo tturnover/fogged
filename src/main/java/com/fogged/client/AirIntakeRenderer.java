@@ -81,6 +81,7 @@ public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntak
     // Turned as the blockstate turns the model (ModBlockStateProvider#airIntake), about y for the hood and
     // by 180 about x for a frame feeding up, then by the element's own turn about its origin.
     private static void orient(PoseStack pose, Direction feeds, boolean vertical, AirIntakeShapes.Plane plane) {
+        assert pose != null && feeds != null && plane != null : "orient without a pose";
         pose.translate(0.5F, 0.5F, 0.5F);
         if (vertical) {
             if (feeds == Direction.UP) {

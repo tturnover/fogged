@@ -43,6 +43,7 @@ public final class RigGameplay {
      * {@code rigs/<name>.json}; 0 leaves turning to vanilla. Read once per model.
      */
     public static float maxTurnPerTick(String name) {
+        assert name != null && !name.isEmpty() : "turn of no rig";
         return MAX_TURN.computeIfAbsent(name, n -> {
             String path = "assets/" + Fogged.MODID + "/rigs/" + n + ".json";
             try (Reader reader = open(path)) {
@@ -64,6 +65,8 @@ public final class RigGameplay {
 
     /** The actions in {@code fogged:<name>}'s animation file, in its order. Read fresh, so a new export shows. */
     public static List<String> actions(String name) {
+        assert name != null && !name.isEmpty() : "actions of no rig";
+        assert MOVEMENT != null : "no movement names";
         List<String> actions = new ArrayList<>();
         String path = "assets/" + Fogged.MODID + "/animations/entity/" + name + ".animation.json";
         String prefix = "animation." + name + ".";

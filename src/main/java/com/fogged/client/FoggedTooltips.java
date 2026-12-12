@@ -27,6 +27,8 @@ public final class FoggedTooltips {
     // full tooltip -- summary, Ponder hint, advanced lines -- exists, so we can slot in above the Ponder.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onTooltip(ItemTooltipEvent event) {
+        assert event != null : "no event";
+        assert event.getToolTip() != null : "no tooltip list";
         ItemStack stack = event.getItemStack();
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
 
