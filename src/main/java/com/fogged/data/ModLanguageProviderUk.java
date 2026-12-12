@@ -159,6 +159,7 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.tooltip.fog_walker.behaviour3", "_Вставляє_ фільтр, виймаючи той, що всередині. Годиться будь-який _фільтр забору_, крім заборонених у налаштуваннях.");
         add("fogged.tooltip.fog_walker.condition4", "ПКМ порожньою рукою по ньому");
         add("fogged.tooltip.fog_walker.behaviour4", "_Виймає фільтр_ таким забрудненим, яким він є.");
+        add("fogged.tooltip.filter.polluted_name", "%s (забруднено)");
         add("fogged.tooltip.filter.polluted", "Каламуті: %s / %s");
         add("fogged.tooltip.filter.summary", "_Фільтр_, що тримає _каламуть_. Виперіть його, і він знову _очиститься_.");
         add("fogged.tooltip.filter.condition1", "Коли мокне у воді");

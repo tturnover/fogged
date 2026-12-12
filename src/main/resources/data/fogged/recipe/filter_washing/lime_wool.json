@@ -8,7 +8,10 @@
   "type": "create:mixing",
   "ingredients": [
     {
-      "item": "minecraft:lime_wool"
+      "type": "fogged:polluted",
+      "base": {
+        "item": "minecraft:lime_wool"
+      }
     },
     {
       "type": "neoforge:single",

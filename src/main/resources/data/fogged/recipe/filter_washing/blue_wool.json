@@ -8,7 +8,10 @@
   "type": "create:mixing",
   "ingredients": [
     {
-      "item": "minecraft:blue_wool"
+      "type": "fogged:polluted",
+      "base": {
+        "item": "minecraft:blue_wool"
+      }
     },
     {
       "type": "neoforge:single",

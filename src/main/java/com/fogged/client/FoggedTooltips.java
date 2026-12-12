@@ -74,10 +74,13 @@ public final class FoggedTooltips {
 
     private FoggedTooltips() {}
 
-    // A polluted filter: the murk it holds (advanced tooltips only, as vanilla shows durability), and how to wash it.
+    // A polluted filter: named so, the murk it holds (advanced tooltips only, as vanilla shows durability), and how to wash it.
     private static void addFilterLines(ItemTooltipEvent event, ItemStack stack, ResourceLocation id, int polluted) {
         assert polluted > 0 && polluted <= ModDataComponents.MAX_POLLUTION : "pollution step " + polluted;
         List<Component> lines = event.getToolTip();
+        if (!lines.isEmpty()) {
+            lines.set(0, Component.translatable("fogged.tooltip.filter.polluted_name", lines.get(0)));
+        }
         int capacity = AirConfig.filterCapacity(stack);
         if (event.getFlags().isAdvanced() && capacity > 0) {
             int held = Math.round((float) polluted / ModDataComponents.MAX_POLLUTION * capacity);

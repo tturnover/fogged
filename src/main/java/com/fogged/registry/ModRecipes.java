@@ -45,8 +45,18 @@ public final class ModRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, MurkSequenceRecipe.Serializer> MURK_SEQUENCE_SERIALIZER =
             SERIALIZERS.register("murk_sequence", id -> new MurkSequenceRecipe.Serializer());
 
+    public static final DeferredRegister<net.neoforged.neoforge.common.crafting.IngredientType<?>> INGREDIENT_TYPES =
+            DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.INGREDIENT_TYPES, Fogged.MODID);
+
+    /** {@code "type": "fogged:polluted"}: a filter holding murk (see {@link com.fogged.murk.PollutedIngredient}). */
+    public static final DeferredHolder<net.neoforged.neoforge.common.crafting.IngredientType<?>,
+            net.neoforged.neoforge.common.crafting.IngredientType<com.fogged.murk.PollutedIngredient>> POLLUTED_INGREDIENT =
+            INGREDIENT_TYPES.register("polluted", () -> new net.neoforged.neoforge.common.crafting.IngredientType<>(
+                    com.fogged.murk.PollutedIngredient.CODEC, com.fogged.murk.PollutedIngredient.STREAM_CODEC));
+
     public static void register(IEventBus modEventBus) {
         TYPES.register(modEventBus);
         SERIALIZERS.register(modEventBus);
+        INGREDIENT_TYPES.register(modEventBus);
     }
 }

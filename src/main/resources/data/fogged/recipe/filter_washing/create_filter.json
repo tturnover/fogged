@@ -8,7 +8,10 @@
   "type": "create:mixing",
   "ingredients": [
     {
-      "item": "create:filter"
+      "type": "fogged:polluted",
+      "base": {
+        "item": "create:filter"
+      }
     },
     {
       "type": "neoforge:single",
