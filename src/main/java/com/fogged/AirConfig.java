@@ -167,8 +167,8 @@ public final class AirConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> INTAKE_FILTERS = COMMON
             .comment("What an air intake takes as a filter, and how much it holds: each entry an item id or,",
                     "with a leading '#', an item tag, then '=' and its capacity -- the blocks of murk it cleans",
-                    "out of the air before it is clogged and must be changed. 0 = never clogs. Only items that",
-                    "place a full block count, whatever is listed. The first entry that matches wins. The",
+                    "out of the air before it is clogged and must be changed. 0 = never clogs. Any item with a",
+                    "texture of its own counts (no chests, beds or shields). The first entry that matches wins. The",
                     "air a compressor draws is shared among its intakes by their flow; an intake drawing",
                     "clean air out of the murk pollutes no filter.",
                     "Example: intakeFilters = [\"#minecraft:wool=2000\", \"minecraft:sponge=8000\"]")
@@ -216,7 +216,7 @@ public final class AirConfig {
 
     /**
      * The capacity of {@code stack} as an intake filter, in blocks of murk ({@link #INTAKE_FILTERS}): 0
-     * for one that never clogs, -1 when it is no filter at all -- not listed, or not a full block.
+     * for one that never clogs, -1 when it is no filter at all.
      */
     public static int filterCapacity(net.minecraft.world.item.ItemStack stack) {
         return stack.isEmpty() ? -1 : filterCapacity(stack.getItem());
@@ -225,10 +225,12 @@ public final class AirConfig {
     /** {@link #filterCapacity(net.minecraft.world.item.ItemStack)} for an item, without making a stack. */
     @SuppressWarnings("deprecation") // builtInRegistryHolder is the allocation-free tag test for an item
     public static int filterCapacity(net.minecraft.world.item.Item item) {
-        if (!(item instanceof net.minecraft.world.item.BlockItem block)
-                || !block.getBlock().defaultBlockState().isCollisionShapeFullBlock(
-                        net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) {
+        if (item == null || item == net.minecraft.world.item.Items.AIR) {
             return -1;
+        }
+        if (item instanceof net.minecraft.world.item.BlockItem block && block.getBlock().defaultBlockState()
+                .getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+            return -1; // drawn by a renderer of its own (a chest, a bed, a banner): no texture to show
         }
         List<? extends String> raw = INTAKE_FILTERS.get();
         if (raw != cachedFilterList) {

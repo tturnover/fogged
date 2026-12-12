@@ -1,7 +1,5 @@
 package com.fogged.client;
 
-import com.fogged.Config;
-import com.fogged.AirConfig;
 
 import com.fogged.block.AirCompressorIntakeBlock;
 import com.fogged.block.AirCompressorIntakeBlockEntity;
@@ -10,22 +8,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * Draws an air intake's filter: the plane behind its mesh (AirIntakeShapes#HOOD_PLANE / FRAME_PLANE),
- * in the fitted block's own texture -- any full block the config lists can be a filter -- shaded toward
- * the murk's own colour as it fills with it (Config#filterPollutionColor).
+ * in the fitted filter's own texture, as FilterTexture draws every filter.
  */
 public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntakeBlockEntity> {
 
@@ -37,44 +31,30 @@ public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntak
             int packedLight, int packedOverlay) {
         ItemStack filter = be.filter();
         BlockState state = be.getBlockState();
-        if (filter.isEmpty() || !(filter.getItem() instanceof BlockItem item)
-                || !state.getValue(AirCompressorIntakeBlock.FILTERED)) {
+        if (filter.isEmpty() || !state.getValue(AirCompressorIntakeBlock.FILTERED)) {
             return;
         }
-        TextureAtlasSprite sprite = Minecraft.getInstance().getBlockRenderer()
-                .getBlockModel(item.getBlock().defaultBlockState()).getParticleIcon(ModelData.EMPTY);
+        TextureAtlasSprite sprite = FilterTexture.sprite(filter);
+        if (sprite == null) {
+            return;
+        }
         Direction feeds = state.getValue(AirCompressorIntakeBlock.FACING);
         boolean vertical = feeds.getAxis() == Direction.Axis.Y;
         AirIntakeShapes.Plane plane = vertical ? AirIntakeShapes.FRAME_PLANE : AirIntakeShapes.HOOD_PLANE;
-
-        // White when clean, all the way to the grime colour clogged.
-        float t = (float) be.worn();
-        int grime = AirConfig.filterPollutionColor();
-        int r = (int) (255 + (((grime >> 16) & 0xFF) - 255) * t);
-        int g = (int) (255 + (((grime >> 8) & 0xFF) - 255) * t);
-        int b = (int) (255 + ((grime & 0xFF) - 255) * t);
+        int color = FilterTexture.tint((float) be.worn());
 
         pose.pushPose();
         orient(pose, feeds, vertical, plane);
         float[] f = plane.from();
         float[] to = plane.to();
-        float[] uv = plane.uv();
-        float x0 = f[0] / 16, y0 = f[1] / 16, z0 = f[2] / 16, x1 = to[0] / 16, y1 = to[1] / 16, z1 = to[2] / 16;
-        float u0 = sprite.getU(uv[0] / 16), v0 = sprite.getV(uv[1] / 16);
-        float u1 = sprite.getU(uv[2] / 16), v1 = sprite.getV(uv[3] / 16);
         VertexConsumer vc = buffers.getBuffer(RenderType.cutout());
-        PoseStack.Pose last = pose.last();
         // Corners counter-clockwise as seen from the face's side, as the game bakes model faces.
         if (plane.face() == Direction.UP) {
-            vertex(vc, last, x0, y1, z0, u0, v0, r, g, b, packedLight, packedOverlay, 0, 1, 0);
-            vertex(vc, last, x0, y1, z1, u0, v1, r, g, b, packedLight, packedOverlay, 0, 1, 0);
-            vertex(vc, last, x1, y1, z1, u1, v1, r, g, b, packedLight, packedOverlay, 0, 1, 0);
-            vertex(vc, last, x1, y1, z0, u1, v0, r, g, b, packedLight, packedOverlay, 0, 1, 0);
+            quad(f[0], to[1], f[2], f[0], to[1], to[2], to[0], to[1], to[2], to[0], to[1], f[2]);
+            FilterTexture.tiled(vc, pose.last(), QUAD, sprite, color, packedLight, packedOverlay, 0, 1, 0);
         } else { // NORTH
-            vertex(vc, last, x1, y1, z0, u0, v0, r, g, b, packedLight, packedOverlay, 0, 0, -1);
-            vertex(vc, last, x1, y0, z0, u0, v1, r, g, b, packedLight, packedOverlay, 0, 0, -1);
-            vertex(vc, last, x0, y0, z0, u1, v1, r, g, b, packedLight, packedOverlay, 0, 0, -1);
-            vertex(vc, last, x0, y1, z0, u1, v0, r, g, b, packedLight, packedOverlay, 0, 0, -1);
+            quad(to[0], to[1], f[2], to[0], f[1], f[2], f[0], f[1], f[2], f[0], to[1], f[2]);
+            FilterTexture.tiled(vc, pose.last(), QUAD, sprite, color, packedLight, packedOverlay, 0, 0, -1);
         }
         pose.popPose();
     }
@@ -106,9 +86,11 @@ public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntak
         pose.translate(-o[0] / 16, -o[1] / 16, -o[2] / 16);
     }
 
-    private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float u, float v,
-            int r, int g, int b, int light, int overlay, float nx, float ny, float nz) {
-        vc.addVertex(pose, x, y, z).setColor(r, g, b, 255).setUv(u, v).setOverlay(overlay).setLight(light)
-                .setNormal(pose, nx, ny, nz);
+    // The face's corners, in model pixels, render thread only.
+    private static final float[] QUAD = new float[12];
+
+    private static void quad(float... corners) {
+        assert corners.length == 12 : "a quad has four corners";
+        System.arraycopy(corners, 0, QUAD, 0, 12);
     }
 }

@@ -1,7 +1,5 @@
 package com.fogged.client;
 
-import com.fogged.Config;
-import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.item.FogWalker;
 
@@ -12,7 +10,6 @@ import com.fogged.client.FogWalkerModels.Quad;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -27,10 +24,8 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * Draws what the vanilla armour layer doesn't: the helmet (on the head or hung at the side), the canister,
@@ -57,19 +52,8 @@ public class FogWalkerLayer<T extends LivingEntity, M extends HumanoidModel<T>> 
             return;
         }
         SuitFilter filter = FogWalker.filter(suit);
-        TextureAtlasSprite sprite = null;
-        int tint = 0xFFFFFFFF;
-        if (filter != null && filter.stack().getItem() instanceof BlockItem block) {
-            sprite = Minecraft.getInstance().getBlockRenderer()
-                    .getBlockModel(block.getBlock().defaultBlockState()).getParticleIcon(ModelData.EMPTY);
-            // White when clean, all the way to the grime colour clogged.
-            float t = filter.worn();
-            int grime = AirConfig.filterPollutionColor();
-            int r = (int) (255 + (((grime >> 16) & 0xFF) - 255) * t);
-            int g = (int) (255 + (((grime >> 8) & 0xFF) - 255) * t);
-            int b = (int) (255 + ((grime & 0xFF) - 255) * t);
-            tint = 0xFF000000 | (r << 16) | (g << 8) | b;
-        }
+        TextureAtlasSprite sprite = filter == null ? null : FilterTexture.sprite(filter.stack());
+        int tint = filter == null ? 0xFFFFFFFF : FilterTexture.tint(filter.worn());
 
         // One pass per buffer, each fetched right before it is filled: asking for a second one closes the
         // first. The filter's faces only while one is fitted; the rest of the bellows always.
@@ -105,14 +89,15 @@ public class FogWalkerLayer<T extends LivingEntity, M extends HumanoidModel<T>> 
                     continue;
                 }
                 float[] p = q.positions();
+                if (filterPass && sprite != null) {
+                    FilterTexture.tiled(vc, last, p, sprite, color, light, OverlayTexture.NO_OVERLAY,
+                            q.normal().x, q.normal().y, q.normal().z);
+                    continue;
+                }
                 float[] uv = q.uvs();
                 for (int k = 0; k < 4; k++) {
                     float u = uv[k * 2];
                     float v = uv[k * 2 + 1];
-                    if (sprite != null) {
-                        u = sprite.getU(u);
-                        v = sprite.getV(v);
-                    }
                     vc.addVertex(last, p[k * 3] / 16.0F, p[k * 3 + 1] / 16.0F, p[k * 3 + 2] / 16.0F)
                             .setColor(color)
                             .setUv(u, v)
