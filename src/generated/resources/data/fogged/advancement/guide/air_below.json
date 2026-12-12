@@ -1,0 +1,30 @@
+{
+  "parent": "fogged:guide/root",
+  "criteria": {
+    "met": {
+      "conditions": {
+        "mechanic": "air_below"
+      },
+      "trigger": "fogged:met"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "translate": "advancements.fogged.air_below.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "fogged:air_compressor"
+    },
+    "title": {
+      "translate": "advancements.fogged.air_below.title"
+    }
+  },
+  "requirements": [
+    [
+      "met"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

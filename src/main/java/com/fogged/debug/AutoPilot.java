@@ -171,6 +171,8 @@ public final class AutoPilot {
             case "foamdump" -> foamDump(mc, arg);
             case "use" -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey()); // one right-click, next tick
             case "sneak" -> mc.options.keyShift.setDown(arg.trim().equalsIgnoreCase("on"));
+            case "advancements" -> mc.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(
+                    mc.player.connection.getAdvancements()));
             case "quit" -> mc.stop();
             default -> LOGGER.warn("[autopilot] unknown: {}", line);
         }

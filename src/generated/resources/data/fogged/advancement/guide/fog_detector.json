@@ -1,0 +1,35 @@
+{
+  "parent": "fogged:guide/root",
+  "criteria": {
+    "placed": {
+      "conditions": {
+        "location": [
+          {
+            "block": "fogged:fog_detector",
+            "condition": "minecraft:block_state_property"
+          }
+        ]
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "translate": "advancements.fogged.fog_detector.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "fogged:fog_detector"
+    },
+    "title": {
+      "translate": "advancements.fogged.fog_detector.title"
+    }
+  },
+  "requirements": [
+    [
+      "placed"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

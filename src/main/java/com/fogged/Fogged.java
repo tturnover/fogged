@@ -50,6 +50,7 @@ public class Fogged {
         ModEntities.register(modEventBus);
         ModParticles.register(modEventBus);
         ModRecipes.register(modEventBus);
+        com.fogged.registry.ModTriggers.register(modEventBus);
         FoggedDatapacks.register(modEventBus);
         modEventBus.addListener(AirtightDebug::registerPayloads);
         modEventBus.addListener(AirtightSync::registerPayloads);

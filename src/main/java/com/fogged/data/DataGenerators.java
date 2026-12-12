@@ -48,6 +48,8 @@ public final class DataGenerators {
                 List.of(new LootTableProvider.SubProviderEntry(ModBlockLoot::new, LootContextParamSets.BLOCK)),
                 lookup));
         generator.addProvider(event.includeServer(), new ModRecipeProvider(output, lookup));
+        generator.addProvider(event.includeServer(), new net.neoforged.neoforge.common.data.AdvancementProvider(
+                output, lookup, exFileHelper, java.util.List.of(new ModAdvancements())));
     }
 
     private DataGenerators() {}

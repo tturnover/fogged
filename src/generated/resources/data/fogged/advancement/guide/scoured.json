@@ -1,0 +1,30 @@
+{
+  "parent": "fogged:guide/root",
+  "criteria": {
+    "met": {
+      "conditions": {
+        "mechanic": "scoured"
+      },
+      "trigger": "fogged:met"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "translate": "advancements.fogged.scoured.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:dead_bush"
+    },
+    "title": {
+      "translate": "advancements.fogged.scoured.title"
+    }
+  },
+  "requirements": [
+    [
+      "met"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

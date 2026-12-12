@@ -1,0 +1,30 @@
+{
+  "parent": "fogged:guide/filtered",
+  "criteria": {
+    "met": {
+      "conditions": {
+        "mechanic": "clogged"
+      },
+      "trigger": "fogged:met"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "translate": "advancements.fogged.clogged.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:gray_wool"
+    },
+    "title": {
+      "translate": "advancements.fogged.clogged.title"
+    }
+  },
+  "requirements": [
+    [
+      "met"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

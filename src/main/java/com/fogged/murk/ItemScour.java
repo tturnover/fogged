@@ -101,6 +101,9 @@ public final class ItemScour {
         int remainder = stack.getCount() - uses * conversion.takes();
         int made = uses * conversion.gives();
 
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            com.fogged.guide.MurkGuide.scoured(server, item.position());
+        }
         int max = Math.max(1, new ItemStack(conversion.to()).getMaxStackSize());
         if (remainder > 0) {
             item.setItem(new ItemStack(stack.getItem(), remainder));
