@@ -36,6 +36,17 @@ public final class AirPocketTests {
     private static final long MIDNIGHT = 18000L;
     private static final long LATE_EVENING = 14000L; // three quarters of the way up from noon
 
+    // The two rooms and what the midnight check hands to the evening one.
+    private static final class Rooms {
+        ServerLevel level;
+        ServerPlayer player;
+        int yb;
+        BlockPos bellTop;
+        BlockPos boxMid;
+        double bellLine;
+        double bellFull;
+    }
+
     @GameTest(template = "empty", timeoutTicks = 800)
     public static void murkTrapsAirAndLetsItGo(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -46,11 +57,38 @@ public final class AirPocketTests {
         level.setDayTime(NOON);
         double noonSurface = MurkField.openSurface(level);
         BlockPos base = helper.absolutePos(BlockPos.ZERO);
-        // Interiors start just over the noon surface, so nothing is under it yet.
-        int yb = Mth.floor(noonSurface) + 1;
+        Rooms t = new Rooms();
+        t.level = level;
+        t.yb = Mth.floor(noonSurface) + 1; // interiors start just over the noon surface, so nothing is under it yet
+        BlockPos bell = new BlockPos(base.getX() + 3, t.yb, base.getZ() + 3);
+        BlockPos box = new BlockPos(base.getX() + 11, t.yb - 1, base.getZ() + 3);
+        buildBellAndBox(level, bell, box);
+        // The search runs about players, so one stands by.
+        // Deprecated for removal with no replacement in 1.21.1 that gives a ServerPlayer in the level.
+        @SuppressWarnings("removal")
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.CREATIVE);
+        player.moveTo(base.getX() + 8.5, t.yb + 6.0, base.getZ() + 5.5);
+        t.player = player;
+        t.bellTop = bell.offset(2, 3, 2); // highest air cell, under the roof's middle
+        t.boxMid = box.offset(2, 2, 2);
+        helper.startSequence()
+                // Long enough for the sweep to have seen every chunk about the player at noon.
+                .thenExecuteAfter(60, () -> {
+                    check(AirPockets.at(level, t.bellTop) == null, "a pocket before the surface rose");
+                    level.setDayTime(MIDNIGHT);
+                })
+                .thenExecuteAfter(160, () -> atMidnight(t))
+                .thenExecuteAfter(20, () -> inLateEvening(t))
+                .thenExecuteAfter(20, () -> {
+                    check(AirPockets.at(level, t.bellTop) == null, "the bell kept its pocket after the surface fell");
+                    check(AirPockets.at(level, t.boxMid) == null, "the box kept its pocket after the surface fell");
+                })
+                .thenSucceed();
+    }
 
-        // Diving bell: a 3x3 room four high, walled and roofed, open underneath.
-        BlockPos bell = new BlockPos(base.getX() + 3, yb, base.getZ() + 3);
+    // A diving bell (3x3 room four high, open underneath) and a sealed 3x3x3 box, in stone.
+    private static void buildBellAndBox(ServerLevel level, BlockPos bell, BlockPos box) {
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
                 for (int y = 0; y <= 4; y++) {
@@ -58,95 +96,64 @@ public final class AirPocketTests {
                     if (wall || y == 4) {
                         level.setBlock(bell.offset(x, y, z), Blocks.STONE.defaultBlockState(), 3);
                     }
-                }
-            }
-        }
-        // Sealed box: a 3x3x3 room shut on every side.
-        BlockPos box = new BlockPos(base.getX() + 11, yb - 1, base.getZ() + 3);
-        for (int x = 0; x < 5; x++) {
-            for (int z = 0; z < 5; z++) {
-                for (int y = 0; y < 5; y++) {
-                    boolean shell = x == 0 || x == 4 || z == 0 || z == 4 || y == 0 || y == 4;
-                    if (shell) {
+                    if (wall || y == 0 || y == 4) {
                         level.setBlock(box.offset(x, y, z), Blocks.STONE.defaultBlockState(), 3);
                     }
                 }
             }
         }
+    }
 
-        // The search runs about players, so one stands by.
-        // Deprecated for removal with no replacement in 1.21.1 that gives a ServerPlayer in the level.
-        @SuppressWarnings("removal")
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.CREATIVE);
-        player.moveTo(base.getX() + 8.5, yb + 6.0, base.getZ() + 5.5);
+    // The bell holds squeezed air above its lip, the box full sealed air; then part of the way back down.
+    private static void atMidnight(Rooms t) {
+        double surface = MurkField.openSurface(t.level);
+        check(surface > t.yb + 4, "the midnight surface (" + surface + ") is not over the bell");
 
-        BlockPos bellTop = bell.offset(2, 3, 2); // highest air cell, under the roof's middle
-        double[] bellLine = new double[1];
-        double[] bellFull = new double[1];
-        BlockPos boxMid = box.offset(2, 2, 2);
+        AirBody p = AirPockets.at(t.level, t.bellTop);
+        check(p != null, "no pocket in the diving bell");
+        check(!p.sealed(), "the bell's pocket has no lip");
+        check(Math.abs(p.lip() - t.yb) < 1.0e-6,
+                "bell lip " + p.lip() + ", expected the bottom of its room " + t.yb);
+        check(p.cells().size() == 36, "bell pocket holds " + p.cells().size() + " cells, not 36");
+        check(p.line() > t.yb && p.line() < t.yb + 4,
+                "bell air line " + p.line() + " not inside the room " + t.yb + ".." + (t.yb + 4));
+        double full = p.fullness();
+        double floor = AirPockets.MIN_VOLUME;
+        check(full >= floor - 1.0e-6 && full < 1.0,
+                "bell squeezed to " + full + ", expected below 1 and not under " + floor);
+        Vec3 above = new Vec3(t.bellTop.getX() + 0.5, p.line() + 0.2, t.bellTop.getZ() + 0.5);
+        Vec3 below = new Vec3(t.bellTop.getX() + 0.5, p.line() - 0.2, t.bellTop.getZ() + 0.5);
+        check(AirPockets.isBreathable(t.level, above), "no air just over the bell's line");
+        check(!AirPockets.isBreathable(t.level, below), "air just under the bell's line");
 
-        helper.startSequence()
-                // Long enough for the sweep to have seen every chunk about the player at noon.
-                .thenExecuteAfter(60, () -> {
-                    check(AirPockets.at(level, bellTop) == null, "a pocket before the surface rose");
-                    level.setDayTime(MIDNIGHT);
-                })
-                .thenExecuteAfter(160, () -> {
-                    double surface = MurkField.openSurface(level);
-                    check(surface > yb + 4, "the midnight surface (" + surface + ") is not over the bell");
+        AirBody q = AirPockets.at(t.level, t.boxMid);
+        check(q != null, "no pocket in the sealed box (box chunk " + new net.minecraft.world.level.ChunkPos(t.boxMid)
+                + ", player chunk " + t.player.chunkPosition() + ", simulation distance "
+                + t.level.getServer().getPlayerList().getSimulationDistance() + ")");
+        check(q.sealed(), "the sealed box's pocket has a lip");
+        check(Math.abs(q.fullness() - 1.0) < 1.0e-6, "sealed box squeezed to " + q.fullness());
 
-                    AirBody p = AirPockets.at(level, bellTop);
-                    check(p != null, "no pocket in the diving bell");
-                    check(!p.sealed(), "the bell's pocket has no lip");
-                    check(Math.abs(p.lip() - yb) < 1.0e-6,
-                            "bell lip " + p.lip() + ", expected the bottom of its room " + yb);
-                    check(p.cells().size() == 36, "bell pocket holds " + p.cells().size() + " cells, not 36");
-                    check(p.line() > yb && p.line() < yb + 4,
-                            "bell air line " + p.line() + " not inside the room " + yb + ".." + (yb + 4));
-                    double full = p.fullness();
-                    double floor = AirPockets.MIN_VOLUME;
-                    check(full >= floor - 1.0e-6 && full < 1.0,
-                            "bell squeezed to " + full + ", expected below 1 and not under " + floor);
-                    Vec3 above = new Vec3(bellTop.getX() + 0.5, p.line() + 0.2, bellTop.getZ() + 0.5);
-                    Vec3 below = new Vec3(bellTop.getX() + 0.5, p.line() - 0.2, bellTop.getZ() + 0.5);
-                    check(AirPockets.isBreathable(level, above), "no air just over the bell's line");
-                    check(!AirPockets.isBreathable(level, below), "air just under the bell's line");
+        t.level.getServer().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                String.format("[AirPocketTests] surface %.2f; bell lip %.2f line %.3f air %.2f full %.3f;"
+                        + " box line %.2f full %.3f", surface, p.lip(), p.line(), p.air(), full,
+                        q.line(), q.fullness())));
+        t.bellLine = p.line();
+        t.bellFull = full;
+        t.level.setDayTime(LATE_EVENING);
+    }
 
-                    AirBody q = AirPockets.at(level, boxMid);
-                    check(q != null, "no pocket in the sealed box (box chunk " + new net.minecraft.world.level.ChunkPos(boxMid)
-                            + ", player chunk " + player.chunkPosition() + ", simulation distance "
-                            + level.getServer().getPlayerList().getSimulationDistance() + ")");
-                    check(q.sealed(), "the sealed box's pocket has a lip");
-                    check(Math.abs(q.fullness() - 1.0) < 1.0e-6, "sealed box squeezed to " + q.fullness());
-
-                    helper.getLevel().getServer().sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                            String.format("[AirPocketTests] surface %.2f; bell lip %.2f line %.3f air %.2f full %.3f;"
-                                    + " box line %.2f full %.3f", surface, p.lip(), p.line(), p.air(), full,
-                                    q.line(), q.fullness())));
-                    bellLine[0] = p.line();
-                    bellFull[0] = full;
-                    // Part of the way back down, the lip still under: the squeezed air must not spread
-                    // back out.
-                    level.setDayTime(LATE_EVENING);
-                })
-                .thenExecuteAfter(20, () -> {
-                    double surface = MurkField.openSurface(level);
-                    check(surface > yb && surface < bellLine[0] + 6.0,
-                            "the evening surface (" + surface + ") is not between the bell's lip and its midnight depth");
-                    AirBody p = AirPockets.at(level, bellTop);
-                    check(p != null, "the bell lost its pocket with its lip still under");
-                    check(p.line() >= bellLine[0] - 1.0e-6,
-                            "the bell's air spread back out as the surface fell: line " + bellLine[0] + " -> " + p.line());
-                    check(p.fullness() <= bellFull[0] + 1.0e-6,
-                            "the bell's air grew as the surface fell: " + bellFull[0] + " -> " + p.fullness());
-                    level.setDayTime(NOON);
-                })
-                .thenExecuteAfter(20, () -> {
-                    check(AirPockets.at(level, bellTop) == null, "the bell kept its pocket after the surface fell");
-                    check(AirPockets.at(level, boxMid) == null, "the box kept its pocket after the surface fell");
-                })
-                .thenSucceed();
+    // Its lip still under, the squeezed air must not spread back out; then back to noon.
+    private static void inLateEvening(Rooms t) {
+        double surface = MurkField.openSurface(t.level);
+        check(surface > t.yb && surface < t.bellLine + 6.0,
+                "the evening surface (" + surface + ") is not between the bell's lip and its midnight depth");
+        AirBody p = AirPockets.at(t.level, t.bellTop);
+        check(p != null, "the bell lost its pocket with its lip still under");
+        check(p.line() >= t.bellLine - 1.0e-6,
+                "the bell's air spread back out as the surface fell: line " + t.bellLine + " -> " + p.line());
+        check(p.fullness() <= t.bellFull + 1.0e-6,
+                "the bell's air grew as the surface fell: " + t.bellFull + " -> " + p.fullness());
+        t.level.setDayTime(NOON);
     }
 
     /**
