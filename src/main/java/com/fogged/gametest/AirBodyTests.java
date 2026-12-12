@@ -8,7 +8,7 @@ import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.block.AirCompressorBlock;
 import com.fogged.block.AirCompressorBlockEntity;
-import com.fogged.block.AirCompressorCore;
+import com.fogged.block.CompressorState;
 import com.fogged.block.AirCompressorIntakeBlock;
 import com.fogged.registry.ModBlocks;
 
@@ -134,7 +134,7 @@ public final class AirBodyTests {
         check(p.cells().size() == 27, "the room's body holds " + p.cells().size() + " cells, not 27");
         check(p.fullness() > 0.999, "the room filled only to " + p.fullness());
         check(AirPockets.isBreathable(r.level, Vec3.atCenterOf(r.o.offset(2, 1, 2))), "no air at the room's floor");
-        check(state(r.level, r.compressor) == AirCompressorCore.State.SEALED,
+        check(state(r.level, r.compressor) == CompressorState.SEALED,
                 "a full room's compressor says " + state(r.level, r.compressor));
         r.held = p.air();
         r.powered = false;
@@ -146,7 +146,7 @@ public final class AirBodyTests {
         check(p != null, "the room lost its body with the power cut");
         check(Math.abs(p.air() - r.held) < 1.0e-6, "the room's air went from " + r.held + " to "
                 + p.air() + " with the power cut");
-        check(state(r.level, r.compressor) == AirCompressorCore.State.OFF,
+        check(state(r.level, r.compressor) == CompressorState.OFF,
                 "an unpowered compressor says " + state(r.level, r.compressor));
         r.level.setBlock(r.door, Blocks.AIR.defaultBlockState(), 3);
         r.powered = true;
@@ -160,7 +160,7 @@ public final class AirBodyTests {
         check(Math.abs(p.lip() - r.lip) < 1.0e-6, "lip " + p.lip() + ", expected the door's top " + r.lip);
         check(p.air() < r.held && p.air() > r.held - 9.0, "half a second after the door opened the air is "
                 + p.air() + " of " + r.held + ": it should be going, a little at a time");
-        check(state(r.level, r.compressor) == AirCompressorCore.State.LEAK,
+        check(state(r.level, r.compressor) == CompressorState.LEAK,
                 "a leaking room's compressor says " + state(r.level, r.compressor));
     }
 
@@ -173,7 +173,7 @@ public final class AirBodyTests {
                 + " cells with the door open, not the 18 over its top");
         check(Math.abs(p.line() - r.lip) < 1.0e-6, "the line is at " + p.line() + ", not the door's top " + r.lip);
         check(AirPockets.at(r.level, r.o.offset(2, 1, 2)) == null, "the floor under the door's top kept its air");
-        check(state(r.level, r.compressor) == AirCompressorCore.State.SEALED,
+        check(state(r.level, r.compressor) == CompressorState.SEALED,
                 "a compressor that cannot push the air below a door says " + state(r.level, r.compressor));
         r.level.setBlock(r.door, Blocks.STONE.defaultBlockState(), 3);
     }
@@ -208,7 +208,7 @@ public final class AirBodyTests {
         }
     }
 
-    private static AirCompressorCore.State state(ServerLevel level, BlockPos pos) {
+    private static CompressorState state(ServerLevel level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof AirCompressorBlockEntity be ? be.core().state() : null;
     }
 

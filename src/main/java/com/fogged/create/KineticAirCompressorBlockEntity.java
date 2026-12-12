@@ -2,9 +2,10 @@ package com.fogged.create;
 
 import java.util.List;
 
-import com.fogged.Config;
 import com.fogged.AirConfig;
+import com.fogged.block.CompressorDrive;
 import com.fogged.block.AirCompressorCore;
+import com.fogged.block.CompressorReadout;
 import com.fogged.block.CompressorHost;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
@@ -43,7 +44,7 @@ public final class KineticAirCompressorBlockEntity extends KineticBlockEntity im
 
     // This block's shaft drives the whole unit it is in: fully while it turns at its minimum speed or
     // faster, not at all below it (or overstressed, when Create stops it).
-    private final class ShaftDrive implements AirCompressorCore.Drive {
+    private final class ShaftDrive implements CompressorDrive {
         @Override
         public float power(List<BlockPos> members) {
             return getSpeed() != 0.0F && isSpeedRequirementFulfilled() ? 1.0F : 0.0F;
@@ -57,7 +58,7 @@ public final class KineticAirCompressorBlockEntity extends KineticBlockEntity im
             List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
             lines.add(net.minecraft.network.chat.Component.translatable("create.tooltip.stressImpact")
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
-            lines.add(net.minecraft.network.chat.Component.literal(" " + AirCompressorCore.amount(unitStress()))
+            lines.add(net.minecraft.network.chat.Component.literal(" " + CompressorReadout.amount(unitStress()))
                     .append(net.minecraft.network.chat.Component.translatable("create.generic.unit.stress"))
                     .withStyle(net.minecraft.ChatFormatting.AQUA));
             if (getSpeed() != 0.0F && !isSpeedRequirementFulfilled()) {

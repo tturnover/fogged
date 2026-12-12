@@ -2,7 +2,6 @@ package com.fogged.block;
 
 import java.util.List;
 
-import com.fogged.Config;
 import com.fogged.AirConfig;
 import com.fogged.registry.ModBlockEntities;
 
@@ -73,7 +72,7 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
     }
 
     // Pays from the controller's store, for each block of air pumped.
-    private final class FeDrive implements AirCompressorCore.Drive {
+    private final class FeDrive implements CompressorDrive {
         // On while FE is offered; what it pumps is paid for block by block (filter).
         @Override
         public float power(List<BlockPos> members) {
@@ -102,7 +101,7 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
             return List.of(
                     net.minecraft.network.chat.Component.translatable("fogged.goggles.energy_usage")
                             .withStyle(net.minecraft.ChatFormatting.GRAY),
-                    net.minecraft.network.chat.Component.literal(" " + AirCompressorCore.amount(shownDraw) + "\u26A1/t")
+                    net.minecraft.network.chat.Component.literal(" " + CompressorReadout.amount(shownDraw) + "\u26A1/t")
                             .withStyle(net.minecraft.ChatFormatting.AQUA));
         }
     }

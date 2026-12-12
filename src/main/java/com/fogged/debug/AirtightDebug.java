@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.fogged.block.AirCompressorCore;
+import com.fogged.block.CompressorState;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
@@ -137,9 +137,9 @@ public final class AirtightDebug {
                 }
                 long[] leak = p.leaking() ? p.leakPath() : new long[0];
                 // Coloured as a compressor's state would be: going, full, or not full.
-                int state = (p.leaking() ? AirCompressorCore.State.LEAK
-                        : p.fullness() >= 0.999 ? AirCompressorCore.State.SEALED
-                        : AirCompressorCore.State.PRESSURIZING).ordinal();
+                int state = (p.leaking() ? CompressorState.LEAK
+                        : p.fullness() >= 0.999 ? CompressorState.SEALED
+                        : CompressorState.PRESSURIZING).ordinal();
                 int volume = p.cells().size();
                 int air = (int) Math.round(p.airVolume());
                 rooms.add(new Room(p.anchor().asLong(), state, volume, air, cells, leak));

@@ -6,6 +6,8 @@ import com.fogged.render.RoomAir;
 import java.util.Locale;
 
 import com.fogged.block.AirCompressorCore;
+import com.fogged.block.CompressorState;
+import com.fogged.block.CompressorReadout;
 import com.fogged.block.AirCompressorIntakeBlock;
 import com.fogged.block.AirCompressorIntakeBlockEntity;
 import com.fogged.block.CompressorHost;
@@ -67,7 +69,7 @@ public final class AirCompressorDisplaySources {
         @Override
         protected MutableComponent provideLine(DisplayLinkContext context, DisplayTargetStats stats) {
             Double v = value(context);
-            return v == null ? EMPTY_LINE : Component.literal(AirCompressorCore.amount(v));
+            return v == null ? EMPTY_LINE : Component.literal(CompressorReadout.amount(v));
         }
 
         @Override
@@ -148,7 +150,7 @@ public final class AirCompressorDisplaySources {
         }
 
         private static String stateKey(AirCompressorCore core) {
-            AirCompressorCore.State state = core.state();
+            CompressorState state = core.state();
             return state.name().toLowerCase(Locale.ROOT);
         }
 
