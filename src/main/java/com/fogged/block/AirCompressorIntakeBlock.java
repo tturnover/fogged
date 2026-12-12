@@ -302,7 +302,7 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
     }
 
     // Server side: keeps the intake's record of what it is fed current. Its filter cleans only taken
-    // out and washed (FilterSoak, or Create's mixer).
+    // out and washed (FilterSoak, or a Create fan washing).
     static void tick(Level level, BlockPos pos, AirCompressorIntakeBlockEntity be) {
         assert level != null && pos != null && be != null : "intake tick without its block";
         be.checkFeed(level.getGameTime());

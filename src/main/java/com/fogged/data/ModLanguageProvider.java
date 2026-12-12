@@ -165,8 +165,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.tooltip.filter.summary", "A _filter_ holding _murk_. Wash it and it _clears_ for use again.");
         add("fogged.tooltip.filter.condition1", "When soaked in water");
         add("fogged.tooltip.filter.behaviour1", "Sheds the _murk_ a little every second: _dropped in_ water, or set down with water _against a side_.");
-        add("fogged.tooltip.filter.condition2", "When mixed with water (Create)");
-        add("fogged.tooltip.filter.behaviour2", "Comes out _clean_ at once. The _water_ is given back.");
+        add("fogged.tooltip.filter.condition2", "When fan-washed (Create)");
+        add("fogged.tooltip.filter.behaviour2", "Comes out _clean_ at once. Wool comes out _white_.");
     }
 
     private void datapackTranslations() {

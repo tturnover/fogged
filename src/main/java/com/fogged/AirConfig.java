@@ -178,8 +178,8 @@ public final class AirConfig {
 
     public static final ModConfigSpec.DoubleValue FILTER_CLEAN_RATE = COMMON
             .comment("Blocks of murk a filter sheds per second soaking in water: dropped in it, or set down",
-                    "as a block with water against a side. Create's mixer washes one at once, with water it",
-                    "gives back. 0 = only the mixer cleans filters.")
+                    "as a block with water against a side. A Create fan washing through water cleans one at once",
+                    "(wool comes out white, as Create washes wool). 0 = only the fan cleans filters.")
             .defineInRange("intakeFilterCleanRate", 5.0, 0.0, 100_000.0);
 
     /**

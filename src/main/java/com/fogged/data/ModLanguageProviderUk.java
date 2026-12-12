@@ -164,8 +164,8 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.tooltip.filter.summary", "_Фільтр_, що тримає _каламуть_. Виперіть його, і він знову _очиститься_.");
         add("fogged.tooltip.filter.condition1", "Коли мокне у воді");
         add("fogged.tooltip.filter.behaviour1", "Щосекунди трохи віддає _каламуть_: _кинутий_ у воду або поставлений так, щоб вода _торкалася боку_.");
-        add("fogged.tooltip.filter.condition2", "Коли змішаний з водою (Create)");
-        add("fogged.tooltip.filter.behaviour2", "Одразу виходить _чистим_. _Воду_ повертає назад.");
+        add("fogged.tooltip.filter.condition2", "Коли промитий вентилятором (Create)");
+        add("fogged.tooltip.filter.behaviour2", "Одразу виходить _чистим_. Вовна виходить _білою_.");
     }
 
     private void datapackTranslations() {

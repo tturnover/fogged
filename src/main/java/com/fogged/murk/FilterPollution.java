@@ -225,6 +225,7 @@ public final class FilterPollution {
                     continue;
                 }
                 int left = e.getValue() - shed;
+                FilterSoak.washed(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0.4, left <= 0);
                 if (left <= 0) {
                     entries.remove();
                 } else {

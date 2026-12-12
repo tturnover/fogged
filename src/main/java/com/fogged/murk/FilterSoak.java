@@ -14,7 +14,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
-/** A polluted filter dropped in water sheds its murk, bubbling, a little every second. */
+/** A polluted filter dropped in water sheds its murk, bubbling, a little every second, and does not despawn meanwhile. */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class FilterSoak {
     private static final int PERIOD = 20; // ticks between washes
@@ -35,6 +35,7 @@ public final class FilterSoak {
         if (step <= 0) {
             return;
         }
+        item.setExtendedLifetime(); // held back while it soaks, so a slow wash finishes before it despawns
         int left = step - stepsShed(stack.getItem(), level.random);
         if (left != step) {
             ItemStack washed = stack.copy();
@@ -45,8 +46,20 @@ public final class FilterSoak {
             }
             item.setItem(washed);
         }
-        level.sendParticles(ParticleTypes.BUBBLE, item.getX(), item.getY() + 0.2, item.getZ(), 4, 0.15, 0.1, 0.15, 0.02);
-        level.sendParticles(FogScour.steam(), item.getX(), item.getY() + 0.3, item.getZ(), 1, 0.1, 0.05, 0.1, 0.01);
+        washed(level, item.getX(), item.getY() + 0.2, item.getZ(), 0.15, left <= 0);
+    }
+
+    /**
+     * What a filter shows each second it is washed at (x, y, z), spread over {@code r}: bubbles and a wisp
+     * of the murk it sheds, and a splash once it is clean.
+     */
+    static void washed(ServerLevel level, double x, double y, double z, double r, boolean clean) {
+        assert level != null && r >= 0.0 : "wash shown nowhere";
+        level.sendParticles(ParticleTypes.BUBBLE, x, y, z, 4, r, 0.1, r, 0.02);
+        level.sendParticles(FogScour.steam(), x, y + 0.1, z, 1, r * 0.7, 0.05, r * 0.7, 0.01);
+        if (clean) {
+            level.sendParticles(ParticleTypes.SPLASH, x, y + 0.2, z, 12, r, 0.1, r, 0.1);
+        }
     }
 
     /**

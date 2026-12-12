@@ -17,7 +17,7 @@ import net.neoforged.neoforge.common.crafting.IngredientType;
 
 /**
  * {@code {"type": "fogged:polluted", "base": <ingredient>}}: a filter matching {@code base} that holds murk.
- * Washing recipes take it so they refuse clean filters, and JEI shows the input clogged.
+ * Fan-washing recipes take it so they refuse clean filters, and JEI shows the input clogged.
  */
 public record PollutedIngredient(Ingredient base) implements ICustomIngredient {
     public static final MapCodec<PollutedIngredient> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
