@@ -900,7 +900,7 @@ public class Config {
             .comment("The surface's shadow, 0 to 1: how much darker the world under the surface is drawn,",
                     "by how deep under it each thing lies (full a few blocks down), seen from either side,",
                     "so sunlit ground and a shader pack's sunlight do not stay bright under the murk.",
-                    "0 leaves the lighting alone.")
+                    "0 leaves the lighting alone. Scaled by vanilla's Darkness Effect accessibility slider.")
             .defineInRange("murkDarkness", 0.35, 0.0, 1.0);
 
     public static final ModConfigSpec.BooleanValue VOLUMETRIC_MURK = CLIENT

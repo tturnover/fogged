@@ -116,8 +116,10 @@ public final class MurkComposite {
         boolean volume = volume(pack);
         Camera camera = mc.gameRenderer.getMainCamera();
         boolean inside = MurkField.foggedView(mc.level, camera.getPosition());
-        // How deep the surface's shadow on the world beneath gets; the shader draws it pixel by pixel.
-        float darkness = (float) (double) Config.MURK_DARKNESS.get();
+        // How deep the surface's shadow on the world beneath gets, scaled by vanilla's Darkness Effect slider
+        // (Game design rule 11); the shader draws it pixel by pixel.
+        double slider = mc.options.darknessEffectScale().get();
+        float darkness = (float) (Config.MURK_DARKNESS.get() * slider);
         if (inside && !pack && !volume && darkness <= 0.0F) {
             return false; // without a pack the vanilla fog uniforms fog the inside, and nothing is left to dim
         }
