@@ -28,15 +28,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * Tells each player whether they are breathing a sealed room's air.
- *
- * <p>Breathing runs on both sides: the client ticks its own copy of the air bar so it moves smoothly,
- * and the server only sends a correction when its own value changes. The rooms live on the server
- * alone, so without this the client thinks a player in a sealed room is in the murk and drains the bar
- * it shows, while the server -- knowing better -- keeps the real air full and so never corrects it.
- * The nozzle filter's spheres avoid this by mirroring themselves to the client; a room is too big to
- * mirror cheaply, and the client only ever asks about its own player, so this sends just that answer,
- * and only when it changes.
+ * Tells each player whether they breathe a sealed room's air: the client ticks its own air bar, but rooms
+ * live on the server, so without this the client drains a bar the server never corrects. Sent only when the
+ * answer changes.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirtightSync {
@@ -118,9 +112,8 @@ public final class AirtightSync {
     }
 
     /**
-     * The air pockets near the receiving player ({@link AirPockets}): each one's id, air line and every
-     * cell of its space, the murk's below the line as well as the air's above it. World coordinates. Sent
-     * again whenever which pockets, their cells or their lines change.
+     * The air pockets near the player: each one's id, air line and every cell of its space in world
+     * coordinates, sent again when any change.
      */
     public record NearbyPockets(int[] ids, double[] lines, long[][] cells) implements CustomPacketPayload {
         public static final Type<NearbyPockets> TYPE =
@@ -203,12 +196,9 @@ public final class AirtightSync {
     private static final Map<UUID, Boolean> LAST = new ConcurrentHashMap<>();
 
     /**
-     * Each player's room-air signal, 0..1. Taken straight from Starship EVO, whose oxygen arrives in
-     * occasional molecule hits: a tick in room air sets it to 1, a tick out of it decays it
-     * exponentially, and the player breathes while it stays above {@link #THRESHOLD}. Here every tick
-     * is a sure answer rather than a lucky hit, so the decay is not hiding gaps between samples -- it
-     * is the air a player carries out of a room, which keeps a doorway, a cell boundary or a door
-     * swinging from flickering the air bar. {@link #GRACE_SECONDS} sets how long it lasts.
+     * Each player's room-air signal, 0..1, after Starship EVO's oxygen: a tick in room air sets it to 1, out
+     * of it decays it, and the player breathes above THRESHOLD. The decay is the air carried out of a room,
+     * so doorways don't flicker the bar.
      */
     private static final Map<UUID, Float> SIGNAL = new ConcurrentHashMap<>();
     /** The signal a player breathes above. */
@@ -274,10 +264,8 @@ public final class AirtightSync {
         }
     }
 
-    // Send the ship's room the player stands in, again as its air changes, and nothing once they are well
-    // clear of it or it has gone. Stepping out of a door does not clear it: the client decides from the
-    // cells whether the camera is inside, so the murk closes in the moment it leaves, with no round trip.
-    // A body in the world reaches the client with the rest of them (syncPockets).
+    // Sends the ship room the player stands in, again as its air changes, until they are well clear; the
+    // client decides from its cells whether the camera is inside, with no round trip.
     private static void syncRoom(ServerPlayer player, UUID id, int tick) {
         Integer lastId = ROOM.get(id);
         AirBody last = lastId == null ? null : AirPockets.byId(player.level(), lastId);

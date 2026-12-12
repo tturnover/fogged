@@ -30,19 +30,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 /**
- * The sealed rooms on Sable ships near the local player, for the renderers: the murk's surface is left
- * out where a ship's room holds air through it, and drawn where a ship room's air meets the murk from
- * below -- the same as {@link MurkColumns} and {@link RoomSurfaces} do for rooms in the world, but in
- * the ship's own frame, so both keep to the ship's block grid however it is turned.
- *
- * <p>The cells come from the server ({@link AirtightSync.NearbyShipRooms}, and the room the player
- * stands in) in each ship's plot, and do not change as the ship moves: what does is the ship's pose,
- * taken afresh every frame. Every room's surface is drawn, however many; the nearest {@link #MAX} to the
- * camera also get a {@link #TILE}-block square of one texture, for the exact per-block paths (the rest
- * of their air the murk and the surface take from {@link ShipPeel}, which has no limit), a texel per plot column holding the lowest and highest block of air in it; and a matrix taking
- * a camera-relative point in the world into that square. The shaders read both (fogged_ships.glsl).
- *
- * <p>Client only, and only with Sable loaded.
+ * The sealed rooms on Sable ships near the player, in each ship's frame so the surface keeps to its grid
+ * however it turns: every room's surface is drawn, and the nearest MAX also get a TILE-block texture of their
+ * air columns and a matrix into it (fogged_ships.glsl). Client only, with Sable.
  */
 public final class ShipRooms {
 
@@ -382,14 +372,9 @@ public final class ShipRooms {
         return out;
     }
 
-    // Where the surface steps down from one face, over a side, to a lower face -- a room whose floor
-    // opens at two heights -- it is one surface bending over the step, not three meeting at edges: the
-    // faces and the side are marked where they meet, so no foam rings a wall there, and so the mist's
-    // sheets over them follow the step at their own height (FogVapor.roomSheets).
-    //   A face: bits 8..11 (north, east, south, west) the edges where it runs out over a step's top,
-    //   bits 12..15 those where it runs into a step's foot; their neighbour bit and the two corner bits
-    //   by them are cleared.
-    //   A side: bit 8 (256) a face over its top, bit 9 (512) a face at its foot.
+    // Where the surface steps from one face over a side to a lower face, the pieces are marked as one bending
+    // surface, so no foam rings the step and the mist follows it. Face bits 8..11 run over a step's top,
+    // 12..15 into its foot (N, E, S, W); side bit 8 has a face over its top, bit 9 at its foot.
     private static void steps(IntArrayList faces, IntArrayList sides) {
         it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap faceAt = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
         faceAt.defaultReturnValue(-1);
@@ -507,11 +492,9 @@ public final class ShipRooms {
         return out;
     }
 
-    // Whether a sealed room of the world holds this point in its air. A ship parked in a pumped room is
-    // measured in its own plot, where the fill knows nothing of the room around it: what it holds no air
-    // in, it takes for murk, and drew a plane at that line and fog walls at its sides -- inside a room
-    // full of air, where there is no murk to have a surface. A face is asked just under itself, where
-    // its murk would be; a side at its middle.
+    // Whether a world room holds this point in its air: a ship parked in a pumped room is measured in its
+    // plot, which knows nothing of the room, and drew murk inside it. A face is asked just under itself, a
+    // side at its middle.
     private static boolean inWorldAir(double x, double y, double z) {
         return AirtightView.worldRoomAirAt(new net.minecraft.world.phys.Vec3(x, y, z));
     }

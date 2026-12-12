@@ -22,17 +22,9 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.neoforged.fml.ModList;
 
 /**
- * Everything the renderer needs from Iris, and the one way it draws while a shader pack is active.
- * Iris is optional: only {@link Api} names an Iris class, and it is loaded only behind the ModList
- * check -- the CreateCompatibility / YaclCompatibility pattern.
- *
- * <p>Why a separate path exists: with a pack loaded, Iris turns off colour and depth writes for any
- * ShaderInstance that is not one of its own, so this mod's core shaders draw nothing. What survives
- * is a draw through a vanilla shader Iris knows -- it swaps in the pack's matching gbuffers program,
- * so the murk is lit, shadowed and fogged like the rest of the world -- and that program has been
- * patched at compile time (see IrisShaderPatcher) to carry this mod's shaping code, switched on by
- * the {@code fogged_Mode} uniform set right here, for this draw only. Block Dithering does the same
- * to the pack's terrain program; this is that idea applied to a couple of quads.
+ * Everything the renderer needs from Iris, which only Api names, behind the ModList check. Under a pack Iris
+ * silences shaders not its own, so the murk draws through a vanilla shader whose pack program
+ * IrisShaderPatcher patched, switched on by fogged_Mode for this draw only.
  */
 public final class IrisCompatibility {
 
@@ -62,12 +54,9 @@ public final class IrisCompatibility {
     }
 
     /**
-     * Draw {@code mesh} through {@code shader} (one of Iris' replacements for a vanilla shader), with
-     * this mod's uniforms set on the pack's program in between {@code apply()} and the draw call.
-     * {@code BufferUploader.drawWithShader} does apply-draw-clear in one go with no hook between, so
-     * this is that sequence taken apart. The mode uniform is reset afterwards: the program is shared
-     * with everything else the game draws through the same vanilla shader, and GL uniform state
-     * persists on it.
+     * Draws mesh through one of Iris' replacement shaders with this mod's uniforms set between apply() and
+     * the draw, which drawWithShader leaves no gap for. The mode uniform is reset after, as the program is
+     * shared.
      */
     public static void draw(MeshData mesh, ShaderInstance shader, boolean plane, Uniforms uniforms) {
         RenderSystem.assertOnRenderThread();
@@ -130,10 +119,8 @@ public final class IrisCompatibility {
     }
 
     /**
-     * Draw {@code mesh} through {@code shader} into framebuffer {@code fbo} rather than wherever the
-     * shader's apply() binds: Iris' replacements bind the pack's own framebuffer there, which is the
-     * one place a draw meant for one of this mod's targets must not land. Works the same with vanilla's
-     * plain shaders, whose apply() binds nothing. Colour and depth state are the caller's.
+     * Draws mesh into framebuffer fbo rather than wherever the shader's apply() binds (the pack's own, under
+     * Iris); colour and depth state are the caller's.
      */
     public static void drawInto(MeshData mesh, ShaderInstance shader, int fbo) {
         RenderSystem.assertOnRenderThread();
@@ -157,10 +144,8 @@ public final class IrisCompatibility {
         VertexBuffer.unbind();
     }
 
-    // Uniform setters by name on the bound program. A location of -1 (the pack's program was not
-    // patched, or the uniform was optimised out) is silently ignored by GL, so none of these check.
-    // Looked up per call rather than cached: GL recycles program ids across pack reloads, so a cache
-    // keyed on them could go stale, and the lookups are client-side.
+    // Uniform setters by name on the bound program: a location of -1 is ignored by GL, and lookups are not
+    // cached, as program ids are recycled across pack reloads.
     public static void uniform1f(int program, String name, float v) {
         GL20.glUniform1f(GL20.glGetUniformLocation(program, name), v);
     }

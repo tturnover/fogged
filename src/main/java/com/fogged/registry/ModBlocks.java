@@ -26,16 +26,8 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Single source of truth for every block in the mod.
- *
- * <p>Declare a block with one line via {@link #register}. That single call wires up:
- * <ul>
- *   <li>the block registry entry,</li>
- *   <li>a matching {@link BlockItem} (so the block is obtainable / shows in creative),</li>
- * </ul>
- * and the data generators ({@code com.fogged.data}) iterate {@link #BLOCKS} to emit the
- * blockstate JSON, block model, item model, loot table and lang entry. Add a block here and the
- * folders + JSON links are produced for you on the next {@code runData}.
+ * Every block in the mod, each declared by one register call that adds its block item; datagen iterates
+ * BLOCKS for blockstates, models, loot and lang.
  */
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Fogged.MODID);
@@ -59,11 +51,8 @@ public final class ModBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion());
 
-    // Nozzle filter: a create:nozzle converted by right-clicking it with a wool block. Not obtainable
-    // as an item (registerNoItem) -- it only exists by replacing an in-world nozzle. It carries a block
-    // entity that reads the attached fan's speed each tick and opens a breathing sphere (radius 3..16,
-    // maxing at half fan power) that lets players/entities breathe under the fog. Too much airflow
-    // (over half power) overloads it back into a nozzle. See NozzleFilterBlock / NozzleFilterBlockEntity.
+    // Nozzle filter: a create:nozzle turned by clicking it with wool, never an item. A fan's suction opens a
+    // breathing sphere; too much airflow reverts it (NozzleFilterBlockEntity).
     public static final DeferredBlock<NozzleFilterBlock> NOZZLE_FILTER =
             registerNoItem("nozzle_filter", NozzleFilterBlock::new, BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -71,9 +60,8 @@ public final class ModBlocks {
                     .sound(SoundType.NETHERITE_BLOCK)
                     .noOcclusion());
 
-    // Air compressor: set into a room's wall, it pumps the murk out and holds the room airtight. Runs
-    // on FE, or a Create shaft turned into its side; same-facing neighbours join into 2x2 / 3x3 units.
-    // See AirCompressorBlock / AirCompressorBlockEntity.
+    // Air compressor: set in a room's wall it pumps air in, on FE or a Create shaft; same-facing neighbours
+    // join into 2x2 and 3x3 units.
     public static final DeferredBlock<AirCompressorBlock> AIR_COMPRESSOR =
             register("air_compressor", AirCompressorBlock::new, BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -82,8 +70,8 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .pushReaction(PushReaction.BLOCK));
 
-    // Air intake: where a compressor draws its air, set right behind it or at the end of a duct run
-    // from its back. Out of the murk, or with a wool filter in it. See AirCompressorIntakeBlock.
+    // Air intake: where a compressor draws air, right behind it or at the end of a duct; out of the murk, or
+    // with a wool filter.
     public static final DeferredBlock<AirCompressorIntakeBlock> AIR_COMPRESSOR_INTAKE =
             register("air_compressor_intake", AirCompressorIntakeBlock::new, BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -93,8 +81,8 @@ public final class ModBlocks {
                     .pushReaction(PushReaction.BLOCK)
                     .noOcclusion());
 
-    // Air duct: carries a compressor's air away to vent from the network's dead ends. Joins its
-    // neighbours like a Create fluid pipe, so a network can branch. See AirDuctBlock.
+    // Air duct: carries a compressor's air to vent from the network's dead ends, joining like a Create fluid
+    // pipe.
     public static final DeferredBlock<AirDuctBlock> AIR_DUCT =
             register("air_duct", AirDuctBlock::new, BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -103,9 +91,8 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()); // a tube, not a cube: neighbours must still draw their faces
 
-    // Fog clearer: an invisible marker, like vanilla's light block, holding an upright well of air open
-    // in the murk about its block column, its radius (4..128) cycled by clicking it; the depth marker
-    // under it sets the well's floor. Both can be put in the air. See FogClearingBlock / FogDepthBlock.
+    // Fog clearer: an invisible marker like the light block holding a well open in the murk round its column,
+    // radius 4..128 by clicking; a depth marker under it sets the floor.
     public static final DeferredBlock<FogClearingBlock> FOG_CLEARING =
             registerMarker("fog_clearing", FogClearingBlock::new);
     public static final DeferredBlock<FogDepthBlock> FOG_DEPTH =

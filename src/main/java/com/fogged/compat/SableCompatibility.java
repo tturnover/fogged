@@ -18,13 +18,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-// Sable integration, isolated so the rest of the mod never references Sable classes directly. Only
-// touched when Sable is actually loaded (see WaterlineMap), so the mod runs fine without Sable.
-//
-// Sable "sub-levels" are little worlds (ships, contraptions) positioned and rotated in the main world
-// by a physics pose. To make foam ring them where they cross the surface, we walk the map
-// cells under each sub-level's world footprint, transform that surface point into the sub-level's
-// local space, and stamp foam wherever a solid block sits there.
+// Sable integration, the only place besides SableBuoyancy and SableClientCompat that names Sable types,
+// touched only when it is loaded. Sub-levels are little worlds placed in the main one by a physics pose.
 public final class SableCompatibility {
 
     @FunctionalInterface
@@ -53,9 +48,8 @@ public final class SableCompatibility {
     }
 
     /**
-     * Visit every non-air block of every sub-level whose centre sits below {@code activeSurfaceY} (world
-     * space), handing each to {@code sink}. Used to apply the under-fog rot to ships/contraptions; the
-     * caller decides what to do with each block. No-op when there are no sub-levels.
+     * Visits every non-air block of every sub-level whose centre is under activeSurfaceY, for the under-fog
+     * rot; the caller decides what each becomes.
      */
     public static void rotSubLevels(Level level, double activeSurfaceY, BlockSink sink) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -114,10 +108,7 @@ public final class SableCompatibility {
         }
     }
 
-    // World-space Y of a block that lives inside a Sable sub-level (ship / contraption): sub-levels
-    // are stored in a far-off plot region, so the block's raw Y is meaningless against the world fog
-    // plane. Map the block centre through the sub-level's pose to get its true world height. Returns
-    // NaN when the position is not inside any sub-level plot (i.e. it's an ordinary world block).
+    // World Y of a block in a sub-level's far-off plot, through its pose; NaN for an ordinary world block.
     public static double worldY(Level level, BlockPos pos) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null || !container.inBounds(pos)) {
@@ -136,10 +127,8 @@ public final class SableCompatibility {
         return world.y;
     }
 
-    // World-space centre of a block that lives inside a Sable sub-level (ship / contraption). Same
-    // mapping as worldY but returns the full transformed point, so a breathing sphere on a contraption
-    // is registered where the contraption actually is (riders are ordinary world-space entities).
-    // Returns null when the position is not inside any sub-level plot (an ordinary world block).
+    // World centre of a block in a sub-level's plot, so a sphere on a contraption is registered where it is;
+    // null for an ordinary world block.
     public static Vec3 worldCenter(Level level, BlockPos pos) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null || !container.inBounds(pos)) {
@@ -216,9 +205,9 @@ public final class SableCompatibility {
     }
 
     /**
-     * The other frames about one fill. The world is one of them for a fill on a ship; every sub-level
-     * near the fill but its own is. Walls are found by testing the segment between two cell centres,
-     * in world space, against each frame's collision shapes along it.
+     * The other frames about one fill (the world for a fill on a ship, and every other sub-level near it);
+     * walls are found by testing the world-space segment between two cell centres against each frame's
+     * shapes.
      */
     private static final class Frames implements AirFill.Others {
         private final Level level;
@@ -497,12 +486,8 @@ public final class SableCompatibility {
     private static final float EDGE_MARGIN = 1.0e-4F;
 
     /**
-     * Whether the hull's waterline at {@code (wx, wz)} is an EDGE of the contact rather than inside it:
-     * one of the four neighbouring columns meets the surface less than this one does (or not at all).
-     *
-     * <p>What the spray is picked by: without it a deck lying along the surface puffs foam over its
-     * whole footprint, where spray belongs where the murk is actually parted -- along the hull's
-     * outline. The painted ring is not filtered this way; it covers the whole contact.
+     * Whether the hull's waterline here is an edge of its contact (a neighbouring column meets the surface
+     * less), so spray comes from the outline, not a deck's whole footprint.
      */
     private static boolean atEdge(Level subLevel, Pose3dc pose, Vector3d src, Vector3d dst,
             BlockPos.MutableBlockPos local, double wx, double wz, double surfaceY, double band, float weight) {
@@ -513,17 +498,9 @@ public final class SableCompatibility {
     }
 
     /**
-     * Sample the waterline of every sub-level crossing {@code surfaceY} and hand each hit to
-     * {@code sink}, so ships and contraptions throw the same movement-driven spray an entity does.
-     *
-     * <p>A sub-level is not an entity and has no delta movement, so its speed comes from the gap
-     * between {@link SubLevel#logicalPose()} and {@link SubLevel#lastPose()} -- the distance it
-     * travelled over the last tick, which is what the spray needs and what the physics has already
-     * settled by the time this runs.
-     *
-     * <p>Points are sampled from the world footprint and inverse-transformed rather than walked in
-     * local space: a rotated hull's footprint is not axis-aligned, and {@code attempts} random probes
-     * against it cost the same whatever size the ship is, where a full local scan is cubic.
+     * Samples the waterline of every sub-level crossing the surface for spray, its speed from the last tick's
+     * pose change (it has no delta movement). Probes are random points of the world footprint, a fixed cost
+     * whatever the ship's size.
      */
     public static void sampleWakes(Level level, double surfaceY, double band, int attempts,
             RandomSource rnd, WakeSink sink) {

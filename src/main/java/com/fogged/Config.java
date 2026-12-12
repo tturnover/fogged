@@ -19,15 +19,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-// Mod config, split across two specs. Gameplay (the surface and what suffocates under it) is COMMON,
-// so a server decides it; everything the client draws -- the plane, its vapour and the render debug
-// views -- is CLIENT, so it stays a local preference and a server can never dictate someone's visuals.
-//
-// Every option is a plain scalar, a boolean, an enum or a list of strings. That is deliberate: config
-// GUIs (NeoForge's own screen, Configured, and the YACL screen in YaclCompatibility) can edit those
-// with a real widget, while the nested TOML tables and mixed numeric lists this used to store could
-// only ever be a text box. Colours are stored as ARGB ints for the same reason -- that is what a
-// colour picker binds to.
+// Mod config in two specs: gameplay is COMMON, so a server decides it, and what the client draws is CLIENT, a
+// local preference no server can dictate. Every option is a scalar, boolean, enum or string list (colours as
+// ARGB ints), so config screens give each a real widget.
 public class Config {
 
     private static final ModConfigSpec.Builder COMMON = new ModConfigSpec.Builder();
@@ -37,23 +31,10 @@ public class Config {
     // cold, thirst): the head skims the surface unharmed.
     public static final double EFFECTS_DIP = 0.2;
 
-    // ==== Constants mirrored in GLSL shaders (GLSL can't import Java constants -- keep these in sync
-    // by hand whenever any one of them changes). Each entry's Java declaration links back to this list.
-    //   FogPlaneRenderer.NOISE_ANCHOR (4096.0)
-    //     == fog_plane.fsh  NOISE_PERIOD_BLOCKS
-    //     == fog_vapor.fsh  NOISE_PERIOD_BLOCKS
-    //     == noise_field.fsh  NOISE_PERIOD_BLOCKS
-    //     == IrisShaderPatcher's NOISE_PERIOD_BLOCKS header line
-    //   FogPlaneRenderer.MAX_ENTITY_HOLES (32)
-    //     == fog_plane.fsh  entity-hole loop bound (`for (int i = 0; i < 32; i++)`)
-    //     == fog_plane.json / fog_plane.fsh  EntityHoles[128] (== MAX_ENTITY_HOLES * 4)
-    //     == fogged_iris.glsl  fogged_Holes[32] / its loop bound
-    //   Config.DebugView ordinals
-    //     == fog_plane.fsh  DebugView uniform (0 = off, then one branch per constant, in order)
-    // WaterlineMap's cellsPerBlock resolution is NOT in this list: it's threaded to the shaders as the
-    // FoamPixelsPerBlock/PixelsPerBlock uniforms every frame (see FogPlaneRenderer/FogVapor) precisely
-    // so it can change at runtime (waterlineCellsPerBlock) without needing a matching shader edit.
-    // ====
+    // Constants mirrored in GLSL, kept in sync by hand: FogPlaneRenderer.NOISE_ANCHOR with
+    // NOISE_PERIOD_BLOCKS in fog_plane.fsh, fog_vapor.fsh, noise_field.fsh and IrisShaderPatcher;
+    // MAX_ENTITY_HOLES (32) with fog_plane's loop bound and EntityHoles[128] and fogged_iris.glsl's
+    // fogged_Holes; DebugView ordinals with fog_plane.fsh's DebugView branches.
 
     /** What the plane shader draws instead of the plane, for diagnosing the render path. */
     public enum DebugView {
@@ -76,10 +57,8 @@ public class Config {
         SHIP_PEEL
     }
 
-    // Config values below are grouped into TOML categories with push/pop. Those calls sit in static
-    // blocks so they run in declaration order, interleaved with the field initializers -- Java runs
-    // static initializer blocks and static field initializers top-to-bottom (JLS 12.4.2). The two
-    // builders are independent, so COMMON and CLIENT sections can interleave freely.
+    // Sections are pushed and popped in static blocks, which run in declaration order with the field
+    // initializers (JLS 12.4.2); the two builders are independent.
 
     // ==== common [murk] : the murk's surface, and what it does under it ====
     static {
@@ -1006,12 +985,9 @@ public class Config {
         return new ArrayList<>(List.of("0=-30", "10=40", "80=100"));
     }
 
-    // Wool alone: cheap, dyeable, and a hull built of it reads as a float rather than as structure.
-    // What else floats is a pack's business -- Sable's own #sable:super_light and #sable:weightless are
-    // there to be added with "=weight" by anyone who wants everything light to carry itself.
-    // Wool by name for the same reason as the warden: it is this mod's choice of hull material, so it
-    // belongs where a player can argue with it. #fogged:floats ships empty, for a mod with a hull
-    // material of its own to add itself to -- at strength 1, since a tag cannot carry a number.
+    // Wool alone: cheap, dyeable, and it reads as a float rather than structure; Sable's own light tags are
+    // there for a pack to add. #fogged:floats ships empty for other mods' hull materials, at strength 1, as a
+    // tag carries no number.
     private static List<String> defaultSableFloatBlocks() {
         return new ArrayList<>(List.of("#minecraft:wool=1", "#fogged:floats=1"));
     }
@@ -1049,11 +1025,8 @@ public class Config {
     }
 
     /**
-     * True when the murk exists in this level's dimension at all. Everything that reads the surface is
-     * behind this, so elsewhere the mod may as well not be installed.
-     *
-     * <p>Not memoized per level, unlike {@link #breathHeight}: it is one set lookup, and a memo would
-     * have to hold a reference to whichever level asked last.
+     * True when the murk exists in this level's dimension at all; everything that reads the surface is behind
+     * it. Not memoized, being one set lookup.
      */
     public static boolean dimensionEnabled(Level level) {
         if (level == null) {
@@ -1080,18 +1053,14 @@ public class Config {
         return new ArrayList<>(List.of("simulated:*_portable_engine"));
     }
 
-    // Empty, and meant to be. What the murk wilts is #fogged:scoured, which ScourRules asks whether or
-    // not this list names it; the mod's own answer is shipped in the Plant Scouring datapack, and a mod
-    // that wants its plant taken joins the tag. This list is what one world adds on top.
+    // Empty on purpose: what the murk wilts is #fogged:scoured (the Plant Scouring datapack fills it); this
+    // list is one world's additions.
     private static List<String> defaultScouredBlocks() {
         return new ArrayList<>();
     }
 
-    // Empty, and meant to be. Every conversion the mod ships is one of its own datapacks now -- Grass
-    // Scourch, Moss Scourch, Copper Oxidation, Silverfish Suffocation, Coal Remover (see
-    // FoggedDatapacks) -- because each is a set that is answered yes or no, and a pack is one switch
-    // where this list was a dozen lines to delete. What is left here is the world's own: what a player
-    // wants converted in THIS world and nowhere else.
+    // Empty on purpose: every shipped conversion is a datapack now (FoggedDatapacks), one switch each; this
+    // list is a world's own.
     private static List<String> defaultTransforms() {
         return new ArrayList<>();
     }
@@ -1130,9 +1099,8 @@ public class Config {
         allowedMobTags = List.copyOf(tags);
     }
 
-    // True if the given entity type may live under the fog. The mod's own mobs (fogged: namespace) are
-    // always allowed -- they belong in the murk and shouldn't need listing (or a config edit to survive).
-    // Everything else must be on the allowedMobs list; unregistered types are never allowed.
+    // True if the entity type may live under the fog: the mod's own mobs always, others only on allowedMobs;
+    // unregistered types never.
     public static boolean mobAllowedUnderFog(EntityType<?> type) {
         ensureAllowedMobs();
         ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
@@ -1218,15 +1186,9 @@ public class Config {
                 ((packed >>> 24) & 0xFF) / 255.0F };
     }
 
-    // --- the server's values, on a remote client ---
-    //
-    // NeoForge only syncs SERVER-type configs, and this spec is COMMON, so without help a client
-    // connected to a dedicated server would draw the murk from its OWN fogged-common.toml: a server
-    // that moved the surface or changed the dimension list would have players see the surface in
-    // one place and suffocate at another. ConfigSync sends the gameplay values the client also reads
-    // (to draw, or to predict breathing before the server corrects it); every such read goes through
-    // synced(), which prefers the server's copy while one is held. Never set on a server, or on the
-    // client of an integrated server -- that client shares this very spec with its own server.
+    // The server's gameplay values on a remote client: NeoForge syncs only SERVER configs, so ConfigSync
+    // sends these and every client read goes through synced(), or players would see the surface in one place
+    // and suffocate at another. Never set on a server or an integrated server's client.
 
     /** The gameplay options a client reads, and so the ones a server sends it. */
     static final List<ModConfigSpec.ConfigValue<?>> SYNCED = List.of(

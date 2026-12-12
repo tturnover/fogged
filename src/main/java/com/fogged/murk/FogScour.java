@@ -46,19 +46,10 @@ import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
- * Drives the under-fog "drowned world" scour: below the fog plane the murk snuffs fire, freezes lava,
- * drowns torches and unmakes farmland, as if the world were underwater. Server-side only, gated by
- * {@link Config#ENABLE_WORLD_CHANGES}. The block-Y range it acts on comes from {@link MurkField}.
- *
- * <p>What happens to the vegetation, and to the ground it grows in, is config: the leaves, flowers,
- * grasses and berry bushes are {@link Config#SCOURED_BLOCKS} defaults, and grass block going back to
- * coarse dirt is a {@link Config#TRANSFORMS} default. They ran from here until a pack had reason to
- * argue with one of them; {@link ScourRules} applies them before any of the rules below.
- *
- * <p>Terrain is worked the moment it is sent to a player, so it arrives already scoured. Anything that
- * appears under the murk after that -- placed, grown, spread -- is found by a periodic sweep or one of
- * the block events, and rather than vanish on the spot it steams from its sides for
- * {@link Config#WORLD_CHANGE_DELAY} and then turns. Fire and the devices go out at once.
+ * The under-fog scour: below the surface the murk snuffs fire, freezes lava, drowns torches and unmakes
+ * farmland, its plants and ground set by config and datapacks (ScourRules first). Terrain is scoured as it is
+ * sent; anything that appears later steams for WORLD_CHANGE_DELAY, then turns. Server side, behind
+ * ENABLE_WORLD_CHANGES.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class FogScour {
@@ -75,11 +66,8 @@ public final class FogScour {
     // level, dropped with it.
     private static final Map<ServerLevel, Long2IntOpenHashMap> pending = new WeakHashMap<>();
 
-    // Whether the sweep stops on a block state at all (see mayTouch), by state id: 0 not asked yet,
-    // 1 no, 2 yes. The answer is a chain of tag lookups, and the sweep asks it of every block in the
-    // band -- profiled, that chain was nearly all of the sweep's cost while almost nothing matched.
-    // It depends only on the state, the config's lists, the datapacks' rules and the tags, so it is
-    // worked out once per state and forgotten whenever one of those changes (see ensureTouchCache).
+    // Whether the sweep stops on a state, by state id (0 unasked, 1 no, 2 yes): the tag chain was nearly all
+    // the sweep's cost, so it is cached and cleared when config, datapacks or tags change.
     private static byte[] touchCache = new byte[0];
     private static List<? extends String> touchScoured;
     private static List<? extends String> touchTransforms;
@@ -135,10 +123,8 @@ public final class FogScour {
     }
 
     /**
-     * Scour a chunk's whole band when it is sent to a player — i.e. it has entered that player's render
-     * distance — so terrain is already scoured by the time they see it. Firing after generation (not
-     * during it) avoids reentrant edits on world-gen. The periodic sweep ({@link #onLevelTick}) then
-     * keeps it scoured as vegetation regrows or is replanted.
+     * Scours a chunk's band when it is sent to a player, so terrain arrives scoured, after generation to
+     * avoid reentrant edits; the periodic sweep keeps it so.
      */
     @SubscribeEvent
     static void onChunkWatch(ChunkWatchEvent.Sent event) {
@@ -179,9 +165,8 @@ public final class FogScour {
         }
     }
 
-    // Walk the chunk's band section by section. A section whose palette holds nothing the murk has a
-    // word for is skipped whole -- deep stone and deepslate, which is most of the band. At once, or
-    // for the slow path (see tickPending), what is found is only marked.
+    // Walks the band by section, skipping one whose palette holds nothing the murk acts on; at once, or only
+    // marking for the slow path.
     private static void scanChunk(ServerLevel level, int cx, int cz, int top, boolean immediate) {
         LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
         if (chunk == null) {

@@ -25,13 +25,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Drives the breathing sphere for a {@link NozzleFilterBlock}. Every {@link #UPDATE_INTERVAL} ticks it
- * reads the attached fan's speed (via the reflection-only {@link CreateCompatibility}) and maps it to a sphere
- * radius, which it publishes to {@link BreatheSpheres}. A stopped/absent fan yields radius 0 (no sphere).
+ * Drives a nozzle filter's breathing sphere: every UPDATE_INTERVAL ticks the attached fan's speed (via
+ * CreateCompatibility) sets a radius, published to BreatheSpheres; a stopped fan gives none.
  */
 public class NozzleFilterBlockEntity extends BlockEntity {
 
-    /** Sphere radius bounds, in blocks. Range: 3 (slow fan) .. 16, reached at {@link #FULL_SPEED}. */
+    /**
+     * Sphere radius bounds in blocks: 3 for a slow fan, 16 at FULL_SPEED.
+     */
     public static final double MIN_RADIUS = 3.0;
     public static final double MAX_RADIUS = 16.0;
     /** Fan speed (RPM magnitude) at which the sphere saturates at {@link #MAX_RADIUS} -- half of Create's
@@ -94,18 +95,16 @@ public class NozzleFilterBlockEntity extends BlockEntity {
     }
 
     /**
-     * True when the fan is sucking air in through the filter. The filter's FACING points away from its
-     * fan (out the nozzle mouth), so air flowing toward the fan -- i.e. in the {@code FACING.opposite()}
-     * direction -- means it is being pulled inward. A blowing fan flows the other way and is ignored.
+     * True when the fan sucks air in through the filter: airflow against the filter's FACING, which points
+     * away from its fan.
      */
     private static boolean isSucking(CreateCompatibility.FanState fan, Direction facing) {
         return fan.speed() > 0.0F && fan.airFlow() == facing.getOpposite();
     }
 
     /**
-     * True when the fan is actively pushing air out through the filter (airflow along the filter's
-     * FACING, away from the fan). This blows the puff off, so the filter reverts to a bare nozzle. An
-     * idle fan (speed 0, no airflow) is neither sucking nor blowing and leaves the filter alone.
+     * True when the fan blows out through the filter (along its FACING), which blows the puff off and reverts
+     * it to a nozzle; an idle fan does neither.
      */
     private static boolean isBlowing(CreateCompatibility.FanState fan, Direction facing) {
         return fan.speed() > 0.0F && fan.airFlow() == facing;
@@ -126,10 +125,9 @@ public class NozzleFilterBlockEntity extends BlockEntity {
     private static final int EDGE_MARKERS = 3;
 
     /**
-     * Client-side: spawn the air puffs the nozzle used to make, pulled inward toward the block (the fan
-     * is sucking). Density scales with fan speed; the puff colour is white above the fog plane and the
-     * foam colour below. Also dusts the sphere edge for any nearby player (see {@link #edgeMarkers}).
-     * Silent while the fan is stopped or over the overload threshold (the filter is about to revert).
+     * Client side: air puffs pulled in toward the block, as dense as the fan is fast, white above the plane
+     * and foam-coloured below, and the sphere's edge dusted for nearby players. Silent while stopped or
+     * overloaded.
      */
     public static void clientTick(Level level, BlockPos pos, BlockState state, NozzleFilterBlockEntity be) {
         Direction facing = state.getValue(NozzleFilterBlock.FACING);
@@ -169,11 +167,8 @@ public class NozzleFilterBlockEntity extends BlockEntity {
     }
 
     /**
-     * Dust little marker particles onto the sphere surface in front of each player who is within
-     * {@link #EDGE_APPROACH} of the surface, revealing where the breathable zone ends as they approach.
-     *
-     * <p>Markers falling inside another filter's sphere are dropped -- the air there is still breathable,
-     * so the edge would paint a false wall across the merged zone. Only the cluster's outer hull is dusted.
+     * Dusts markers on the sphere's surface in front of each player approaching it, showing where the
+     * breathable air ends; markers inside another filter's sphere are dropped, so only the merged hull shows.
      */
     private static void edgeMarkers(Level level, BlockPos self, Vec3 center, double radius,
                                     float[] color, RandomSource rand) {

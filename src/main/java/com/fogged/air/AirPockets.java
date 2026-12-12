@@ -44,46 +44,10 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
- * Every body of air under the murk: the air the rising murk traps on its own, and the rooms the air
- * compressors pump. One set of rules for both.
- *
- * <h2>An air body</h2>
- * A body is a space -- the cells its air can reach, found by {@link AirFill} -- and an amount of air in
- * it, in blocks of room at the surface's pressure. The air sits at the top; the murk fills in from
- * below, up to the body's air line ({@link AirBody#line}). Its <em>lip</em> is the top of its lowest way
- * out into the murk: the air can reach no lower, it would bubble out. A space with no way out is
- * <em>sealed</em>: nothing gets in or out.
- *
- * <ul>
- * <li><b>Air comes in</b> two ways. The rising murk traps it: when the surface climbs over a space that
- * holds air and closes off its last way out to the open air, the space is found and starts full. And a
- * compressor pumps it in ({@link #pump}), never more than fills the space down to its lip.</li>
- * <li><b>Air goes out</b> only through a hole. A block changing next to a body -- a door opened, a wall
- * broken -- measures it again. Its air stays what it was; only where it can go changes. A new way out
- * below the line lets the air out a little at a time ({@link Config#AIR_LEAK_RATE}) until the line is
- * up at the hole; a hole in the roof, or one to the open air, lets it all go the same way.</li>
- * <li><b>The murk weighs on it.</b> The deeper its line, the smaller its air is pressed (Boyle's law):
- * {@code P = 1 + depth / pocketDepthPerAtmosphere}, never under {@link #MIN_VOLUME} of its
- * room. A sealed one cannot be pressed: the murk cannot get in. The press only goes one way: a falling
- * surface does not let the air back out, a compressor has to push the murk out again.</li>
- * </ul>
- * Nothing else takes air away: no power, no stall, no capacity. A sealed room holds its air for good.
- *
- * <h2>Finding trapped air</h2>
- * Air is only ever trapped where the surface has just risen, so only there is it looked for: each time
- * the murk's top layer climbs a block, the chunks about each player are searched in the layers it climbed
- * through, for open cells under a roof; each is the seed of one {@link AirFill}, whose walk marks the
- * whole space at once. A chunk away from every player when the surface rose is searched when one comes
- * back ({@link ModAttachments#POCKET_TOP}). The work is spread over ticks ({@link #SCAN_BUDGET}).
- * A body whose way out the falling surface leaves in the open air lets go: its space is ordinary air.
- *
- * <h2>Ships</h2>
- * With Sable, a compressor on a ship pumps a body in the ship's plot: its cells are the plot's, and it is
- * looked at again every second, since a ship's blocks change, and other frames move against it, without
- * any block change. The murk does not press a ship's air, and its line runs level in the ship's frame.
- *
- * <p>Server side. {@link Shelter} asks here, so breathing, mobs and the scour all know a body's air from
- * the murk under its line.
+ * Every body of air under the murk, trapped by the rising murk or pumped by compressors, under one set of
+ * rules: air sits over the murk up to its line, goes out only through a hole (slowly, down to the hole), and
+ * is squeezed by depth one way only. Trapped air is looked for only where the surface just rose; ships'
+ * bodies live in their plots. Server side; Shelter asks here.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirPockets {
@@ -283,10 +247,8 @@ public final class AirPockets {
     }
 
     /**
-     * True when the block at {@code pos} (in its own frame: plot space on a ship) is in a body's air or
-     * forms part of its shell: the air reaches it, or touches one of its faces. So a torch on the wall, a
-     * furnace set into it, and the floor the room stands on are all spared the murk. A block's cell
-     * counts as air when its middle is above the line.
+     * True when the block is in a body's air or part of its shell (the air touches a face), so wall torches,
+     * furnaces and the floor are spared. A cell is air when its middle is over the line.
      */
     public static boolean shelters(Level level, BlockPos pos) {
         if (level.isClientSide) {
@@ -414,10 +376,9 @@ public final class AirPockets {
     public record Measure(AirFill.Result result, boolean vented, boolean capped, AirBody body, long[] leakPath) {}
 
     /**
-     * Measure the space a compressor's {@code seeds} open into. A body already there is the one found --
-     * one a little out of date is measured again soon. With {@code create}, a space that holds air and
-     * has no body yet gets one, holding the air already clean in it (over the surface), or full when
-     * {@code full}: a room saved sealed before bodies were. Server only.
+     * Measures the space a compressor's seeds open into: an existing body is returned, re-measured soon if
+     * stale; with create, a space without one gets a body of the clean air already in it, or full when full.
+     * Server only.
      */
     public static Measure measure(ServerLevel level, List<AirFill.Seed> seeds, boolean create, boolean full) {
         Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
@@ -538,18 +499,9 @@ public final class AirPockets {
         }
     }
 
-    // The surface moved: every body's air line follows its depth, and one whose way out is now in the
-    // open air -- or, with none, that lies wholly over the surface -- lets go.
-    //
-    // The squeeze only goes one way. A deeper surface presses the air smaller; a shallower one does not
-    // let it spread back out -- the murk it let in stays, and the line holds where it was, until a
-    // compressor pushes it back out (or the lip comes clear and the body is gone). The air is cut to
-    // what fills the room over the held line at the new depth, so the next rise squeezes from there.
-    //
-    // Each body by the murk's top over it (surfaceFor): the surface, a well's floor, or for a ship how deep
-    // it sits now -- so a ship diving squeezes its rooms, and one coming up frees them.
-    // How far the murk's top over a body has to move before it is squeezed again: a ship bobbing in
-    // place does not settle its rooms every tick.
+    // How far the murk's top over a body must move before it is squeezed again, so a bobbing ship doesn't
+    // settle its rooms every tick. The squeeze only deepens: a shallower surface leaves the murk in until a
+    // compressor pushes it out.
     private static final double SQUEEZE_STEP = 0.02;
 
     private static void resqueeze(ServerLevel level, Dim dim) {
@@ -583,11 +535,8 @@ public final class AirPockets {
         }
     }
 
-    // How many of the open faces of p's space onto the murk its air reaches: from a cell over its air
-    // line, onto one under the murk's top over it (one over the top is clean air, as AirFill takes it:
-    // the room's shape, never a way out). A face is open where neither block across it closes it
-    // (AirFill.closes), as the fill measures. Found once a body leaks, its space being fixed for its
-    // life; only its line and the surface move.
+    // How many of the space's open faces onto the murk its air reaches, from a cell over its line onto one
+    // under the murk's top. Counted once a body leaks, as its space is fixed for its life.
     /** Blocks of air a second {@code p} is losing through its holes now; 0 when it is not leaking. */
     public static double leakRate(Level level, AirBody p) {
         return p.leaking() ? Config.AIR_LEAK_RATE.get() * Math.max(1, holeFaces(level, p)) : 0.0;
@@ -712,11 +661,8 @@ public final class AirPockets {
     }
 
     /**
-     * Where the air line of {@code p} sits with the surface at {@code s}: as high as it has to for the
-     * room over it to be what its air, squeezed by the murk over the line, takes up. Found by halving:
-     * the room over the line shrinks as the line rises, while the air needs more of it the shallower the
-     * line, so they cross once. Air past what fills the whole space has bubbled out, and is let go; air
-     * the open air over the surface holds anyway is never less than that.
+     * Where the air line sits with the surface at s, found by halving: the room over the line shrinks as it
+     * rises while the squeezed air needs more, so they cross once. Air past the whole space bubbles out.
      */
     static void settle(AirBody p, double s) {
         p.air = Math.min(p.air, airFor(p, p.bottom, s));
@@ -828,11 +774,9 @@ public final class AirPockets {
     }
 
     /**
-     * What {@code was} is after {@code fill} walked it again, keeping its id and its air. Still holding
-     * air, it is what the fill holds -- with whatever of its old space lies under a new way out, for the
-     * air there to go out of slowly rather than at once. Holding none any more (a hole in its roof, open
-     * to the air, or grown past what is held), it keeps its old space and all its air goes, slowly.
-     * Shut where it was open (a door closed under the line), the murk already in stays in.
+     * What was is after the fill walked it again, keeping its id and air: still holding, it is the fill's
+     * space plus any old space under a new way out (to drain slowly); holding none, its air all goes, slowly.
+     * A door shut under the line keeps the murk that got in.
      */
     private static AirBody reshape(ServerLevel level, Dim dim, AirFill fill, AirBody was) {
         AirFill.Result r = fill.result();
@@ -1184,9 +1128,8 @@ public final class AirPockets {
     // ================================================================================================
 
     /**
-     * The bodies of one dimension, saved with it: the space, its lip and the air in it. Back the moment
-     * the level loads -- before the scour sweeps a room's chunk and knocks its torches down. The line is
-     * worked out again on load, from wherever the surface is by then.
+     * One dimension's bodies saved with it, back as the level loads, before the scour reaches a room's chunk;
+     * lines are worked out again on load.
      */
     static final class Saved extends SavedData {
         private final Dim dim;

@@ -48,22 +48,9 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Floats Sable's sub-levels -- its ships and contraptions -- on the murk, as water would float them.
- * Second of the two classes allowed to name Sable types (see {@link SableCompatibility}); {@link Fogged}
- * only reaches it when Sable is actually loaded.
- *
- * <p>Plain Archimedes, per block: every FLOAT block under the visible surface (see
- * {@link Config#SABLE_FLOAT_BLOCKS}) is pushed back along the dimension's gravity by the weight of the
- * murk it displaces, at the block's own position, so a hull that lists gets a righting torque out of
- * the geometry rather than out of a special case. Everything else on board is weight and nothing more,
- * which is what makes where the floats are built matter. The submerged part is then dragged, linearly
- * and in its spin, which is what settles the bob.
- *
- * <p>Sable's force API is body-local: positions are the plot block coordinates the sub-level's blocks
- * actually live at (the same space as {@link MassData#getCenterOfMass()}), and forces are in the
- * body's own frame, so each world-space force is rotated back through the pose before it is queued.
- * Sable resets the queued groups every physics substep and applies them just after the pre-tick event,
- * so everything here is queued afresh each substep and scaled by that substep's own timestep.
+ * Floats Sable's sub-levels on the murk by Archimedes per block: each float block under the surface is pushed
+ * against gravity by the murk it displaces, at its own place, so a listing hull rights itself, and the
+ * submerged part is dragged. Forces are body-local and queued afresh each physics substep.
  */
 public final class SableBuoyancy {
     /** Float blocks of one hull measured against the murk at most; more are sampled evenly. */
@@ -145,11 +132,9 @@ public final class SableBuoyancy {
         HULLS.clear(); // every measured hull was measured against the old list
     }
 
-    // How hard the murk lifts this block, 0 for anything unlisted. Every entry that names it is worked
-    // out and the strongest taken, so a tag can be given a baseline and one block inside it raised,
-    // lowered or -- at 0 -- taken back out, without the order entries happen to be written in deciding
-    // it. Settled here rather than at load because a weighed entry needs the block itself: Sable's mass
-    // is the block's own, and a pack is free to have changed it.
+    // How hard the murk lifts this block, 0 if unlisted: the strongest entry naming it wins, so a tag sets a
+    // baseline and one block can be raised or removed regardless of order. Settled per block, as a weighed
+    // entry needs Sable's mass for it.
     private static double floatStrength(Level level, BlockPos pos, BlockState state) {
         double best = 0.0;
         List<Lift> listed = floatBlocks.get(state.getBlock());
@@ -187,9 +172,8 @@ public final class SableBuoyancy {
             "fog_buoyancy", () -> new ForceGroup(
                     Component.translatable("force_group.fogged.fog_buoyancy"), null, MURK_COLOR, true));
 
-    // Sable's own drag group: what this adds there IS drag, and reads correctly under that name. Looked
-    // up in the registry rather than through ForceGroups' registry objects, which are Veil types this
-    // mod does not compile against. Null if Sable ever renames it: the drag is then simply not grouped.
+    // Sable's drag group, looked up by name as its registry objects are Veil types this mod doesn't compile
+    // against; null if renamed, and the drag goes ungrouped.
     private static final ResourceLocation DRAG_GROUP = ResourceLocation.fromNamespaceAndPath("sable", "drag");
 
     private SableBuoyancy() {}
@@ -350,12 +334,9 @@ public final class SableBuoyancy {
         return built.size == 0 ? null : built;
     }
 
-    // Walk the sub-level's own block bounds and keep every float block. A hull too big to
-    // walk whole is walked on a lattice, and one with more blocks than the probe budget keeps every
-    // k-th of them -- spread through the hull, not taken off its keel, or the lift would all be applied
-    // low and the ship would float on its bottom layer. Each kept block keeps its own lift, scaled by
-    // the blocks it stands in for, so how deep the ship floats does not change with the sampling and
-    // where it floats still follows where the float blocks are.
+    // Every float block of the sub-level, walked on a lattice if huge and thinned through the whole hull (not
+    // off its keel) past the probe budget; each keeps its own lift scaled by what it stands for, so the float
+    // depth doesn't change with sampling.
     private static Hull build(ServerSubLevel sub, double mass, long tick) {
         BoundingBox3ic bounds = sub.getPlot().getBoundingBox();
         Level level = sub.getLevel();
