@@ -22,8 +22,9 @@ public final class BreatheSpheres {
     /** A sphere of clean air about {@code center}. */
     private record Sphere(Vec3 center, double radius) {
 
-        boolean contains(Vec3 p) {
-            return p.distanceToSqr(center) <= radius * radius;
+        boolean contains(double x, double y, double z) {
+            double dx = x - center.x, dy = y - center.y, dz = z - center.z;
+            return dx * dx + dy * dy + dz * dz <= radius * radius;
         }
     }
 
@@ -65,12 +66,17 @@ public final class BreatheSpheres {
 
     /** True when {@code point} lies within any active sphere in this level. */
     public static boolean isBreathable(Level level, Vec3 point) {
+        return isBreathable(level, point.x, point.y, point.z);
+    }
+
+    /** As {@link #isBreathable(Level, Vec3)}, for a point given by its coordinates. */
+    public static boolean isBreathable(Level level, double x, double y, double z) {
         Map<BlockPos, Sphere> dim = side(level).get(level.dimension());
         if (dim == null || dim.isEmpty()) {
             return false;
         }
         for (Sphere s : dim.values()) {
-            if (s.contains(point)) {
+            if (s.contains(x, y, z)) {
                 return true;
             }
         }
@@ -130,7 +136,7 @@ public final class BreatheSpheres {
             if (e.getKey().equals(key)) {
                 continue;
             }
-            if (e.getValue().contains(point)) {
+            if (e.getValue().contains(point.x, point.y, point.z)) {
                 return true;
             }
         }

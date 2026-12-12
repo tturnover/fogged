@@ -37,7 +37,12 @@ public final class Shelter {
 
     /** True when the block at {@code pos} stands in breathable air, and so is none of the murk's business. */
     public static boolean shelters(Level level, BlockPos pos) {
-        return BreatheSpheres.shelters(level, pos) || MurkField.inZone(level, PlaneSensor.worldCenter(level, pos))
+        if (PlaneSensor.onSubLevel(level, pos)) {
+            Vec3 c = PlaneSensor.worldCenter(level, pos);
+            return BreatheSpheres.isBreathable(level, c) || MurkField.inZone(level, c) || AirPockets.shelters(level, pos);
+        }
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        return BreatheSpheres.isBreathable(level, x, y, z) || MurkField.inZone(level, x, y, z)
                 || AirPockets.shelters(level, pos);
     }
 

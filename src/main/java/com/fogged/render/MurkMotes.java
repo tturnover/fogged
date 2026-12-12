@@ -40,6 +40,8 @@ public final class MurkMotes {
     // its own colour and they cost a particle to draw nothing.
     private static final double FOG_SHARE = 0.6;
 
+    private static final BlockPos.MutableBlockPos SCRATCH = new BlockPos.MutableBlockPos(); // client tick only
+
     /**
      * Not a draw: spawns particles each client tick, which vanilla's particle pass draws with the world's
      * depth. Iris, Sodium and Distant Horizons change nothing here.
@@ -69,7 +71,7 @@ public final class MurkMotes {
                 colour[0], colour[1], colour[2]);
         double drift = DRIFT;
         RandomSource rand = level.random;
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos at = SCRATCH;
 
         for (int i = 0; i < perTick; i++) {
             double dx = (rand.nextDouble() * 2.0 - 1.0) * range;
@@ -90,7 +92,7 @@ public final class MurkMotes {
             if (!level.getBlockState(at).isAir()) {
                 continue; // inside a block, or in water, which has its own murk
             }
-            if (AirtightView.breathable(level, new Vec3(x, y, z))) {
+            if (AirtightView.breathable(level, x, y, z, at)) {
                 continue; // a sealed room's air is clean, and so is a breathing sphere's
             }
             // Mostly sideways, sinking a little: the murk settles rather than boils (the vapour layer

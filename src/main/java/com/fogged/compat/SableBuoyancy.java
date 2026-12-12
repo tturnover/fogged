@@ -215,6 +215,15 @@ public final class SableBuoyancy {
         }
     }
 
+    // Scratch for buoy and drag, which run on the physics thread one sub-level at a time.
+    private static final Vector3d SCRATCH_POINT = new Vector3d();
+    private static final Vector3d SCRATCH_WORLD = new Vector3d();
+    private static final Vector3d SCRATCH_IMPULSE = new Vector3d();
+    private static final Vector3d SCRATCH_VELOCITY = new Vector3d();
+    private static final Vector3d SCRATCH_SPIN = new Vector3d();
+    private static final net.minecraft.core.BlockPos.MutableBlockPos SCRATCH_CELL =
+            new net.minecraft.core.BlockPos.MutableBlockPos();
+
     private static void buoy(ServerSubLevel sub, SubLevelPhysicsSystem system, double surfaceY, double timeStep) {
         BoundingBox3dc bounds = sub.boundingBox();
         if (bounds.minY() >= surfaceY) {
@@ -244,10 +253,10 @@ public final class SableBuoyancy {
         // overlay off nothing is retained and one pair of scratch vectors does for the whole hull.
         boolean tracking = sub.isTrackingIndividualQueuedForces();
         QueuedForceGroup lift = sub.getOrCreateQueuedForceGroup(FOG_BUOYANCY.get());
-        Vector3d point = new Vector3d();
-        Vector3d world = new Vector3d();
-        Vector3d impulse = new Vector3d();
-        net.minecraft.core.BlockPos.MutableBlockPos cell = new net.minecraft.core.BlockPos.MutableBlockPos();
+        Vector3d point = SCRATCH_POINT;
+        Vector3d world = SCRATCH_WORLD;
+        Vector3d impulse = SCRATCH_IMPULSE;
+        net.minecraft.core.BlockPos.MutableBlockPos cell = SCRATCH_CELL;
         double displaced = 0.0;
         for (int i = 0; i < hull.size; i++) {
             point.set(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5);
@@ -286,7 +295,7 @@ public final class SableBuoyancy {
             return 0.0;
         }
         // keptFromMurk knows only the ship's own rooms, asked in its plot.
-        if (AirPockets.worldBodyAt(sub.getLevel(), new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null) {
+        if (AirPockets.worldBodyAt(sub.getLevel(), world.x, world.y, world.z) != null) {
             return 0.0;
         }
         return depth;
@@ -301,8 +310,8 @@ public final class SableBuoyancy {
         if (linear <= 0.0 && spin <= 0.0) {
             return;
         }
-        Vector3d velocity = handle.getLinearVelocity(new Vector3d());
-        Vector3d spinning = handle.getAngularVelocity(new Vector3d());
+        Vector3d velocity = handle.getLinearVelocity(SCRATCH_VELOCITY);
+        Vector3d spinning = handle.getAngularVelocity(SCRATCH_SPIN);
         pose.orientation().transformInverse(velocity);
         pose.orientation().transformInverse(spinning);
         // Momentum, not velocity: the impulse that removes this share of the motion. The inertia tensor
@@ -482,8 +491,7 @@ public final class SableBuoyancy {
             double depth = MurkField.surface(server.getLevel(), world.x, world.z) - world.y;
             cell.set(hull.x[i], hull.y[i], hull.z[i]);
             boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell)
-                    || AirPockets.worldBodyAt(server.getLevel(),
-                            new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null; // as buoy() asks
+                    || AirPockets.worldBodyAt(server.getLevel(), world.x, world.y, world.z) != null; // as buoy() asks
             StringBuilder faces = new StringBuilder();
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
                 BlockPos n = cell.relative(d);

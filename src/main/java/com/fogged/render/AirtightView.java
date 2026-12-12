@@ -9,6 +9,7 @@ import com.fogged.compat.IrisCompatibility;
 import com.fogged.compat.SableClientCompat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -63,13 +64,19 @@ public final class AirtightView {
      * air is over the murk's top there, which {@link MurkField} answers.)
      */
     public static boolean breathable(net.minecraft.world.level.Level level, Vec3 p) {
-        BlockPos at = BlockPos.containing(p);
-        if (BreatheSpheres.isBreathable(level, p) || RoomAir.pocketAirAt(at, p.y) != null || inRoom(at)) {
+        return breathable(level, p.x, p.y, p.z, new BlockPos.MutableBlockPos());
+    }
+
+    /** As {@link #breathable(net.minecraft.world.level.Level, Vec3)}, with {@code at} as scratch. */
+    public static boolean breathable(net.minecraft.world.level.Level level, double x, double y, double z,
+            BlockPos.MutableBlockPos at) {
+        at.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        if (BreatheSpheres.isBreathable(level, x, y, z) || RoomAir.pocketAirAt(at, y) != null || inRoom(at)) {
             return true;
         }
-        // A room keeps no air over the surface, but the block the surface runs through is over it by
-        // its middle while its lower part is still under: there the room's air is the block below.
-        return at.getY() + 0.5 > MurkField.surface(level, p.x, p.z) && inRoom(at.below());
+        // The block the surface runs through is over it by its middle; there the room's air is the block below.
+        boolean straddles = at.getY() + 0.5 > MurkField.surface(level, x, z);
+        return straddles && inRoom(at.move(0, -1, 0));
     }
 
     /**

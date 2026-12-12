@@ -50,6 +50,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirPockets {
+    private static final Direction[] DIRECTIONS = Direction.values(); // values() copies on every call
     /** Blocks of room the search for trapped air walks per tick, at most. */
     public static final int SCAN_BUDGET = 20_000;
     /** The least share of its first room a pocket's air is squeezed into. */
@@ -204,16 +205,16 @@ public final class AirPockets {
     }
 
     /**
-     * The world body (not a ship's) whose air holds the world-space {@code point}, or null: one lookup,
+     * The world body (not a ship's) whose air holds the world-space point, or null: one lookup,
      * cheap enough to ask per block per physics tick. Server only.
      */
-    public static AirBody worldBodyAt(Level level, Vec3 point) {
+    public static AirBody worldBodyAt(Level level, double x, double y, double z) {
         Dim dim = DIMS.get(level.dimension());
         if (dim == null || dim.index.isEmpty() || level.isClientSide) {
             return null;
         }
-        AirBody p = dim.index.get(BlockPos.asLong(Mth.floor(point.x), Mth.floor(point.y), Mth.floor(point.z)));
-        return p != null && !p.plot && p.airAt(point.y) ? p : null;
+        AirBody p = dim.index.get(BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z)));
+        return p != null && !p.plot && p.airAt(y) ? p : null;
     }
 
     /** The body whose air holds the world-space {@code point}, or null. A ship's is asked through its pose. */
@@ -266,13 +267,14 @@ public final class AirPockets {
         // Walled in by another frame: a ship's hull over a world room, the world's floor under a ship's
         // room run out past its plot. The block is asked about where it really is, in the body's frame.
         Vec3 world = null;
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos at = null;
         for (AirBody s : dim.byId.values()) {
             if (!s.foreign) {
                 continue;
             }
             if (world == null) {
-                world = PlaneSensor.worldCenter(level, pos);
+                world = PlaneSensor.worldCenter(level, pos); // only once a foreign body is near
+                at = new BlockPos.MutableBlockPos();
             }
             Vec3 p = s.plot ? SableCompatibility.toPlot(level, s.anchor, world) : world;
             if (p == null) {
@@ -298,7 +300,7 @@ public final class AirPockets {
             return false;
         }
         BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRECTIONS) {
             n.setWithOffset(pos, d);
             if (inAir(dim, n.asLong()) || com.fogged.Solidity.blocksMotion(level.getBlockState(n))) {
                 continue;
@@ -312,7 +314,7 @@ public final class AirPockets {
         if (inAir(dim, pos.asLong())) {
             return true;
         }
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRECTIONS) {
             if (inAir(dim, BlockPos.offset(pos.asLong(), d))) {
                 return true;
             }
@@ -553,7 +555,7 @@ public final class AirPockets {
                     : null;
             for (long c : p.cells) {
                 at.set(c);
-                for (Direction d : Direction.values()) {
+                for (Direction d : DIRECTIONS) {
                     n.setWithOffset(at, d);
                     if (p.cells.contains(n.asLong())) {
                         continue;
@@ -728,7 +730,7 @@ public final class AirPockets {
         }
         long pos = event.getPos().asLong();
         mark(dim, pos);
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRECTIONS) {
             mark(dim, BlockPos.offset(pos, d));
         }
     }

@@ -65,6 +65,7 @@ public final class AirFill {
     }
 
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final Direction[] HORIZONTAL = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST };
     private static final Direction[] DOWN_ONLY = { Direction.DOWN };
 
     /** Cells of murk surface walled in this far or less are a shaft's; more, the murk outside. */
@@ -591,7 +592,7 @@ public final class AirFill {
         Others others = w.others;
         at.set(cur);
         BlockState here = stateAt(level, others, at);
-        for (Direction d : Direction.Plane.HORIZONTAL) {
+        for (Direction d : HORIZONTAL) {
             if (closes(level, at, here, d)) {
                 continue;
             }
@@ -637,7 +638,7 @@ public final class AirFill {
                     w.pastTrap.add(c);
                 }
             }
-            for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (Direction d : HORIZONTAL) {
                 n.setWithOffset(at, d);
                 long k = n.asLong();
                 if (w.parent.containsKey(k) || !w.others.ownHas(n)) {

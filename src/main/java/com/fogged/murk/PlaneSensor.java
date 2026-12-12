@@ -27,6 +27,11 @@ public final class PlaneSensor {
         return pos.getY() + 0.5;
     }
 
+    /** True when the block at {@code pos} rides a Sable sub-level, so its world centre is not its own. */
+    public static boolean onSubLevel(Level level, BlockPos pos) {
+        return SABLE && SableCompatibility.inPlot(level, pos);
+    }
+
     /**
      * World-space centre of the block at {@code pos}. For an ordinary world block this is just the block
      * centre; for a block riding a Sable sub-level it is the centre mapped through the sub-level's pose,

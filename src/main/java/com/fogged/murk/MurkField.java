@@ -54,8 +54,13 @@ public final class MurkField {
 
     /** Whether {@code point} is in the open air a zone holds down in the murk (over its floor, under the open surface). */
     public static boolean inZone(Level level, Vec3 point) {
-        int floor = MurkZones.floorAt(level, Mth.floor(point.x), Mth.floor(point.z));
-        return floor != MurkZones.NONE && point.y >= floor;
+        return inZone(level, point.x, point.y, point.z);
+    }
+
+    /** {@link #inZone(Level, Vec3)} at a point given by its coordinates. */
+    public static boolean inZone(Level level, double x, double y, double z) {
+        int floor = MurkZones.floorAt(level, Mth.floor(x), Mth.floor(z));
+        return floor != MurkZones.NONE && y >= floor;
     }
 
     // ================================================================================================
@@ -109,8 +114,12 @@ public final class MurkField {
      * column, so a zone's floor has its dead zone as the open surface does.
      */
     public static boolean works(Level level, BlockPos pos) {
-        Vec3 c = PlaneSensor.worldCenter(level, pos);
-        return under(level, c.x, c.y + Config.WORLD_CHANGE_SKIP.getAsInt(), c.z) && !Shelter.shelters(level, pos);
+        if (PlaneSensor.onSubLevel(level, pos)) {
+            Vec3 c = PlaneSensor.worldCenter(level, pos);
+            return under(level, c.x, c.y + Config.WORLD_CHANGE_SKIP.getAsInt(), c.z) && !Shelter.shelters(level, pos);
+        }
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        return under(level, x, y + Config.WORLD_CHANGE_SKIP.getAsInt(), z) && !Shelter.shelters(level, pos);
     }
 
     /**
