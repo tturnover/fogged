@@ -4,8 +4,10 @@ Two rule sets apply to every change: **Power of Ten** for how code is written, a
 what features do. A change that breaks a rule says so in its commit message and why; otherwise it is not
 merged.
 
-Existing code predates these rules (as of 2026-12-12: 42 methods over 60 lines, ~99 config options).
-Code you touch moves toward the rules; code you don't touch is left alone until its own cleanup.
+Existing code predates these rules. Code you touch moves toward the rules; code you don't touch is left
+alone until its own cleanup.
+
+Rendering code has its own rules in `.claude/rules/rendering.md`.
 
 ## Power of Ten (NASA/JPL, adapted to Java and NeoForge)
 
@@ -54,26 +56,18 @@ A player should never need to read the code, the config or a wiki to understand 
    the others. If two options conflict, remove one. The direction is fewer options, not more.
 4. **Features don't reach into each other.** A feature never changes how another feature behaves. Shared
    concepts have one owner that everything reads, for example one source for "how much murk is here".
-5. **The player can see why.** If something happens to the player, the game shows the cause: a tooltip,
-   particle, sound or message.
+5. **The player can see why.** Anything that changes the player's state (damage, effects, temperature,
+   air, movement) or blocks an action they took shows its cause in the same tick: a tooltip, particle,
+   sound or chat/action-bar message. A change that adds such an effect without one is not done.
 6. **Optional mods only add.** Iris, Sodium, Create, Distant Horizons, Cold Sweat and the others may add
    to fogged. They never change the core behaviour, and fogged runs the same without them.
 7. **Delete before you add.** A fix that removes code or a special case beats one that adds a new branch.
-   A patch on a patch means the design is wrong; fix the design.
+   Stop and raise it as a design problem, instead of patching, when a fix would:
+    - add a check for another feature, mod or render pass by name;
+    - work around the result of an earlier fix (its comment explains what the other fix broke);
+    - draw or compute the same thing at a second stage to cover a gap at the first.
 8. **Test the plain case in game.** Every feature is checked in vanilla plus fogged alone before any
    compat case.
-
-## Rendering: one owner, one stage map
-
-The murk is drawn by several passes (`FogModifier`, `FogPlaneRenderer`, `FogVapor`, `MurkComposite`,
-`DhFarPass`, `MurkMotes`). Where they each compute fog their own way, they overlap and fight vanilla's
-render layers. Rules 6 and 4 above apply here first:
-
-- Murk density comes from one place: one GLSL include and one Java helper. Every pass calls it; no pass
-  computes its own fade.
-- Each pass documents, at its event handler, the stage it draws at, the depth it reads and writes, and
-  what changes under Iris, Sodium and Distant Horizons.
-- A new pass, or a pass moved to another stage, updates that documentation in the same change.
 
 ## Checking a change
 

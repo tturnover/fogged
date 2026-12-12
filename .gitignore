@@ -40,5 +40,6 @@ run-data/
 repo/
 !**/src/**/repo/
 
-# Claude Code
-.claude/
+# Claude Code: personal settings stay local; shared project rules are tracked
+.claude/*
+!.claude/rules/
