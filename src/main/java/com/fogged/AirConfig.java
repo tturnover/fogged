@@ -171,8 +171,9 @@ public final class AirConfig {
                     "texture of its own counts (no chests, beds or shields). The first entry that matches wins. The",
                     "air a compressor draws is shared among its intakes by their flow; an intake drawing",
                     "clean air out of the murk pollutes no filter.",
+                    "An entry for a mod that is not installed is skipped.",
                     "Example: intakeFilters = [\"#minecraft:wool=2000\", \"minecraft:sponge=8000\"]")
-            .defineListAllowEmpty("intakeFilters", () -> List.of("#minecraft:wool=2000"), () -> "minecraft:white_wool=2000",
+            .defineListAllowEmpty("intakeFilters", () -> List.of("#minecraft:wool=2000", "create:filter=4000"), () -> "minecraft:white_wool=2000",
                     o -> o instanceof String s && parseFilter(s) != null);
 
     public static final ModConfigSpec.DoubleValue FILTER_CLEAN_RATE = COMMON
