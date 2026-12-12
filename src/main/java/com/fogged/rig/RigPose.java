@@ -5,12 +5,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Per-bone animation values on top of the rest pose, plus the world-of-the-model matrices they produce.
- *
- * <p>Rotation (degrees) and position (pixels) add to the rest pose and scale multiplies it, the way
- * Blockbench applies keyframes. {@link #extra} is where the rig puts its corrections: a rotation
- * applied at the bone's pivot before its own, so the ground fit never has to turn back into Euler
- * angles.
+ * Per-bone animation values on the rest pose (rotation and position add, scale multiplies) and the model
+ * matrices they make. {@link #extra} holds the rig's corrections as a rotation at the pivot, so the
+ * ground fit never goes back to Euler angles.
  */
 public final class RigPose {
 

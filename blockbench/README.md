@@ -207,7 +207,10 @@ Example (the plodder's):
 | `assets/fogged/textures/entity/<entity>.png` | the texture |
 | `assets/fogged/rigs/<entity>.json` | tuning, written by hand |
 
-All four reload with **F3+T**. A new entity then needs its class (extend
+All four reload with **F3+T**. In the dev client (`./gradlew runClient`) they
+are read straight from `src/main/resources` and checked every second, so a new
+export, a tuning edit or a repainted texture shows up in the running game with
+no build and no F3+T. A new entity then needs its class (extend
 `RiggedMob`, naming its model, so step height and `max_turn` apply), one line
 in `ModEntities` and one `RiggedRenderer` line in `FoggedClient`.
 

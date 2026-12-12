@@ -29,23 +29,9 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Loads every rigged model with the resources, so F3+T picks up a fresh export from Blockbench:
- *
- * <pre>
- * assets/fogged/geo/entity/&lt;entity&gt;.geo.json               geometry (required)
- * assets/fogged/animations/entity/&lt;entity&gt;.animation.json  animations
- * assets/fogged/rigs/&lt;entity&gt;.json                         tuning (see {@link RigTuning})
- * assets/fogged/textures/entity/&lt;entity&gt;.png                texture (or the tuning's own)
- * </pre>
- *
- * A broken file is logged and skipped; the rest still load. Each model gets one log line saying what
- * the rig found in it, which is the first place to look when a leg doesn't move.
- *
- * <p><b>Live source, for development.</b> With the system property {@code fogged.rigSource} pointing
- * at a resources folder (the dev client run sets it to {@code src/main/resources}), models are read
- * straight from there instead, and the folder is checked every second: a new export from Blockbench,
- * a tuning edit or a repainted texture shows up in the running game on its own. No build step and no
- * F3+T, whose full resource reload is the slow and fragile part with many mods installed.
+ * Loads every rigged model with the resources (files in blockbench/README.md, "Export"); a broken file is
+ * logged and skipped, and each model logs what the rig found. With {@code fogged.rigSource} set (the dev
+ * client) models are read from that folder and rechecked every second, skipping the slow F3+T.
  */
 public final class RigAssets extends SimplePreparableReloadListener<Map<ResourceLocation, RigModel>> {
 

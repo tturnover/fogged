@@ -10,32 +10,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Fits an animated pose to the ground under it. Animations are authored on a flat floor at height 0;
- * this measures how far the real ground under each planted foot is from that floor and splits the
- * difference:
- *
- * <ol>
- * <li>The body takes the average: the planted feet's offsets, weighted by how planted each is, set the
- * height of the body bones. Bones named {@code *_tilt} also lean with the plane through them, and
- * bones named {@code *_level} inside them turn that lean back, so a head stays level on a slope.
- * <li>Each leg takes what is left. A jointed leg bends its upper and lower bones, in the plane the
- * animation already bends them in; a pillar leg slides straight up or down.
- * </ol>
- *
- * A foot in the air (its contact above {@code plant_high}) is left to the animation, and between
- * {@code plant_low} and {@code plant_high} it fades in, so a foot lands and lifts without a pop.
- *
- * <p>Only feet whose ground is within {@code max_step} count toward the body: a foot over a drop
- * still reaches down for whatever is below (as far as the leg goes, straight if it has to, looking
- * {@code reach_down} further), but it doesn't pull the body over the edge after it. Ground taller than
- * {@code max_step} is left to the animation.
- *
- * <p>What the fit finally does to the pose, body height, lean and each leg's correction, eases at
- * {@code ease}, so nothing pops when a foot loses its ground or the {@code ground} bone switches.
- *
- * <p>A {@code contact_<id>}'s scale picks what its foot does: 2 is the fit above, 1 (the default) is
- * the fit and also never lets the sole below the ground, lifted or not, and 0 leaves the foot to the
- * animation. Values between fade from one to the next.
+ * Fits an animated pose, authored on a flat floor, to the ground: the body takes the planted feet's
+ * weighted height and slope, and each leg bends or slides for the rest. Bones, scales and tuning are
+ * described in blockbench/README.md ("How the ground fit works").
  */
 final class GroundRig {
 
@@ -44,52 +21,98 @@ final class GroundRig {
 
     private GroundRig() {}
 
+    // One fit's shared state: the model, how much of the fit the animation wants, and each contact's
+    // place, plant weight, sole guard and ground (pixels from the animation's floor).
+    private static final class Fit {
+        final RigLayout layout;
+        final RigGeometry g;
+        final RigTuning t;
+        final RigLayout.Leg[] legs;
+        final RigPose pose;
+        final RigState state;
+        final float maxStep;
+        final float depth;
+        final float strength;
+        final float ease;
+        final Vector3f[] contact;
+        final float[] weight;
+        final float[] bodyWeight;
+        final float[] guard;
+        final boolean[] found; // real ground under it, not just the end of the search
+        final float[] ground;
+        float weightSum;
+        float heightSum;
+
+        Fit(RigModel model, RigPose pose, RigState state, float maxStep, float strength, float ease) {
+            layout = model.layout();
+            g = model.geometry();
+            t = model.tuning();
+            legs = layout.legs;
+            this.pose = pose;
+            this.state = state;
+            this.maxStep = maxStep;
+            this.depth = maxStep + Math.max(0, t.reachDown());
+            this.strength = strength;
+            this.ease = ease;
+            int n = legs.length;
+            contact = new Vector3f[n];
+            weight = new float[n];
+            bodyWeight = new float[n];
+            guard = new float[n];
+            found = new boolean[n];
+            ground = new float[n];
+        }
+    }
+
     static void apply(RigModel model, RigPose pose, RigState state, Entity entity, Vec3 origin, float bodyYaw, float dt) {
         RigLayout layout = model.layout();
         RigGeometry g = model.geometry();
         RigTuning t = model.tuning();
-        RigLayout.Leg[] legs = layout.legs;
-        if (legs.length == 0) {
+        if (layout.legs.length == 0) {
             return;
         }
         float maxStep = t.maxStep() >= 0 ? t.maxStep() : entity.maxUpStep();
         Quaternionf toWorld = new Quaternionf().rotationY((float) Math.toRadians(180 - bodyYaw));
-
         pose.solve(g);
         // How much of the fit the animation wants right now: the `ground` bone's scale for all of it.
         float strength = layout.ground >= 0 ? clamp01(pose.scale[layout.ground * 3]) : 1;
+        state.ensureLegs(layout.legs.length);
+        Fit f = new Fit(model, pose, state, maxStep, strength, rate(t.ease(), dt));
+        probeFeet(f, entity, origin, toWorld, dt);
+        if (layout.tiltBones.length > 0) {
+            tilt(f.legs, f.contact, f.bodyWeight, f.ground, state, t, dt);
+        }
+        liftBody(f, origin, dt);
+        if (layout.tiltBones.length > 0) {
+            leanBody(f);
+        }
+        pose.solve(g);
+        for (int i = 0; i < f.legs.length; i++) {
+            fitLeg(f, i);
+        }
+    }
 
-        // 1. Where each contact is in the animation, how planted it is, and the ground under it.
-        // A foot reaches for its ground with `weight`; only ground within a step also moves the body.
-        // Heights are smoothed as world heights, not relative to the entity, so the entity's own
-        // near-instant step up a block never shows, and a foot crossing a block edge eases over.
-        state.ensureLegs(legs.length);
+    // 1. Each contact's place, how planted it is and the ground under it, probed every frame so a lifted
+    // foot comes down knowing it; smoothed as world heights, so the entity's instant step up never shows.
+    private static void probeFeet(Fit f, Entity entity, Vec3 origin, Quaternionf toWorld, float dt) {
+        RigTuning t = f.t;
+        RigState state = f.state;
         float footRate = rate(t.footSmoothing(), dt);
-        Vector3f[] contact = new Vector3f[legs.length];
-        float[] weight = new float[legs.length];
-        float[] bodyWeight = new float[legs.length];
-        float[] guard = new float[legs.length]; // how firmly the sole is kept out of the ground
-        boolean[] found = new boolean[legs.length]; // real ground under it, not just the end of the search
-        float[] ground = new float[legs.length]; // pixels, relative to the animation's floor
-        float weightSum = 0;
-        float heightSum = 0;
-        float depth = maxStep + Math.max(0, t.reachDown());
-        for (int i = 0; i < legs.length; i++) {
-            Vector3f c = pose.pivotOf(g, legs[i].contact());
-            contact[i] = c;
+        for (int i = 0; i < f.legs.length; i++) {
+            RigLayout.Leg leg = f.legs[i];
+            Vector3f c = f.pose.pivotOf(f.g, leg.contact());
+            f.contact[i] = c;
             float plant = 1 - clamp01((c.y - t.plantLow()) / Math.max(1e-3f, t.plantHigh() - t.plantLow()));
-            float mode = pose.scale[legs[i].contact() * 3]; // 0 off, 1 fitted and kept out of blocks, 2 fitted
+            float mode = f.pose.scale[leg.contact() * 3]; // 0 off, 1 fitted and kept out of blocks, 2 fitted
             plant *= clamp01(mode);
-
-            // Probed every frame, lifted feet too, so a foot comes down already knowing the ground. A leg
-            // with a reach_<id>_down bone looks as deep as that bone plus a step, the most the body may
-            // lower to let it reach.
+            // A leg with a reach_<id>_down bone looks as deep as it plus a step, the most the body may lower.
             Vector3f wp = toWorld.transform(new Vector3f(c.x, 0, c.z).div(16));
-            float legDepth = legs[i].down() >= 0 ? Math.max(0, -pose.pivotOf(g, legs[i].down()).y / 16) + maxStep : depth;
-            double h = groundAt(entity, origin.x + wp.x, origin.y, origin.z + wp.z, maxStep, legDepth);
+            float legDepth = leg.down() >= 0
+                    ? Math.max(0, -f.pose.pivotOf(f.g, leg.down()).y / 16) + f.maxStep : f.depth;
+            double h = groundAt(entity, origin.x + wp.x, origin.y, origin.z + wp.z, f.maxStep, legDepth);
             boolean reachable = !Double.isNaN(h); // NaN: inside something taller than a step
-            found[i] = reachable && h > -legDepth + 1e-3;
-            boolean underBody = reachable && h >= -maxStep; // deeper is a drop: reach, but don't follow
+            f.found[i] = reachable && h > -legDepth + 1e-3;
+            boolean underBody = reachable && h >= -f.maxStep; // deeper is a drop: reach, but don't follow
             if (reachable) {
                 double y = origin.y + h;
                 double last = state.footY[i];
@@ -100,104 +123,102 @@ final class GroundRig {
             if (Double.isNaN(state.footY[i])) {
                 continue; // never seen ground: left to the animation
             }
-
-            ground[i] = (float) (state.footY[i] - origin.y) * 16;
-            weight[i] = plant * state.footReach[i];
-            bodyWeight[i] = plant * state.footBody[i];
-            guard[i] = clamp01(1 - Math.abs(mode - 1));
-            weightSum += bodyWeight[i];
-            heightSum += bodyWeight[i] * ground[i];
+            f.ground[i] = (float) (state.footY[i] - origin.y) * 16;
+            f.weight[i] = plant * state.footReach[i];
+            f.bodyWeight[i] = plant * state.footBody[i];
+            f.guard[i] = clamp01(1 - Math.abs(mode - 1));
+            f.weightSum += f.bodyWeight[i];
+            f.heightSum += f.bodyWeight[i] * f.ground[i];
         }
+    }
 
-        // 2. The body eases toward the weighted average of the feet within a step, as a world height too,
-        // but never so high that a planted foot can't reach down to its ground, nor so low that one can't
-        // lift enough for its own: a resting leg folds up to let a floating one down. Where both can't
-        // hold, putting the floating foot down wins. With no foot down it keeps its last height above
-        // the entity, so a fall carries it along.
-        if (layout.tiltBones.length > 0) {
-            tilt(legs, contact, bodyWeight, ground, state, t, dt);
-        }
-        float lift = weightSum > 1e-3f ? heightSum / weightSum : state.bodyLift * 16;
-        float lowest = Float.NEGATIVE_INFINITY, highest = Float.POSITIVE_INFINITY;
-        for (int i = 0; i < legs.length; i++) {
-            if (weight[i] < 0.5f || !found[i]) {
+    // 2. The body eases toward the feet's weighted height, kept where every planted foot can still reach
+    // its ground (putting a floating foot down wins); with no foot down it keeps its last lift, so a fall carries it.
+    private static void liftBody(Fit f, Vec3 origin, float dt) {
+        RigState state = f.state;
+        float lift = f.weightSum > 1e-3f ? f.heightSum / f.weightSum : state.bodyLift * 16;
+        float lowest = Float.NEGATIVE_INFINITY;
+        float highest = Float.POSITIVE_INFINITY;
+        for (int i = 0; i < f.legs.length; i++) {
+            if (f.weight[i] < 0.5f || !f.found[i]) {
                 continue; // lifted, or nothing under it (a cliff edge: reach down, but don't crouch for it)
             }
-            // A lean already carries each hip part of the way to its ground, so that part needn't move the body.
+            // A lean already carries each hip part of the way to its ground.
             float leaned = 0;
-            if (layout.tiltBones.length > 0) {
-                Vector3f pivot = g.bones[layout.tiltBones[0]].pivot;
-                leaned = (state.slopeX * (contact[i].x - pivot.x) + state.slopeZ * (contact[i].z - pivot.z)) * strength;
+            if (f.layout.tiltBones.length > 0) {
+                Vector3f pivot = f.g.bones[f.layout.tiltBones[0]].pivot;
+                leaned = (state.slopeX * (f.contact[i].x - pivot.x) + state.slopeZ * (f.contact[i].z - pivot.z)) * f.strength;
             }
-            float[] reach = reach(g, pose, legs[i], contact[i], maxStep);
-            lowest = Math.max(lowest, ground[i] - leaned - reach[0]);
-            highest = Math.min(highest, ground[i] - leaned + reach[1]);
+            float[] reach = reach(f.g, f.pose, f.legs[i], f.contact[i], f.maxStep);
+            lowest = Math.max(lowest, f.ground[i] - leaned - reach[0]);
+            highest = Math.min(highest, f.ground[i] - leaned + reach[1]);
         }
         lift = lowest <= highest ? Math.max(lowest, Math.min(highest, lift)) : highest;
         state.bodyLift = lift / 16;
         double bodyTarget = origin.y + state.bodyLift;
         state.bodyY = Double.isNaN(state.bodyY) || Math.abs(bodyTarget - state.bodyY) > SNAP ? bodyTarget
-                : state.bodyY + (bodyTarget - state.bodyY) * rate(t.bodySmoothing(), dt);
-        float ease = rate(t.ease(), dt);
-        float body = (float) Math.max(-depth, Math.min(maxStep, state.bodyY - origin.y)) * 16 * strength;
-        state.bodyShift += (body - state.bodyShift) * ease;
-        for (int bone : layout.bodyBones) {
-            pose.addPositionY(bone, state.bodyShift);
+                : state.bodyY + (bodyTarget - state.bodyY) * rate(f.t.bodySmoothing(), dt);
+        float body = (float) Math.max(-f.depth, Math.min(f.maxStep, state.bodyY - origin.y)) * 16 * f.strength;
+        state.bodyShift += (body - state.bodyShift) * f.ease;
+        for (int bone : f.layout.bodyBones) {
+            f.pose.addPositionY(bone, state.bodyShift);
         }
+    }
 
-        if (layout.tiltBones.length > 0) {
+    // The tilt bones lean to the ground's slope, and the level bones turn back by as much.
+    private static void leanBody(Fit f) {
+        RigState state = f.state;
+        f.pose.solve(f.g);
+        Vector3f normal = new Vector3f(-state.slopeX, 1, -state.slopeZ).normalize();
+        state.lean.slerp(new Quaternionf().slerp(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), normal), f.strength), f.ease);
+        Quaternionf lean = new Quaternionf(state.lean);
+        for (int bone : f.layout.tiltBones) {
+            f.pose.rotateInModelSpace(f.g, bone, lean);
+            f.pose.solve(f.g);
+        }
+        Quaternionf back = new Quaternionf(lean).conjugate();
+        for (int bone : f.layout.levelBones) {
+            f.pose.rotateInModelSpace(f.g, bone, back);
+            f.pose.solve(f.g);
+        }
+    }
+
+    // 3. A planted leg bends to put its contact on the ground, within its reach bones (a pillar without
+    // one slides a step at most), and a guarded foot, lifted or not, comes up out of it.
+    private static void fitLeg(Fit f, int i) {
+        RigGeometry g = f.g;
+        RigPose pose = f.pose;
+        RigLayout.Leg leg = f.legs[i];
+        float fit = f.weight[i] * f.strength;
+        float stop = f.guard[i] * f.strength;
+        Vector3f now = pose.pivotOf(g, leg.contact());
+        float high = leg.up() >= 0 ? pose.pivotOf(g, leg.up()).y : leg.pillar() ? now.y + f.maxStep * 16 : Float.POSITIVE_INFINITY;
+        float y = now.y;
+        if (fit > 0) {
+            float low = leg.down() >= 0 ? pose.pivotOf(g, leg.down()).y : leg.pillar() ? now.y - f.maxStep * 16 : Float.NEGATIVE_INFINITY;
+            if (leg.pillar() && leg.down() >= 0) {
+                low = Math.max(low, now.y - slideLeft(g, pose, leg));
+            }
+            y += (f.contact[i].y + f.ground[i] - y) * fit;
+            y = Math.max(Math.min(low, high), Math.min(high, y));
+        }
+        RigState state = f.state;
+        state.legShift[i] += (y - now.y - state.legShift[i]) * f.ease;
+        y = now.y + state.legShift[i];
+        if (state.legShift[i] < 0 && leg.pillar() && leg.down() >= 0) {
+            y = Math.max(y, now.y - Math.max(0, slideLeft(g, pose, leg))); // easing doesn't pull it out of the body
+        }
+        if (y < f.ground[i]) {
+            y = Math.max(y, Math.min(high, y + (f.ground[i] - y) * stop)); // never pulls a raised foot back down
+        }
+        if (y == now.y) {
+            return;
+        }
+        if (leg.pillar()) {
+            pose.moveInModelSpace(g, leg.upper(), new Vector3f(0, y - now.y, 0));
             pose.solve(g);
-            Vector3f normal = new Vector3f(-state.slopeX, 1, -state.slopeZ).normalize();
-            state.lean.slerp(new Quaternionf().slerp(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), normal), strength), ease);
-            Quaternionf lean = new Quaternionf(state.lean);
-            for (int bone : layout.tiltBones) {
-                pose.rotateInModelSpace(g, bone, lean);
-                pose.solve(g);
-            }
-            Quaternionf back = new Quaternionf(lean).conjugate();
-            for (int bone : layout.levelBones) {
-                pose.rotateInModelSpace(g, bone, back);
-                pose.solve(g);
-            }
-        }
-        pose.solve(g);
-
-        // 3. Each planted leg bends to put its contact on the ground, and a guarded foot, lifted or not,
-        // comes up out of it.
-        for (int i = 0; i < legs.length; i++) {
-            float fit = weight[i] * strength;
-            float stop = guard[i] * strength;
-            RigLayout.Leg leg = legs[i];
-            Vector3f now = pose.pivotOf(g, leg.contact());
-            // The leg's reach bones, where it has them, bound how high and low the sole may go. A pillar
-            // without one never slides further than a step, so one modelled to hide that much never gaps.
-            float high = leg.up() >= 0 ? pose.pivotOf(g, leg.up()).y : leg.pillar() ? now.y + maxStep * 16 : Float.POSITIVE_INFINITY;
-            float y = now.y;
-            if (fit > 0) {
-                float low = leg.down() >= 0 ? pose.pivotOf(g, leg.down()).y : leg.pillar() ? now.y - maxStep * 16 : Float.NEGATIVE_INFINITY;
-                if (leg.pillar() && leg.down() >= 0) {
-                    low = Math.max(low, now.y - slideLeft(g, pose, leg));
-                }
-                y += (contact[i].y + ground[i] - y) * fit;
-                y = Math.max(Math.min(low, high), Math.min(high, y));
-            }
-            state.legShift[i] += (y - now.y - state.legShift[i]) * ease;
-            y = now.y + state.legShift[i];
-            if (state.legShift[i] < 0 && leg.pillar() && leg.down() >= 0) {
-                y = Math.max(y, now.y - Math.max(0, slideLeft(g, pose, leg))); // easing doesn't pull it out of the body
-            }
-            if (y < ground[i]) {
-                y = Math.max(y, Math.min(high, y + (ground[i] - y) * stop)); // never pulls a raised foot back down
-            }
-            if (y == now.y) {
-                continue;
-            }
-            if (leg.pillar()) {
-                pose.moveInModelSpace(g, leg.upper(), new Vector3f(0, y - now.y, 0));
-                pose.solve(g);
-            } else {
-                reach(g, pose, leg, new Vector3f(now.x, y, now.z));
-            }
+        } else {
+            reach(g, pose, leg, new Vector3f(now.x, y, now.z));
         }
     }
 
@@ -228,11 +249,8 @@ final class GroundRig {
         return new float[] {up, down};
     }
 
-    /**
-     * How much further a pillar may slide down, in pixels. The down bone's distance below the sole at
-     * rest is what the body hides, and a pillar's top doesn't rise when the leg swings out, so the sole
-     * alone would let a swung leg slide out of the body. Counts what the animation already slid it.
-     */
+    // How much further a pillar may slide down, in pixels: the down bone's depth below the resting sole,
+    // less what the animation already slid it, as a pillar's top doesn't rise when the leg swings out.
     private static float slideLeft(RigGeometry g, RigPose pose, RigLayout.Leg leg) {
         float hidden = g.bones[leg.contact()].pivot.y - g.bones[leg.down()].pivot.y;
         return hidden + pose.position[leg.upper() * 3 + 1];

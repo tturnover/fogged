@@ -72,10 +72,8 @@ final class RigState {
     }
 
     /**
-     * Picks the animation from how the entity moves relative to the way its body faces: forward, back
-     * or sideways while moving, turning while standing, idle otherwise. A movement animation the model
-     * lacks falls back to the walk (played in reverse for walking backwards). An action the mob is
-     * doing ({@link RigActor}) comes first, then being in the air.
+     * Picks the animation from how the entity moves against the way its body faces, after an action
+     * ({@link RigActor}) and being in the air; a missing movement animation falls back to the walk.
      */
     void animate(RigModel model, Entity entity, float bodyYaw, float dt) {
         int bones = model.geometry().bones.length;
@@ -89,17 +87,7 @@ final class RigState {
         Map<String, RigAnimation.Bound> anims = model.animations();
         float k = dt <= 0 ? 1 : 1 - (float) Math.exp(-10 * dt);
 
-        // Ground velocity in the model's own frame (front is -Z), and how fast the body turns.
-        Vector3f v = new Vector3f((float) (entity.getX() - entity.xo), 0, (float) (entity.getZ() - entity.zo)).mul(20);
-        new Quaternionf().rotationY((float) Math.toRadians(bodyYaw - 180)).transform(v);
-        forward += (-v.z - forward) * k;
-        right += (v.x - right) * k;
-        speed = (float) Math.sqrt(forward * forward + right * right);
-        if (!Float.isNaN(lastYaw) && dt > 0) {
-            yawRate += (Mth.wrapDegrees(bodyYaw - lastYaw) / dt - yawRate) * k;
-        }
-        lastYaw = bodyYaw;
-
+        trackMotion(entity, bodyYaw, dt, k);
         airTime = entity.onGround() ? 0 : airTime + dt;
         String action = entity instanceof RigActor actor && !actor.rigAction().isEmpty()
                 ? "animation." + model.id().getPath() + "." + actor.rigAction() : null;
@@ -120,16 +108,7 @@ final class RigState {
         }
         this.move = move;
 
-        float playRate = 1;
-        if (acting || airborne) {
-            playRate = 1;
-        } else if (move == Move.RUN) {
-            playRate = t.runSpeed() > 0 ? clampRate(speed / t.runSpeed()) : 1;
-        } else if (move == Move.TURN_LEFT || move == Move.TURN_RIGHT) {
-            playRate = t.turnSpeed() > 0 ? clampRate(Math.abs(yawRate) / t.turnSpeed()) : 1;
-        } else if (move != Move.IDLE && t.walkSpeed() > 0) {
-            playRate = clampRate(speed / t.walkSpeed());
-        }
+        float playRate = acting || airborne ? 1 : playRate(move, t);
         currentTime += dt * playRate * (reversed ? -1 : 1);
         fade = t.blendTime() <= 0 ? 1 : Math.min(1, fade + dt / t.blendTime());
 
@@ -142,6 +121,33 @@ final class RigState {
             pose.blendFrom(fadeFrom, fade * fade * (3 - 2 * fade));
         }
         lastPose.copyFrom(pose);
+    }
+
+    // Ground velocity in the model's own frame (front is -Z) and how fast the body turns, eased at k.
+    private void trackMotion(Entity entity, float bodyYaw, float dt, float k) {
+        Vector3f v = new Vector3f((float) (entity.getX() - entity.xo), 0, (float) (entity.getZ() - entity.zo)).mul(20);
+        new Quaternionf().rotationY((float) Math.toRadians(bodyYaw - 180)).transform(v);
+        forward += (-v.z - forward) * k;
+        right += (v.x - right) * k;
+        speed = (float) Math.sqrt(forward * forward + right * right);
+        if (!Float.isNaN(lastYaw) && dt > 0) {
+            yawRate += (Mth.wrapDegrees(bodyYaw - lastYaw) / dt - yawRate) * k;
+        }
+        lastYaw = bodyYaw;
+    }
+
+    // A movement animation plays at the mob's speed over the tuning's speed for it, so feet don't slide.
+    private float playRate(Move move, RigTuning t) {
+        if (move == Move.RUN) {
+            return t.runSpeed() > 0 ? clampRate(speed / t.runSpeed()) : 1;
+        }
+        if (move == Move.TURN_LEFT || move == Move.TURN_RIGHT) {
+            return t.turnSpeed() > 0 ? clampRate(Math.abs(yawRate) / t.turnSpeed()) : 1;
+        }
+        if (move != Move.IDLE && t.walkSpeed() > 0) {
+            return clampRate(speed / t.walkSpeed());
+        }
+        return 1;
     }
 
     /** Which way it is moving, with a little hysteresis so it doesn't flicker between two. */

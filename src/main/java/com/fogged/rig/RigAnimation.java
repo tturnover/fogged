@@ -14,15 +14,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 /**
- * One animation from a Blockbench "Bedrock Entity" animation file.
- *
- * <p>Values are turned back into Blockbench's space the same way {@link RigGeometry} is (X position and
- * X/Y rotation negated). Keyframes play the way the editor plays them: linear between two keyframes,
- * Catmull-Rom when either end is smooth, and a step is the file's own pre/post pair. Bezier keyframes
- * arrive already baked into linear ones by Blockbench's exporter.
- *
- * <p>Molang expressions are not evaluated: a value that is not a plain number reads as zero (one for
- * scale), and the loader reports which animation used one.
+ * One animation from a Blockbench Bedrock Entity animation file, in RigGeometry's space, interpolated as
+ * the editor plays it (linear, Catmull-Rom when smooth, steps as pre/post pairs). Molang reads as rest,
+ * and the loader reports which animation used it.
  */
 public final class RigAnimation {
 

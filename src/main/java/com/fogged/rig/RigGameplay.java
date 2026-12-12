@@ -25,20 +25,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 
 /**
- * What a rigged mob's model decides about how it actually moves, for the server as much as the client:
- *
- * <ul>
- * <li>Step height: the lowest that any leg's {@code reach_<id>_up} bone sits above that leg's sole in
- * the rest pose. The legs then reach as high as the body can step, and the body steps (and pathfinds)
- * as high as the legs reach.
- * <li>Turning speed: {@code max_turn} in the model's tuning file, degrees per second.
- * <li>Actions: every animation that isn't a movement one, and from {@code still_actions} in the tuning
- * file which of them it stands still for.
- * </ul>
- *
- * <p>Read at startup on both sides: the files come from the mod's own jar (a dedicated server has no
- * client resources, and gameplay shouldn't change with a resource pack), or from the live source folder
- * in development. What a model doesn't say is left to code.
+ * What a rigged model decides about how the mob moves, on both sides: step height from its reach_up bones,
+ * max_turn and still_actions from its tuning. Read at startup from the mod's own jar (or the live source
+ * folder in dev), so a resource pack never changes gameplay.
  */
 public final class RigGameplay {
 
@@ -142,9 +131,8 @@ public final class RigGameplay {
     }
 
     /**
-     * Puts a loaded mob's step height back to its type's current one. A mob saves its attributes with
-     * the world, so without this one summoned before a model change would keep the old step height.
-     * Call after the saved data is read.
+     * Puts a loaded mob's step height back to its type's current one, as a mob saves its attributes and
+     * would keep a step height from before a model change. Call after the saved data is read.
      */
     @SuppressWarnings("unchecked")
     public static void restore(LivingEntity mob) {

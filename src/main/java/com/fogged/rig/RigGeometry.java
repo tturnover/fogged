@@ -13,17 +13,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 /**
- * A model exported from Blockbench as "Bedrock Entity" geometry, turned back into Blockbench's own
- * space: Y up, pixels, the entity's front at -Z.
- *
- * <p>The Bedrock file mirrors X: Blockbench negates every X position and the X/Y rotations on export,
- * and stores a cube by its corner at the far X side. This undoes exactly that, so a model looks in
- * game the way it looks in the editor. Box UV is laid out the way Blockbench lays it out (sizes
- * floored, the same mirror rule), and a per-face UV keeps Blockbench's orientation: Bedrock flips the
- * up and down faces, which the parser flips back.
- *
- * <p>Every cube is baked into quads at load, its own rotation included, so a bone at draw time is just
- * a matrix and a list of quads.
+ * Bedrock Entity geometry turned back into Blockbench's own space (Y up, pixels, front at -Z), undoing the
+ * export's X mirror and up/down UV flip so a model looks as in the editor. Cubes are baked into quads at
+ * load, so a bone at draw time is a matrix and a list of quads.
  */
 public final class RigGeometry {
 
@@ -101,25 +93,8 @@ public final class RigGeometry {
             }
         }
 
-        // Order parents first; Blockbench already writes them that way, but a hand-edited file may not.
-        List<JsonObject> ordered = new ArrayList<>();
         Map<String, Integer> placed = new HashMap<>();
-        boolean progress = true;
-        while (ordered.size() < raw.size() && progress) {
-            progress = false;
-            for (JsonObject b : raw) {
-                String name = b.get("name").getAsString();
-                if (placed.containsKey(name)) {
-                    continue;
-                }
-                String parent = b.has("parent") ? b.get("parent").getAsString() : null;
-                if (parent == null || placed.containsKey(parent)) {
-                    placed.put(name, ordered.size());
-                    ordered.add(b);
-                    progress = true;
-                }
-            }
-        }
+        List<JsonObject> ordered = parentsFirst(raw, placed);
         if (ordered.size() < raw.size()) {
             throw new IllegalArgumentException("bone with a missing parent, or a parent loop");
         }
@@ -148,6 +123,26 @@ public final class RigGeometry {
         return new RigGeometry(texW, texH, bones);
     }
 
+    // Bones parents first, each name's index into placed; Blockbench writes them so, a hand-edited file may
+    // not. Each pass places at least one bone, so as many passes as bones is enough.
+    private static List<JsonObject> parentsFirst(List<JsonObject> raw, Map<String, Integer> placed) {
+        List<JsonObject> ordered = new ArrayList<>();
+        boolean progress = true;
+        for (int pass = 0; pass < raw.size() && ordered.size() < raw.size() && progress; pass++) {
+            progress = false;
+            for (JsonObject b : raw) {
+                String name = b.get("name").getAsString();
+                String parent = b.has("parent") ? b.get("parent").getAsString() : null;
+                if (!placed.containsKey(name) && (parent == null || placed.containsKey(parent))) {
+                    placed.put(name, ordered.size());
+                    ordered.add(b);
+                    progress = true;
+                }
+            }
+        }
+        return ordered;
+    }
+
     private static final String[] FACES = {"north", "south", "west", "east", "up", "down"};
 
     private static void cube(JsonObject c, boolean boneMirror, float boneInflate, int texW, int texH, List<Quad> out) {
@@ -155,12 +150,10 @@ public final class RigGeometry {
         Vector3f size = vec(c, "size", 0);
         float inflate = c.has("inflate") ? c.get("inflate").getAsFloat() : boneInflate;
         boolean mirror = c.has("mirror") ? c.get("mirror").getAsBoolean() : boneMirror;
-
         Vector3f from = new Vector3f(-(origin.x + size.x), origin.y, origin.z);
         Vector3f to = new Vector3f(from).add(size);
         from.sub(inflate, inflate, inflate);
         to.add(inflate, inflate, inflate);
-
         // A cube's own rotation is baked into its corners now; it never animates.
         Matrix3f rot = null;
         Vector3f cubePivot = null;
@@ -175,92 +168,95 @@ public final class RigGeometry {
                 cubePivot.x = -cubePivot.x;
             }
         }
-
         Map<String, float[]> rects = new HashMap<>();
         Map<String, Integer> rotations = new HashMap<>();
         JsonElement uv = c.get("uv");
         if (uv != null && uv.isJsonArray()) {
             boxUv(uv.getAsJsonArray().get(0).getAsFloat(), uv.getAsJsonArray().get(1).getAsFloat(), size, mirror, rects);
         } else if (uv != null && uv.isJsonObject()) {
-            JsonObject faces = uv.getAsJsonObject();
-            for (String face : FACES) {
-                if (!faces.has(face)) {
-                    continue;
-                }
-                JsonObject f = faces.getAsJsonObject(face);
-                if (!f.has("uv_size")) {
-                    continue; // Blockbench would auto-map it; nothing here to go on
-                }
-                float u = f.getAsJsonArray("uv").get(0).getAsFloat();
-                float v = f.getAsJsonArray("uv").get(1).getAsFloat();
-                float us = f.getAsJsonArray("uv_size").get(0).getAsFloat();
-                float vs = f.getAsJsonArray("uv_size").get(1).getAsFloat();
-                float[] rect = {u, v, u + us, v + vs};
-                if (face.equals("up") || face.equals("down")) {
-                    rect = new float[] {rect[2], rect[3], rect[0], rect[1]};
-                }
-                rects.put(face, rect);
-                if (f.has("uv_rotation")) {
-                    rotations.put(face, f.get("uv_rotation").getAsInt());
-                }
-            }
+            perFaceUv(uv.getAsJsonObject(), rects, rotations);
         }
-
-        float fx = from.x, fy = from.y, fz = from.z, tx = to.x, ty = to.y, tz = to.z;
         for (String face : FACES) {
             float[] rect = rects.get(face);
-            if (rect == null) {
-                continue;
+            if (rect != null) {
+                face(face, from, to, rect, rotations.getOrDefault(face, 0), rot, cubePivot, texW, texH, out);
             }
-            // Corners as top-left, top-right, bottom-left, bottom-right, seen from outside.
-            float[][] corners;
-            Vector3f normal;
-            switch (face) {
-                case "north" -> { corners = new float[][] {{tx, ty, fz}, {fx, ty, fz}, {tx, fy, fz}, {fx, fy, fz}}; normal = new Vector3f(0, 0, -1); }
-                case "south" -> { corners = new float[][] {{fx, ty, tz}, {tx, ty, tz}, {fx, fy, tz}, {tx, fy, tz}}; normal = new Vector3f(0, 0, 1); }
-                case "west" -> { corners = new float[][] {{fx, ty, fz}, {fx, ty, tz}, {fx, fy, fz}, {fx, fy, tz}}; normal = new Vector3f(-1, 0, 0); }
-                case "east" -> { corners = new float[][] {{tx, ty, tz}, {tx, ty, fz}, {tx, fy, tz}, {tx, fy, fz}}; normal = new Vector3f(1, 0, 0); }
-                case "up" -> { corners = new float[][] {{fx, ty, fz}, {tx, ty, fz}, {fx, ty, tz}, {tx, ty, tz}}; normal = new Vector3f(0, 1, 0); }
-                default -> { corners = new float[][] {{fx, fy, tz}, {tx, fy, tz}, {fx, fy, fz}, {tx, fy, fz}}; normal = new Vector3f(0, -1, 0); }
-            }
-            if (isDegenerate(corners)) {
-                continue;
-            }
-
-            float[][] uvs = {{rect[0], rect[1]}, {rect[2], rect[1]}, {rect[0], rect[3]}, {rect[2], rect[3]}};
-            for (int r = rotations.getOrDefault(face, 0); r > 0; r -= 90) {
-                float[] a = uvs[0];
-                uvs[0] = uvs[2];
-                uvs[2] = uvs[3];
-                uvs[3] = uvs[1];
-                uvs[1] = a;
-            }
-
-            if (rot != null) {
-                for (float[] p : corners) {
-                    Vector3f v = new Vector3f(p[0], p[1], p[2]).sub(cubePivot);
-                    rot.transform(v).add(cubePivot);
-                    p[0] = v.x;
-                    p[1] = v.y;
-                    p[2] = v.z;
-                }
-                rot.transform(normal);
-            }
-
-            // Draw order: top-left, bottom-left, bottom-right, top-right.
-            int[] order = {0, 2, 3, 1};
-            float[] positions = new float[12];
-            float[] texture = new float[8];
-            for (int k = 0; k < 4; k++) {
-                int o = order[k];
-                positions[k * 3] = corners[o][0];
-                positions[k * 3 + 1] = corners[o][1];
-                positions[k * 3 + 2] = corners[o][2];
-                texture[k * 2] = uvs[o][0] / texW;
-                texture[k * 2 + 1] = uvs[o][1] / texH;
-            }
-            out.add(new Quad(positions, texture, normal));
         }
+    }
+
+    // Per-face UV rectangles and rotations; a face with no uv_size is skipped (Blockbench would auto-map it).
+    private static void perFaceUv(JsonObject faces, Map<String, float[]> rects, Map<String, Integer> rotations) {
+        for (String face : FACES) {
+            if (!faces.has(face)) {
+                continue;
+            }
+            JsonObject f = faces.getAsJsonObject(face);
+            if (!f.has("uv_size")) {
+                continue;
+            }
+            float u = f.getAsJsonArray("uv").get(0).getAsFloat();
+            float v = f.getAsJsonArray("uv").get(1).getAsFloat();
+            float us = f.getAsJsonArray("uv_size").get(0).getAsFloat();
+            float vs = f.getAsJsonArray("uv_size").get(1).getAsFloat();
+            float[] rect = {u, v, u + us, v + vs};
+            if (face.equals("up") || face.equals("down")) {
+                rect = new float[] {rect[2], rect[3], rect[0], rect[1]};
+            }
+            rects.put(face, rect);
+            if (f.has("uv_rotation")) {
+                rotations.put(face, f.get("uv_rotation").getAsInt());
+            }
+        }
+    }
+
+    // One face of the box from..to as a quad, its UVs turned by uvRotation and its corners by the cube's rotation.
+    private static void face(String face, Vector3f from, Vector3f to, float[] rect, int uvRotation, Matrix3f rot,
+            Vector3f cubePivot, int texW, int texH, List<Quad> out) {
+        float fx = from.x, fy = from.y, fz = from.z, tx = to.x, ty = to.y, tz = to.z;
+        // Corners as top-left, top-right, bottom-left, bottom-right, seen from outside.
+        float[][] corners;
+        Vector3f normal;
+        switch (face) {
+            case "north" -> { corners = new float[][] {{tx, ty, fz}, {fx, ty, fz}, {tx, fy, fz}, {fx, fy, fz}}; normal = new Vector3f(0, 0, -1); }
+            case "south" -> { corners = new float[][] {{fx, ty, tz}, {tx, ty, tz}, {fx, fy, tz}, {tx, fy, tz}}; normal = new Vector3f(0, 0, 1); }
+            case "west" -> { corners = new float[][] {{fx, ty, fz}, {fx, ty, tz}, {fx, fy, fz}, {fx, fy, tz}}; normal = new Vector3f(-1, 0, 0); }
+            case "east" -> { corners = new float[][] {{tx, ty, tz}, {tx, ty, fz}, {tx, fy, tz}, {tx, fy, fz}}; normal = new Vector3f(1, 0, 0); }
+            case "up" -> { corners = new float[][] {{fx, ty, fz}, {tx, ty, fz}, {fx, ty, tz}, {tx, ty, tz}}; normal = new Vector3f(0, 1, 0); }
+            default -> { corners = new float[][] {{fx, fy, tz}, {tx, fy, tz}, {fx, fy, fz}, {tx, fy, fz}}; normal = new Vector3f(0, -1, 0); }
+        }
+        if (isDegenerate(corners)) {
+            return;
+        }
+        float[][] uvs = {{rect[0], rect[1]}, {rect[2], rect[1]}, {rect[0], rect[3]}, {rect[2], rect[3]}};
+        for (int r = uvRotation; r > 0; r -= 90) {
+            float[] a = uvs[0];
+            uvs[0] = uvs[2];
+            uvs[2] = uvs[3];
+            uvs[3] = uvs[1];
+            uvs[1] = a;
+        }
+        if (rot != null) {
+            for (float[] p : corners) {
+                Vector3f v = new Vector3f(p[0], p[1], p[2]).sub(cubePivot);
+                rot.transform(v).add(cubePivot);
+                p[0] = v.x;
+                p[1] = v.y;
+                p[2] = v.z;
+            }
+            rot.transform(normal);
+        }
+        int[] order = {0, 2, 3, 1}; // draw order: top-left, bottom-left, bottom-right, top-right
+        float[] positions = new float[12];
+        float[] texture = new float[8];
+        for (int k = 0; k < 4; k++) {
+            int o = order[k];
+            positions[k * 3] = corners[o][0];
+            positions[k * 3 + 1] = corners[o][1];
+            positions[k * 3 + 2] = corners[o][2];
+            texture[k * 2] = uvs[o][0] / texW;
+            texture[k * 2 + 1] = uvs[o][1] / texH;
+        }
+        out.add(new Quad(positions, texture, normal));
     }
 
     /** Blockbench's box UV layout, sizes floored the way it floors them. */
