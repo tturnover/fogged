@@ -1,9 +1,7 @@
 package com.fogged.compat;
 
-import com.fogged.Fogged;
 import com.fogged.client.CreateAirHud;
 
-import java.lang.reflect.Method;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,17 +26,12 @@ import net.neoforged.fml.ModList;
  */
 public final class CreateCompatibility {
 
-    // Create is optional at runtime (no required dependency, no compile-time reference). When it is
-    // absent every fan lookup below is skipped and the nozzle filter simply stays inert -- same
-    // isolation pattern SableCompatibility uses for Sable.
+    // Create is optional at runtime. When it is absent every fan lookup below is skipped and the nozzle
+    // filter simply stays inert; when it is there, its classes are named only in com.fogged.create,
+    // which is loaded only then.
     private static final boolean CREATE = ModList.get().isLoaded("create");
 
     private static final ResourceLocation ENCASED_FAN = ResourceLocation.fromNamespaceAndPath("create", "encased_fan");
-
-    // Cached reflective handles, resolved lazily off the first fan BE encountered.
-    private static volatile Method getSpeed;
-    private static volatile Method getAirFlowDirection;
-    private static volatile boolean resolveFailed;
 
     /** A fan's readout: speed magnitude (RPM) and the direction it currently moves air (null if idle). */
     public record FanState(float speed, Direction airFlow) {
@@ -104,35 +97,7 @@ public final class CreateCompatibility {
             return FanState.NONE;
         }
         BlockEntity be = level.getBlockEntity(pos);
-        if (be == null || !resolve(be)) {
-            return FanState.NONE;
-        }
-        try {
-            float speed = getSpeed.invoke(be) instanceof Float f ? Math.abs(f) : 0.0F;
-            Direction flow = getAirFlowDirection.invoke(be) instanceof Direction d ? d : null;
-            return new FanState(speed, flow);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return FanState.NONE;
-        }
-    }
-
-    /** Resolve (once) the reflective handles off a real fan BE. False if Create's API doesn't match. */
-    private static boolean resolve(BlockEntity fanBe) {
-        if (getSpeed != null && getAirFlowDirection != null) {
-            return true;
-        }
-        if (resolveFailed) {
-            return false;
-        }
-        try {
-            getSpeed = fanBe.getClass().getMethod("getSpeed");
-            getAirFlowDirection = fanBe.getClass().getMethod("getAirFlowDirection");
-            return true;
-        } catch (NoSuchMethodException e) {
-            resolveFailed = true;
-            Fogged.LOGGER.warn("Create fan present but expected methods not found; nozzle filter stays inert", e);
-            return false;
-        }
+        return be == null ? FanState.NONE : com.fogged.create.CreateContent.fan(be);
     }
 
     private CreateCompatibility() {

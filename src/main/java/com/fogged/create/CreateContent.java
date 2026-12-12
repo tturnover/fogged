@@ -73,6 +73,17 @@ public final class CreateContent {
     }
 
     /** A goggled FE compressor block entity; see AirCompressorBlockEntity#create. */
+    /**
+     * A Create fan's readout: its speed (RPM, either way round) and the way it moves air (null idle).
+     * {@link com.fogged.compat.CreateCompatibility.FanState#NONE} for any other block entity.
+     */
+    public static com.fogged.compat.CreateCompatibility.FanState fan(net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (!(be instanceof com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity fan)) {
+            return com.fogged.compat.CreateCompatibility.FanState.NONE;
+        }
+        return new com.fogged.compat.CreateCompatibility.FanState(Math.abs(fan.getSpeed()), fan.getAirFlowDirection());
+    }
+
     public static com.fogged.block.AirCompressorBlockEntity goggledCompressor(BlockPos pos, BlockState state) {
         return new GoggledAirCompressorBlockEntity(pos, state);
     }
