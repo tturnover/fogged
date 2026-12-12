@@ -17,19 +17,15 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The murk's surface where it is not the open plane: under a sealed room's or a pocket's air
- * (RoomSurfaces), a ship room's line and its sides (ShipRooms), and a zone's well floor (ClearWells).
- * Each is drawn with the plane's own shader as a LocalSurface kind, its foam from its own edges.
- * Called by {@link FogPlaneRenderer}, which also lends its uniforms to the shader-pack path here.
+ * The murk's surface where it is not the open plane: under rooms' and pockets' air, ships' rooms and wells'
+ * floors, each drawn with the plane's shader as a LocalSurface kind with foam from its own edges.
  */
 final class LocalSurfaces {
 
     private LocalSurfaces() {}
 
-    // The murk's surface where it meets sealed rooms' air from below (RoomSurfaces): the plane's own
-    // draw at each height the faces stand at, its foam from the faces' edges (LocalSurface), and fogged
-    // as the camera's surroundings are -- the fog this frame was set up with -- rather than with the
-    // tighter fog the plane takes from inside the murk.
+    // The murk's surface where it meets sealed rooms' air from below (RoomSurfaces), on ships and in wells,
+    // fogged as the camera's surroundings are rather than with the plane's tighter fog from inside.
     static void draw(ShaderInstance shader, Minecraft mc, Vec3 cam, float fadeStart, float fadeEnd,
             float depthValid, float fogStart, float fogEnd, float[] fogColor, float partial) {
         java.util.List<RoomSurfaces.Surface> surfaces = RoomSurfaces.surfaces(mc.level);
@@ -43,75 +39,22 @@ final class LocalSurfaces {
         RenderSystem.setShaderFogEnd(fogEnd);
         RenderSystem.setShaderFogColor(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
         float[] plane = Config.planeColor();
-        boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
+        float[] fade = { fadeStart, fadeEnd, depthValid };
         for (RoomSurfaces.Surface surface : AutoPilot.skip("rooms") ? java.util.List.<RoomSurfaces.Surface>of() : surfaces) {
-            double y = surface.y();
-            boolean under = cam.y < y;
-            FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
-            MurkColumns.unbind(shader); // these are the air's own edge
-            shader.safeGetUniform("LocalSurface").set(1.0F);
-            int holes = softEdges ? EntityHoles.gather(mc.level, cam, y) : 0;
-            shader.safeGetUniform("EntityHoleCount").set(holes);
-            shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
+            begin(shader, mc, cam, fade, surface.y(), 1.0F);
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            roomFaces(bb, surface.faces(), cam, y, plane[0], plane[1], plane[2], false);
+            roomFaces(bb, surface.faces(), cam, surface.y(), plane[0], plane[1], plane[2], false);
             BufferUploader.drawWithShader(bb.buildOrThrow());
         }
-        // Rooms on ships: their faces turned with the ship, so each keeps to the ship's grid. Their colour
-        // rides in ColorModulator, their place in their block in the vertex colour (see the shader).
         for (ShipRooms.Ship ship : ShipRooms.ships()) {
-            if (ship.faces().isEmpty() && ship.sides().isEmpty() || AutoPilot.skip("ships")) {
-                continue;
+            if (!(ship.faces().isEmpty() && ship.sides().isEmpty() || AutoPilot.skip("ships"))) {
+                drawShip(shader, mc, cam, fade, ship, plane, partial);
             }
-            org.joml.Matrix4d toWorld = ShipRooms.toWorld(mc.level, ship, partial);
-            if (toWorld == null) {
-                continue;
-            }
-            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level));
-            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level));
-            if (f.isEmpty() && sd.isEmpty()) {
-                continue;
-            }
-            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
-                    : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
-            boolean under = cam.y < faceY;
-            FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
-            MurkColumns.unbind(shader);
-            shader.safeGetUniform("LocalSurface").set(2.0F);
-            org.joml.Matrix4f local = shipLocal(toWorld, cam, f.isEmpty() ? sd : f);
-            shader.safeGetUniform("ShipLocal").set(local);
-            shader.safeGetUniform("ShipWorld").set(new org.joml.Matrix4f(local).invert());
-            int holes = softEdges ? EntityHoles.gather(mc.level, cam, faceY) : 0;
-            shader.safeGetUniform("EntityHoleCount").set(holes);
-            shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
-            RenderSystem.setShaderColor(plane[0], plane[1], plane[2], 1.0F);
-            BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            shipFaces(bb, f, toWorld, cam, false);
-            if (AutoPilot.skip("redsides") && !sd.isEmpty()) {
-                if (!f.isEmpty()) {
-                    BufferUploader.drawWithShader(bb.buildOrThrow());
-                }
-                RenderSystem.setShaderColor(1.0F, 0.0F, 0.0F, 1.0F);
-                bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            }
-            shipSides(bb, sd, toWorld, cam, false);
-            sideDepth(true);
-            BufferUploader.drawWithShader(bb.buildOrThrow());
-            sideDepth(false);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
-        // The wells fog_clearing blocks hold open: the surface stepping down into each, drawn as a ship
-        // room's is, a piece per floor height of each group of wells run together (ClearWells), its sides
-        // up to the open surface or the shallower floor next to it.
+        // Wells drawn as a ship room's surface is, a piece per floor height (ClearWells), but on the
+        // world's grid (kind 3), so they take the foam map too.
         for (ClearWells.Well well : AutoPilot.skip("rooms") ? java.util.List.<ClearWells.Well>of() : ClearWells.wells()) {
-            boolean under = cam.y < well.floor();
-            FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
-            MurkColumns.unbind(shader);
-            // 3: a ship room's kind of surface, but on the world's grid, so it takes the foam map too.
-            shader.safeGetUniform("LocalSurface").set(3.0F);
-            int holes = softEdges ? EntityHoles.gather(mc.level, cam, well.floor()) : 0;
-            shader.safeGetUniform("EntityHoleCount").set(holes);
-            shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
+            begin(shader, mc, cam, fade, well.floor(), 3.0F);
             RenderSystem.setShaderColor(plane[0], plane[1], plane[2], 1.0F);
             BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             wellSurface(bb, well, cam, ClearWells.surface());
@@ -124,6 +67,54 @@ final class LocalSurfaces {
         RenderSystem.setShaderFogStart(start);
         RenderSystem.setShaderFogEnd(end);
         RenderSystem.setShaderFogColor(color[0], color[1], color[2], color[3]);
+    }
+
+    // One surface's uniforms at height y: seen from above or below, no columns (it is the air's own edge),
+    // its kind, and the entity holes at its height. fade: fade start, end and depthValid.
+    private static void begin(ShaderInstance shader, Minecraft mc, Vec3 cam, float[] fade, double y, float kind) {
+        boolean under = cam.y < y;
+        FogPlaneRenderer.setSurfaceUniforms(shader, mc, cam, fade[0], fade[1], fade[2], under ? 1.0F : 0.0F, under ? 0.0F : 1.0F);
+        MurkColumns.unbind(shader);
+        shader.safeGetUniform("LocalSurface").set(kind);
+        int holes = Config.PLANE_SOFT_OCCLUSION.getAsBoolean() ? EntityHoles.gather(mc.level, cam, y) : 0;
+        shader.safeGetUniform("EntityHoleCount").set(holes);
+        shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
+    }
+
+    // A ship's rooms: faces turned with the ship so each keeps to its grid; colour in ColorModulator, the
+    // place in its block in the vertex colour (see the shader).
+    private static void drawShip(ShaderInstance shader, Minecraft mc, Vec3 cam, float[] fade, ShipRooms.Ship ship,
+            float[] plane, float partial) {
+        org.joml.Matrix4d toWorld = ShipRooms.toWorld(mc.level, ship, partial);
+        if (toWorld == null) {
+            return;
+        }
+        it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level));
+        it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level));
+        if (f.isEmpty() && sd.isEmpty()) {
+            return;
+        }
+        double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
+                : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
+        begin(shader, mc, cam, fade, faceY, 2.0F);
+        org.joml.Matrix4f local = shipLocal(toWorld, cam, f.isEmpty() ? sd : f);
+        shader.safeGetUniform("ShipLocal").set(local);
+        shader.safeGetUniform("ShipWorld").set(new org.joml.Matrix4f(local).invert());
+        RenderSystem.setShaderColor(plane[0], plane[1], plane[2], 1.0F);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        shipFaces(bb, f, toWorld, cam, false);
+        if (AutoPilot.skip("redsides") && !sd.isEmpty()) {
+            if (!f.isEmpty()) {
+                BufferUploader.drawWithShader(bb.buildOrThrow());
+            }
+            RenderSystem.setShaderColor(1.0F, 0.0F, 0.0F, 1.0F);
+            bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        }
+        shipSides(bb, sd, toWorld, cam, false);
+        sideDepth(true);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+        sideDepth(false);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     // One height's faces (x, z, neighbour bits in threes) as camera-relative quads. The core path packs
@@ -240,14 +231,9 @@ final class LocalSurfaces {
         }
     }
 
-    // One well's surface (ClearWells), as shipFaces and shipSides draw a ship room's: its floor's rim a
-    // block at a time with its foam bits, the rest of its floor in runs along X with none, and its sides
-    // each one quad from the floor up to the open surface, so its flow runs down the whole of it.
-    // Cut the runs (world heights, lo, hi in pairs) of a well's side out of the blocks of column x, z
-    // whose face toward the well (`face`) is closed: there the side stands on a wall, not on the murk.
-    // Drawn pulled toward the camera (sideDepth), it won over the block it lay on, so a sloped bank at
-    // the well's edge showed as a sheet of fog standing straight up instead of as its blocks. Returns the
-    // new count; grows `runs` as it must.
+    // The runs (world heights, lo and hi in pairs) of a well's side left after cutting out the blocks of
+    // column x, z whose face toward the well is closed, where pulled-forward sides showed as standing fog
+    // over a sloped bank. Returns the new count.
     private static int openRuns(int x, int z, net.minecraft.core.Direction face, double[] runs, int count) {
         net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
         if (level == null || count == 0) {
@@ -284,6 +270,8 @@ final class LocalSurfaces {
 
     private static final double[] OPEN_RUNS = new double[64];
 
+    // One well's surface, as a ship room's is drawn: its rim a block at a time with foam bits, its middle in
+    // runs along X, and each side one quad up to the open surface so its flow runs the whole height.
     static void wellSurface(BufferBuilder bb, ClearWells.Well well, Vec3 cam, double surface) {
         float fy = (float) (well.floor() + MurkSurfaces.LIFT - cam.y); // off the block face (MurkSurfaces)
         if (well.floor() > cam.y - 4096.0) { // a well with no floor has none to draw

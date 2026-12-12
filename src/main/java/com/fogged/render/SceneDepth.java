@@ -19,42 +19,13 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 
-// Per-frame snapshot of the scene depth buffer in a texture of its own, taken just before the fog
-// plane draws so it holds the whole scene as it stands at that point -- terrain, entities, block
-// entities and Flywheel's instanced visuals -- but not the plane or its vapour. Water is drawn only
-// after the plane, so the plane adds the streams crossing the surface to the snapshot itself, as
-// depth-only boxes drawn straight into this target (WaterProxies#draw, via
-// beginOverlay/endOverlay). The plane and vapour shaders sample it to soft-fade as they approach
-// occluding geometry, so a block, shore, mob, machine or falling stream silhouette reads as a
-// gradient instead of a hard depth cut. Retaken at the end of the frame by MurkComposite, which
-// needs the finished frame's depth in a texture it can safely sample.
-//
-// OPAQUE is a second snapshot from the same moment, kept as taken -- no streams -- for MurkComposite
-// under a shader pack: from inside the murk it says what lies behind a pixel of water, so the murk of
-// the world behind the water shows through it the way it does without a pack.
-
-
-//
-// The depth comes from whatever framebuffer is CURRENTLY BOUND FOR DRAWING, asked of GL directly,
-// not from Minecraft.getMainRenderTarget(). Those are not always the same buffer: vanilla itself
-// binds translucentTarget / particlesTarget (each with its own copied depth) under Fabulous
-// graphics, and a renderer that redirects the pipeline can move it anywhere. Reading main's depth
-// while the scene is being drawn somewhere else yields a snapshot of a different buffer -- which
-// looks exactly like a snapshot that is missing everything drawn this frame.
-//
-// A separate copy is required because the plane WRITES depth: sampling the live depth attachment while
-// it is also the render target's depth buffer is a read/write feedback loop (undefined in GL). The copy
-// is produced by drawing a full-screen quad that samples the main target's depth texture and writes
-// gl_FragDepth into our own target (depth_copy shader), rather than glBlitFramebuffer: a blit requires
-// the source and destination depth formats to match bit-for-bit, which fails with GL_INVALID_OPERATION
-// the moment any other installed mod reconfigures the main target's depth format (a different chunk-
-// rendering backend, a shader-pack-style renderer, anything that touches Minecraft.getMainRenderTarget).
-// A shader read is format-agnostic -- sampling a depth texture always yields a normalised [0,1] value
-// regardless of its backing storage -- so this sidesteps that whole failure class instead of only
-// working around one instance of it.
+// A per-frame copy of the scene depth from whichever framebuffer is bound for drawing (Fabulous and other
+// renderers move it off main), taken before the plane, which writes depth, so the plane and vapour can
+// soft-fade at what hides them. Copied by a shader, as a blit fails when another mod changes the depth format.
 public final class SceneDepth {
 
     public static final SceneDepth SCENE = new SceneDepth();
+    // The same moment's copy without streams, for MurkComposite: what lies behind a pixel of water.
     public static final SceneDepth OPAQUE = new SceneDepth();
 
     private TextureTarget copy;
@@ -110,7 +81,6 @@ public final class SceneDepth {
             h = mh;
             depthAvailable = true; // retry after every resize, in case a prior failure was transient
         }
-
         // Prefer the bound target's own depth; fall back to main's only when it has none to sample.
         int depthTex = boundDepthTexture();
         if (depthTex == 0) {
@@ -121,56 +91,19 @@ public final class SceneDepth {
             logFailureOnce("no framebuffer in the pipeline exposes a sampleable depth texture");
             return;
         }
-
-        // Under an Iris shader pack the depth_copy draw below is a no-op: Iris turns off colour and
-        // depth writes for every shader that is not its own while it renders the world. The depth is
-        // still right there -- the pack's gbuffer framebuffer, bound at this point, carries the main
-        // target's depth texture as its depth attachment -- so copy it with the fixed-function path
-        // instead. glCopyTexSubImage2D reads the bound read framebuffer's depth into the bound texture
-        // and, unlike a blit, converts between depth formats rather than demanding they match.
+        // Under a pack Iris turns off writes for shaders not its own, so the depth_copy draw does nothing;
+        // the pack's gbuffer carries main's depth, copied the fixed-function way, which converts formats.
         if (IrisCompatibility.shaderPackActive()) {
             copyFixedFunction(depthTex, mw, mh, resized);
             return;
         }
-
         ShaderInstance shader = FogShaders.DEPTH_COPY;
         if (shader == null) {
             depthAvailable = false; // shader not loaded/compiled yet; nothing to draw with this frame
             return;
         }
-
-        copy.bindWrite(true);
-        // Only depth matters downstream; never touch copy's color attachment.
-        RenderSystem.colorMask(false, false, false, false);
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthFunc(GL11.GL_ALWAYS); // commit every fragment's depth regardless of the clear
-        // The quad below is wound back-facing under GL's default CCW-front convention; without this,
-        // terrain's leftover backface-cull state (still active from the pass just before this stage)
-        // discards the whole draw and copy silently never receives any fragment writes at all.
-        RenderSystem.disableCull();
-        RenderSystem.setShaderTexture(0, depthTex);
-        RenderSystem.setShader(() -> shader);
-
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        bb.addVertex(-1.0F, -1.0F, 0.0F);
-        bb.addVertex(-1.0F, 1.0F, 0.0F);
-        bb.addVertex(1.0F, 1.0F, 0.0F);
-        bb.addVertex(1.0F, -1.0F, 0.0F);
-        BufferUploader.drawWithShader(bb.buildOrThrow());
-
-        RenderSystem.colorMask(true, true, true, true);
-        RenderSystem.depthFunc(GL11.GL_LEQUAL); // vanilla default
-        RenderSystem.enableCull();
-        // Rebind whatever was bound before this capture, not main: binding main unconditionally would
-        // redirect the rest of the frame away from a target another renderer had put in place.
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, sourceFbo);
-        GlStateManager._viewport(0, 0, mw, mh);
-
-        // Defense-in-depth: check once per resize (not every frame -- an unconditional glGetError() call
-        // forces a driver sync point, itself a frame-hitch risk) in case something about the copy target
-        // or the sampled texture is unusable in a way this code doesn't otherwise detect.
+        copyWithShader(shader, depthTex, mw, mh);
+        // Checked once per resize, as glGetError forces a driver sync, a hitch every frame.
         if (resized) {
             int err = GL11.glGetError();
             if (err != GL11.GL_NO_ERROR) {
@@ -178,6 +111,31 @@ public final class SceneDepth {
                 logFailureOnce("GL error " + err + " while copying scene depth");
             }
         }
+    }
+
+    // Depth only into copy, every fragment, culling off (the quad is back-facing and terrain leaves culling
+    // on); then back to whatever was bound, not main, so another renderer's target is kept.
+    private void copyWithShader(ShaderInstance shader, int depthTex, int mw, int mh) {
+        copy.bindWrite(true);
+        RenderSystem.colorMask(false, false, false, false);
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderSystem.disableCull();
+        RenderSystem.setShaderTexture(0, depthTex);
+        RenderSystem.setShader(() -> shader);
+        Tesselator tess = Tesselator.getInstance();
+        BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+        bb.addVertex(-1.0F, -1.0F, 0.0F);
+        bb.addVertex(-1.0F, 1.0F, 0.0F);
+        bb.addVertex(1.0F, 1.0F, 0.0F);
+        bb.addVertex(1.0F, -1.0F, 0.0F);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+        RenderSystem.colorMask(true, true, true, true);
+        RenderSystem.depthFunc(GL11.GL_LEQUAL); // vanilla default
+        RenderSystem.enableCull();
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, sourceFbo);
+        GlStateManager._viewport(0, 0, mw, mh);
     }
 
     private void copyFixedFunction(int depthTex, int mw, int mh, boolean resized) {
@@ -205,10 +163,8 @@ public final class SceneDepth {
         }
     }
 
-    // Bind this snapshot's target for drawing, so more depth can be laid into it after the capture
-    // (WaterProxies#draw): depth-tested against what the capture holds, colour
-    // writes off. endOverlay puts back the framebuffer that was bound. False when there is no
-    // usable snapshot to draw into.
+    // Binds this snapshot's target, depth-tested and colour off, so more depth can be laid in after the
+    // capture (WaterProxies#draw); false with no usable snapshot. endOverlay puts back what was bound.
     public boolean beginOverlay() {
         if (!depthAvailable || copy == null) {
             return false;

@@ -35,23 +35,8 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
-// The murk past the render distance, drawn from inside Distant Horizons' own render pass. Every DH type
-// in the mod is confined to this class, which nothing touches unless DH is installed (see
-// DistantHorizonsCompatibility).
-//
-// The plane is drawn at DhApiBeforeFogRenderEvent. By then DH has laid down its opaque terrain and its
-// water and nothing else, with its framebuffer bound, so a quad at the surface is depth-tested against
-// the LODs by the same depth buffer they went into -- that test IS the cut at height, with no terrain
-// query and no second projection to reconcile. Everything DH does to LODs afterwards happens to the
-// plane as well, because to DH it is one more thing in the buffers: its fog reads the depth the plane
-// wrote, its far fade and anti-aliasing take the colour, and the apply pass carries it to the screen.
-//
-// Depth here is DH's and not vanilla's. 3.3 draws in reverse Z: with no glClipControl, so the projection
-// puts the far plane at NDC 0 and near at 1, which lands in the window at 0.5..1 with the buffer cleared
-// to 0. Nothing in this pass assumes any of that. The matrices are DH's, the depth function is left as
-// DH set it, and the shaders are told what "nothing drawn" reads as.
-//
-// In the murk there is nothing out there to see, so LODs are not drawn at all; see BeforeRender.
+// The murk past the render distance, drawn inside Distant Horizons' own pass; every DH type in the mod
+// is confined here, untouched unless DH is installed (DistantHorizonsCompatibility).
 public final class DhFarPass {
 
     // DH's API 7.1 is mod version 3.3.0, the first to say which way its depth runs. Older than that the
@@ -59,11 +44,8 @@ public final class DhFarPass {
     private static final int MIN_API_MAJOR = 7;
     private static final int MIN_API_MINOR = 1;
 
-    // How far past the render distance the quad stays solid before the far pass takes the surface. The
-    // far pass's colour lands in the main target before vanilla draws, so vanilla terrain and water
-    // are painted over it: anywhere they can still reach, the quad has to be there to hide them, or
-    // its dithered rim becomes a ring of the world under the surface. Chunks stop a little past the
-    // render distance, by the width of one at most.
+    // How far past the render distance the quad stays solid before the far pass takes over: vanilla paints
+    // over the far pass, so wherever its chunks reach the quad must hide them.
     private static final float HANDOFF_MARGIN = 32.0F;
 
     // How far under the quad's edge the far pass starts. The two compute that radius from separately
@@ -75,11 +57,8 @@ public final class DhFarPass {
     // Taken off that, so the quad has handed over before the first LOD fragment can appear.
     private static final float LOD_START_MARGIN = 2.0F;
 
-    // Our own copy of LOD depth, taken before the plane goes in: the plane writes this depth buffer, and
-    // the shaders read it (see the class note in DistantHorizonsCompatibility). Same format DH allocates
-    // (GlDhMetaRenderer), so it is a plain blit and keeps all of reverse Z's precision. SceneDepth's
-    // copy goes through a shader for the sake of formats it cannot know, and lands in a fixed-point
-    // buffer that would throw that precision away out here.
+    // Our copy of LOD depth, taken before the plane writes DH's: a plain blit in DH's own format, keeping
+    // reverse Z's precision, which SceneDepth's fixed-point copy would lose out here.
     private static int depthTex;
     private static int depthFbo;
     private static int depthW;
@@ -120,9 +99,8 @@ public final class DhFarPass {
                 && !IrisCompatibility.shaderPackActive();
     }
 
-    // Whether the LODs are hidden: the camera in the murk as the fog has it (AirtightView.viewInMurk) --
-    // not in a pumped room's or a sphere's clear air under the surface, from which the murk pass lays
-    // the murk over whatever is seen through it, LODs and all, as it does the world.
+    // Whether the LODs are hidden: the camera in the murk as the fog has it, not in a room's clear air
+    // under the surface, from which the murk pass fogs LODs as it does the world.
     private static boolean inMurk(Minecraft mc, Camera camera) {
         return com.fogged.render.AirtightView.viewInMurk(mc.level, camera.getPosition());
     }
@@ -138,17 +116,8 @@ public final class DhFarPass {
         Fogged.LOGGER.warn("Fogged: could not {} Distant Horizons; the plane stops at the render distance", what, e);
     }
 
-    // In the murk the fog closes in long before the render distance, so every LOD on screen would be
-    // hidden anyway, and all of them drawn first. Cancelling the pass is the whole of the fog there:
-    // what is behind the world is the background FogModifier has already turned to the murk's colour.
-    //
-    // DH's vanilla-fade pass does not go through this event. It runs a little later in the frame and
-    // reads what the terrain pass left in DH's textures, so those are cleared on the way in, or it
-    // would keep fading the last LODs drawn over the terrain.
-    //
-    // This used to be done by overriding DH's fog config through the API, which needed to be applied
-    // and released on every crossing and shows up in DH's screen as "set by API". An event is one
-    // frame's decision, and has nothing to release.
+    // In the murk every LOD would be fogged out, so DH's pass is cancelled and the murk-coloured background
+    // shows; DH's textures are cleared too, or its later vanilla-fade pass fades the last LODs drawn.
     private static final class BeforeRender extends DhApiBeforeRenderEvent {
         @Override
         public void beforeRender(DhApiCancelableEventParam<DhApiRenderParam> event) {
@@ -168,6 +137,11 @@ public final class DhFarPass {
         }
     }
 
+    /**
+     * Draws at DhApiBeforeFogRenderEvent, after DH's opaque terrain and water, testing and writing DH's own
+     * depth (reverse Z, its matrices), so DH's fog, fade and apply pass carry the plane like a LOD. Not
+     * under Iris, whose gbuffers replace DH's framebuffer; Sodium changes nothing.
+     */
     private static final class BeforeFog extends DhApiBeforeFogRenderEvent {
         @Override
         public void beforeRender(DhApiCancelableEventParam<EventParam> event) {
@@ -208,33 +182,57 @@ public final class DhFarPass {
         }
         DistantHorizonsCompatibility.publish(depthTex, color.payload, proxy.getDepthDirection().farDepth, lodStart, inner, new Matrix4f(proj).mul(view).invert());
 
-        // Everything Blaze3D's draw path would otherwise assume about a pass it has not been told about.
-        // DH keeps its own idea of this state between its renderers, so it goes back as it was found.
-        // VAO first: BufferUploader remembers the last buffer it bound, and DH has bound its own since.
-        int vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-        int blendSrc = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
-        int blendDst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
-        int blendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
-        int blendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
-        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
-        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        BufferUploader.invalidate();
-        Matrix4f savedProj = new Matrix4f(RenderSystem.getProjectionMatrix());
-        VertexSorting savedSorting = RenderSystem.getVertexSorting();
-        RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
-        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
-        mvStack.pushMatrix();
-        mvStack.set(view);
-        RenderSystem.applyModelViewMatrix();
+        GlState saved = GlState.enter(proj, view);
         try {
             FogPlaneRenderer.drawFar(mc, cam, lodStart - HANDOFF_OVERLAP, outer);
             FogVapor.drawFar(mc, cam, lodStart, outer);
         } finally {
+            saved.leave();
+        }
+    }
+
+    // What Blaze3D's draw path assumes about a pass it was not told of, set to DH's matrices and put back
+    // as DH left it; the VAO first, as BufferUploader remembers the last buffer it bound.
+    private static final class GlState {
+        private int vao;
+        private int program;
+        private int depthFunc;
+        private int blendSrc;
+        private int blendDst;
+        private int blendSrcAlpha;
+        private int blendDstAlpha;
+        private boolean blend;
+        private boolean cull;
+        private Matrix4f proj;
+        private VertexSorting sorting;
+
+        static GlState enter(Matrix4f proj, Matrix4f view) {
+            GlState g = new GlState();
+            g.vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+            g.program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+            g.depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+            g.blendSrc = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+            g.blendDst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+            g.blendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+            g.blendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+            g.blend = GL11.glIsEnabled(GL11.GL_BLEND);
+            g.cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+            BufferUploader.invalidate();
+            g.proj = new Matrix4f(RenderSystem.getProjectionMatrix());
+            g.sorting = RenderSystem.getVertexSorting();
+            RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
+            Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+            mvStack.pushMatrix();
+            mvStack.set(view);
+            RenderSystem.applyModelViewMatrix();
+            return g;
+        }
+
+        void leave() {
+            Matrix4fStack mvStack = RenderSystem.getModelViewStack();
             mvStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
-            RenderSystem.setProjectionMatrix(savedProj, savedSorting);
+            RenderSystem.setProjectionMatrix(proj, sorting);
             BufferUploader.invalidate();
             GL30.glBindVertexArray(vao);
             GL20.glUseProgram(program);
@@ -255,14 +253,10 @@ public final class DhFarPass {
         }
     }
 
-    // DH's vanilla fade, at the head of the tripwire layer, blends whatever has vanilla depth towards
-    // DH's colour at that pixel, by distance. The quad has vanilla depth, so without this DH takes it
-    // for terrain and fades it into the LOD ocean underneath: a disc of it around the camera, once the
-    // camera is high enough for the 3D distance to reach the fade. The fade leaves a pixel alone where
-    // DH's alpha is 0, so that is what the quad stamps into DH's colour texture, tested against vanilla
-    // depth so a hill in front of it still fades as DH means it to. It has to be now: DH's own passes
-    // set that alpha to 1 on the way out, and the fade only reads it later.
-    /** Aim the next draw at DH's colour alpha, under vanilla's depth. False when there is no such texture. */
+    /**
+     * Aims the next draw at DH's colour alpha under vanilla's depth, false with no such texture: DH's
+     * vanilla fade skips alpha 0, so the quad stamps 0 there, or DH fades it into the LOD ocean as a disc.
+     */
     public static boolean beginFadeMask(int mainDepthTexture) {
         DhApiResult<Integer> color = DhApi.Delayed.renderProxy.getDhColorTextureGlId();
         if (!color.success || color.payload == null || color.payload <= 0 || mainDepthTexture == 0) {

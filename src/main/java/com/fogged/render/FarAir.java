@@ -19,19 +19,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The clear air the volumetric murk is marched around that the exact paths leave out, at a coarser
- * level of detail: the breathing spheres past the nearest {@link MurkAirMask#MAX_SPHERES}, and the
- * sealed rooms' air outside {@link MurkAirMask}'s block-by-block box. So there is no limit on how many
- * there are, nor on how far out: the nearer, the finer.
- *
- * <p>Three nested boxes about the camera, each {@link #N} x {@link #H} x {@link #N} cells, the cells 2,
- * 4 and 8 blocks on a side: out to 128, 256 and 512 blocks from it. A cell is air when the most of it
- * is (rooms) or its middle is (spheres), a bit per cell, packed as MurkAirMask packs its blocks: two
- * texels of 32 cells a column, the levels side by side. The shader asks the finest box the point is
- * in (fogged_air.glsl, fogged_farAir).
- *
- * <p>Rebuilt only when what goes into it changes or the camera wanders off a box's middle, and no more
- * often than every {@link #MIN_TICKS} ticks. Client only.
+ * Clear air the exact paths leave out (spheres past MurkAirMask's limit, rooms outside its block box), as
+ * a bit per cell in three nested camera boxes of 2, 4 and 8 block cells, so any number reach any distance.
+ * Rebuilt only when its inputs change or the camera wanders, at most every {@link #MIN_TICKS} ticks.
  */
 public final class FarAir {
 
@@ -63,32 +53,9 @@ public final class FarAir {
      */
     static void update(ClientLevel level, Vec3 cam, List<double[]> spheres, LongOpenHashSet rooms, int[] fine) {
         long tick = level.getGameTime();
-        // Each box centred on the camera to its own cell, kept until the camera is an eighth of it off.
-        boolean moved = false;
         int[][] want = new int[LEVELS][3];
-        for (int k = 0; k < LEVELS; k++) {
-            int c = cell(k);
-            int[] o = ORIGIN[k];
-            double[] at = { cam.x, cam.y, cam.z };
-            int[] size = { N * c, H * c, N * c };
-            for (int a = 0; a < 3; a++) {
-                int centred = Math.floorDiv(Mth.floor(at[a]), c) * c - size[a] / 2;
-                want[k][a] = centred;
-                if (texture == null || Math.abs(at[a] - (o[a] + size[a] / 2.0)) >= size[a] / 8.0) {
-                    moved = true;
-                }
-            }
-        }
-        long sig = rooms.size() * 31L + RoomAir.version();
-        for (int v : fine) {
-            sig = sig * 31 + v;
-        }
-        for (double[] s : spheres) {
-            sig = sig * 31 + Math.round(s[0] * 2);
-            sig = sig * 31 + Math.round(s[1] * 2);
-            sig = sig * 31 + Math.round(s[2] * 2);
-            sig = sig * 31 + Math.round(s[3] * 2);
-        }
+        boolean moved = recentre(cam, want);
+        long sig = signature(spheres, rooms, fine);
         if (!moved && sig == builtSig) {
             return;
         }
@@ -115,51 +82,98 @@ public final class FarAir {
         boxMinX = boxMinY = boxMinZ = Double.MAX_VALUE;
         boxMaxX = boxMaxY = boxMaxZ = -Double.MAX_VALUE;
         for (int k = 0; k < LEVELS; k++) {
+            found |= markRooms(img, k, rooms, fine);
+            found |= markSpheres(img, k, spheres);
+        }
+        any = found;
+        texture.upload();
+    }
+
+    // Each box centred on the camera to its own cell, into want; true when one is an eighth of it off.
+    private static boolean recentre(Vec3 cam, int[][] want) {
+        boolean moved = false;
+        double[] at = { cam.x, cam.y, cam.z };
+        for (int k = 0; k < LEVELS; k++) {
             int c = cell(k);
             int[] o = ORIGIN[k];
-            // Rooms: a cell is air when the most of its blocks are.
-            Long2IntOpenHashMap count = new Long2IntOpenHashMap();
-            for (long b : rooms) {
-                int x = BlockPos.getX(b), y = BlockPos.getY(b), z = BlockPos.getZ(b);
-                if (x >= fine[0] && y >= fine[1] && z >= fine[2] && x < fine[0] + fine[3] && y < fine[1] + fine[4]
-                        && z < fine[2] + fine[3]) {
-                    continue;
-                }
-                int ix = Math.floorDiv(x - o[0], c), iy = Math.floorDiv(y - o[1], c), iz = Math.floorDiv(z - o[2], c);
-                if (ix < 0 || iy < 0 || iz < 0 || ix >= N || iy >= H || iz >= N) {
-                    continue;
-                }
-                count.addTo(BlockPos.asLong(ix, iy, iz), 1);
-            }
-            int half = c * c * c / 2;
-            for (Long2IntOpenHashMap.Entry e : count.long2IntEntrySet()) {
-                if (e.getIntValue() >= half) {
-                    long key = e.getLongKey();
-                    found |= mark(img, k, BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+            int[] size = { N * c, H * c, N * c };
+            for (int a = 0; a < 3; a++) {
+                want[k][a] = Math.floorDiv(Mth.floor(at[a]), c) * c - size[a] / 2;
+                if (texture == null || Math.abs(at[a] - (o[a] + size[a] / 2.0)) >= size[a] / 8.0) {
+                    moved = true;
                 }
             }
-            // Spheres: a cell is air when its middle is in one.
-            for (double[] s : spheres) {
-                double r = s[3];
-                int x0 = Math.max(0, Mth.floor((s[0] - r - o[0]) / c)), x1 = Math.min(N - 1, Mth.floor((s[0] + r - o[0]) / c));
-                int y0 = Math.max(0, Mth.floor((s[1] - r - o[1]) / c)), y1 = Math.min(H - 1, Mth.floor((s[1] + r - o[1]) / c));
-                int z0 = Math.max(0, Mth.floor((s[2] - r - o[2]) / c)), z1 = Math.min(N - 1, Mth.floor((s[2] + r - o[2]) / c));
-                for (int ix = x0; ix <= x1; ix++) {
-                    for (int iy = y0; iy <= y1; iy++) {
-                        for (int iz = z0; iz <= z1; iz++) {
-                            double dx = o[0] + (ix + 0.5) * c - s[0];
-                            double dy = o[1] + (iy + 0.5) * c - s[1];
-                            double dz = o[2] + (iz + 0.5) * c - s[2];
-                            if (dx * dx + dy * dy + dz * dz <= r * r) {
-                                found |= mark(img, k, ix, iy, iz);
-                            }
+        }
+        return moved;
+    }
+
+    // A hash of what the boxes are built from, so an unchanged frame skips the rebuild.
+    private static long signature(List<double[]> spheres, LongOpenHashSet rooms, int[] fine) {
+        long sig = rooms.size() * 31L + RoomAir.version();
+        for (int v : fine) {
+            sig = sig * 31 + v;
+        }
+        for (double[] s : spheres) {
+            sig = sig * 31 + Math.round(s[0] * 2);
+            sig = sig * 31 + Math.round(s[1] * 2);
+            sig = sig * 31 + Math.round(s[2] * 2);
+            sig = sig * 31 + Math.round(s[3] * 2);
+        }
+        return sig;
+    }
+
+    // Box k's cells that are rooms' air, a cell being air when most of its blocks are; the fine box's are left out.
+    private static boolean markRooms(NativeImage img, int k, LongOpenHashSet rooms, int[] fine) {
+        int c = cell(k);
+        int[] o = ORIGIN[k];
+        Long2IntOpenHashMap count = new Long2IntOpenHashMap();
+        for (long b : rooms) {
+            int x = BlockPos.getX(b), y = BlockPos.getY(b), z = BlockPos.getZ(b);
+            if (x >= fine[0] && y >= fine[1] && z >= fine[2] && x < fine[0] + fine[3] && y < fine[1] + fine[4]
+                    && z < fine[2] + fine[3]) {
+                continue;
+            }
+            int ix = Math.floorDiv(x - o[0], c), iy = Math.floorDiv(y - o[1], c), iz = Math.floorDiv(z - o[2], c);
+            if (ix < 0 || iy < 0 || iz < 0 || ix >= N || iy >= H || iz >= N) {
+                continue;
+            }
+            count.addTo(BlockPos.asLong(ix, iy, iz), 1);
+        }
+        boolean found = false;
+        int half = c * c * c / 2;
+        for (Long2IntOpenHashMap.Entry e : count.long2IntEntrySet()) {
+            if (e.getIntValue() >= half) {
+                long key = e.getLongKey();
+                found |= mark(img, k, BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+            }
+        }
+        return found;
+    }
+
+    // Box k's cells whose middle is inside a sphere.
+    private static boolean markSpheres(NativeImage img, int k, List<double[]> spheres) {
+        int c = cell(k);
+        int[] o = ORIGIN[k];
+        boolean found = false;
+        for (double[] s : spheres) {
+            double r = s[3];
+            int x0 = Math.max(0, Mth.floor((s[0] - r - o[0]) / c)), x1 = Math.min(N - 1, Mth.floor((s[0] + r - o[0]) / c));
+            int y0 = Math.max(0, Mth.floor((s[1] - r - o[1]) / c)), y1 = Math.min(H - 1, Mth.floor((s[1] + r - o[1]) / c));
+            int z0 = Math.max(0, Mth.floor((s[2] - r - o[2]) / c)), z1 = Math.min(N - 1, Mth.floor((s[2] + r - o[2]) / c));
+            for (int ix = x0; ix <= x1; ix++) {
+                for (int iy = y0; iy <= y1; iy++) {
+                    for (int iz = z0; iz <= z1; iz++) {
+                        double dx = o[0] + (ix + 0.5) * c - s[0];
+                        double dy = o[1] + (iy + 0.5) * c - s[1];
+                        double dz = o[2] + (iz + 0.5) * c - s[2];
+                        if (dx * dx + dy * dy + dz * dz <= r * r) {
+                            found |= mark(img, k, ix, iy, iz);
                         }
                     }
                 }
             }
         }
-        any = found;
-        texture.upload();
+        return found;
     }
 
     private static boolean mark(NativeImage img, int k, int ix, int iy, int iz) {

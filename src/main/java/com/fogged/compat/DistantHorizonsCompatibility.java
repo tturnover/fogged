@@ -12,20 +12,9 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-// What the rest of the mod knows about Distant Horizons this frame. No DH type is named here, so this
-// class loads whether or not DH is installed; every one of them is confined to DhFarPass, which only
-// register() ever touches, and only with the mod present.
-//
-// DH draws at the head of the solid layer, into a framebuffer of its own, and copies the colour into
-// the main target with the depth test off. So LODs are never in the depth buffer anything else in the
-// frame is tested against. Two things follow, and they are what this class carries:
-//
-// - The plane cannot reach them from out here. Past the render distance it is drawn from inside DH's
-//   pass instead (DhFarPass), where LOD depth is the depth buffer.
-// - The quad, drawn the usual way, still has to give way to them, and it cannot ask their depth: DH's
-//   anti-aliasing shifts LODs a fraction of a pixel every frame and only its colour is ever smoothed, so
-//   a test against that depth flickers along every LOD block edge. From where LODs can begin (lodStart)
-//   the quad takes DH's finished colour instead, which has the far plane in it and the LODs in front.
+// What the rest of the mod knows about Distant Horizons this frame, naming no DH type so it loads without
+// DH. LODs never reach the main depth buffer, so the near quad, past where LODs can begin, takes DH's
+// finished colour instead of testing LOD depth, which DH's anti-aliasing makes flicker.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class DistantHorizonsCompatibility {
 

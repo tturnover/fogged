@@ -26,25 +26,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-// The murk laid over the finished frame as a screen-space pass: one full-screen quad that reads the
-// scene depth back and fogs every pixel by how much of the line of sight to it runs through the murk
-// (see murk_composite.fsh). Two jobs, one pass:
-//
-// From the clear side, the world seen down through an opening in the surface -- the near-camera
-// dither, an entity's dissolve disc -- is inside the murk and has to look it, and only a pass that
-// knows where each pixel sits can fog it: the fog uniforms describe the camera's surroundings and
-// nothing more, so with the camera in clear air the sea floor showed through such a hole as sharp as
-// day. Here it fogs by the depth of murk between the surface and it.
-//
-// Under an Iris shader pack this is the whole of the murk fog, from either side. A pack computes its
-// own fog from its own settings and never reads the vanilla fog uniforms FogModifier takes over, so
-// below the surface the world stayed clear to the horizon under Complementary and the like. It runs
-// from the tail of Iris' finalizeLevelRendering (IrisPipelineMixin), the first point at which this
-// mod's own shaders draw again -- Iris stops overriding them once its world render is finalised, and
-// NeoForge's AFTER_LEVEL stage fires before that. Without a pack it runs at AFTER_LEVEL; inside the
-// murk the fog uniforms already fog everything, sky included, so there it only lays the surface's
-// shadow (murkDarkness): every pixel under the surface is dimmed by how deep under it it lies, from
-// either side, which no fog can do.
+// The murk laid over the finished frame as one full-screen quad that fogs each pixel by the murk on the
+// line of sight to it: the world seen through an opening in the surface, all murk fog under a pack (which
+// ignores vanilla's fog uniforms), and the surface's shadow beneath it, which no fog can do.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MurkComposite {
     /** Most steps the volumetric murk takes along a line of sight. */
@@ -60,26 +44,15 @@ public final class MurkComposite {
     // pass that consumes it, so a frame that never reaches that stage falls back to taking it itself.
     private static boolean depthTakenEarly;
 
+    /**
+     * Draws at AFTER_LEVEL, reading a scene depth copy (taken at AFTER_TRIPWIRE_BLOCKS when it can) and
+     * writing none. Under Iris it draws from IrisPipelineMixin's finalize hook instead, as the whole murk
+     * fog; Sodium changes nothing, and Distant Horizons LODs are left to DhFarPass, which draws the surface in DH's own pass.
+     */
     @SubscribeEvent
     static void onRenderLevelStage(RenderLevelStageEvent event) {
-        // Take the depth BEFORE the particles. Every particle sheet draws with depth writes on, even
-        // the see-through ones, so a particle in front of the murk leaves its own distance in the depth
-        // buffer -- and this pass, which fogs a pixel by how much murk the line of sight to it crosses,
-        // then measures to the particle rather than to the world behind it and lays next to no murk
-        // there. A puff of spray over the surface punched a clear hole through the murk, and one at the
-        // surface's own height was taken for the surface itself and cleared outright.
-        //
-        // AFTER_TRIPWIRE_BLOCKS is the last stage before AFTER_PARTICLES, and everything this pass has
-        // to measure -- terrain, entities, the plane, water -- is drawn by then. It is the same one
-        // capture as before, only taken a stage earlier, so it costs nothing extra.
-        //
-        // Not under a shader pack: there this pass runs from Iris' own finalize hook, long after these
-        // stages, against whatever depth the pack has ended up with -- so the early copy would be of
-        // the wrong buffer. The pack path keeps taking its own, as it always has.
-        //
-        // Except for the volumetric murk seen from inside it: there this pass is the only fog anything
-        // gets (FogModifier hands it over), so a mote or a puff floating in the murk has to be fogged by
-        // its own distance, not by the world's behind it -- which buried every one near the camera.
+        // Depth taken before the particles, which write depth and would punch clear holes; not under a
+        // pack (wrong buffer), nor for the volume seen from inside, where motes must be fogged by their own distance.
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS
                 && !IrisCompatibility.shaderPackActive()) {
             Minecraft mc = Minecraft.getInstance();
@@ -140,24 +113,17 @@ public final class MurkComposite {
         boolean volume = volume(pack);
         Camera camera = mc.gameRenderer.getMainCamera();
         boolean inside = MurkField.foggedView(mc.level, camera.getPosition());
-        // The dim is the surface's shadow on the world beneath it, pixel by pixel in the shader, from
-        // either side; the value here is only how deep it gets.
+        // How deep the surface's shadow on the world beneath gets; the shader draws it pixel by pixel.
         float darkness = (float) (double) Config.MURK_DARKNESS.get();
-        // Without a pack the vanilla fog uniforms fog the murk's inside; this pass then only dims it.
-        boolean fogInside = pack;
         if (inside && !pack && !volume && darkness <= 0.0F) {
-            return false;
+            return false; // without a pack the vanilla fog uniforms fog the inside, and nothing is left to dim
         }
         ShaderInstance shader = FogShaders.MURK_COMPOSITE;
         if (shader == null) {
             return false;
         }
-        // Read the depth from a copy, never from the main target's own attachment: main is what this
-        // draws into, and sampling a texture attached to the framebuffer being drawn is undefined even
-        // with depth writes off -- on radeonsi it came back as flickering tile-shaped garbage, worse
-        // after every window resize. The SCENE snapshot is done with by now (the plane and vapour read
-        // it earlier in the frame), so it is retaken for this pass -- before the particles where the
-        // stage for that fired, and here otherwise, which is where it was always taken.
+        // Depth from a fresh copy, never main's own attachment, which this draws into (undefined: tile
+        // garbage on radeonsi); retaken before the particles where that stage fired, else here.
         if (!depthTakenEarly) {
             SceneDepth.SCENE.capture();
         }
@@ -166,32 +132,12 @@ public final class MurkComposite {
             return false;
         }
         int depth = SceneDepth.SCENE.depthTextureId();
-        // Under a pack, the pre-water copy from the plane's stage (see SceneDepth.OPAQUE).
-        // The volumetric murk takes one without a pack too (FogPlaneRenderer), for the water.
+        // The pre-water copy from the plane's stage, under a pack or for the volume (SceneDepth.OPAQUE).
         boolean opaqueValid = (pack || volume) && FogPlaneRenderer.lastDrawn && SceneDepth.OPAQUE.depthAvailable()
                 && SceneDepth.OPAQUE.depthTextureId() != 0;
-
-        // The projection still on RenderSystem here is the world's -- GameRenderer swaps it for the
-        // hand's only after the level render returns -- so its inverse unprojects the depth correctly.
-        // The view is the camera's rotation: LevelRenderer builds it from the conjugate, so the
-        // rotation itself is the inverse.
-        // Under a pack, the matrices Iris captured for it: exactly what its depth was written through.
-        Matrix4f invProj = (pack ? IrisCompatibility.gbufferProjection() : new Matrix4f(RenderSystem.getProjectionMatrix())).invert();
-        Matrix4f invView = pack ? IrisCompatibility.gbufferModelView().invert() : new Matrix4f().rotation(camera.rotation());
-        float relY = (float) (MurkField.openSurface(mc.level) - camera.getPosition().y);
-        float[] c = Config.planeColor();
-        // Any debug view paints this pass magenta, so what it touches can be told from the pack's own fog.
-        if (Config.DEBUG_VIEW.get() != Config.DebugView.OFF) {
-            c = new float[] { 1.0F, 0.0F, 1.0F, 1.0F };
-        }
-        float far = Config.synced(Config.FOG_DISTANCE);
-
         RenderSystem.enableBlend();
-        // Colour blended over the frame, its alpha left alone. The default func would write this pass's
-        // own alpha into the main target -- the dim, a third at most -- over every pixel under the
-        // surface, and the menu blur behind the pause screen weighs by that alpha: with the GUI hidden
-        // (F1) the whole world under the murk came out black there, only the sky (never drawn on here,
-        // still at 1) left standing.
+        // Colour blended, main's alpha left alone: this pass's alpha under the surface made the pause
+        // screen's blur, which weighs by it, black with the GUI hidden.
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         RenderSystem.disableDepthTest();
@@ -200,32 +146,7 @@ public final class MurkComposite {
         RenderSystem.setShaderTexture(0, depth);
         RenderSystem.setShaderTexture(1, opaqueValid ? SceneDepth.OPAQUE.depthTextureId() : depth);
         RenderSystem.setShader(() -> shader);
-        shader.safeGetUniform("OpaqueValid").set(opaqueValid ? 1.0F : 0.0F);
-        shader.safeGetUniform("InvProjMat").set(invProj);
-        shader.safeGetUniform("InvViewMat").set(invView);
-        shader.safeGetUniform("MurkColor").set(c[0], c[1], c[2]);
-        // As FogModifier sets the vanilla fog.
-        shader.safeGetUniform("MurkRange").set(far * 0.25F, far);
-        shader.safeGetUniform("PlaneY").set(relY);
-        shader.safeGetUniform("CameraInside").set(inside ? 1.0F : 0.0F);
-        shader.safeGetUniform("FogInside").set(fogInside ? 1.0F : 0.0F);
-        shader.safeGetUniform("Darkness").set(darkness);
-        // The plane's own tighter fog from inside (see the shader); without a pack the plane fogs itself.
-        shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn ? far * 0.15F : 0.0F);
-        // As far as the surface itself reaches from this side (see the shader).
-        float reach = FogPlaneRenderer.visibleReach(mc, camera, inside);
-        shader.safeGetUniform("PlaneFade").set(reach * 0.8F, reach);
-        // Where sealed rooms' air runs up through the surface: the murk starts under that air.
-        Vec3 cam = camera.getPosition();
-        MurkFrame.bind(shader, cam.x, cam.y, cam.z, true);
-        shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
-        shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
-        MurkFrame.bindAir(shader, mc.level, cam, volume);
-        if (volume) {
-            shader.safeGetUniform("MarchSteps").set(MARCH_STEPS);
-            shader.safeGetUniform("LightDepth").set(LIGHT_DEPTH);
-        }
-
+        bindUniforms(shader, mc, camera, pack, volume, inside, darkness, opaqueValid);
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         bb.addVertex(-1.0F, -1.0F, 0.0F);
@@ -233,12 +154,47 @@ public final class MurkComposite {
         bb.addVertex(1.0F, 1.0F, 0.0F);
         bb.addVertex(-1.0F, 1.0F, 0.0F);
         BufferUploader.drawWithShader(bb.buildOrThrow());
-
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
         RenderSystem.defaultBlendFunc();
         return volume;
+    }
+
+    // The composite's uniforms. The projection on RenderSystem is still the world's here, and the view is
+    // the camera's rotation (LevelRenderer builds from its conjugate); under a pack, the matrices Iris captured.
+    private static void bindUniforms(ShaderInstance shader, Minecraft mc, Camera camera, boolean pack, boolean volume,
+            boolean inside, float darkness, boolean opaqueValid) {
+        Matrix4f invProj = (pack ? IrisCompatibility.gbufferProjection() : new Matrix4f(RenderSystem.getProjectionMatrix())).invert();
+        Matrix4f invView = pack ? IrisCompatibility.gbufferModelView().invert() : new Matrix4f().rotation(camera.rotation());
+        float relY = (float) (MurkField.openSurface(mc.level) - camera.getPosition().y);
+        float[] c = Config.planeColor();
+        if (Config.DEBUG_VIEW.get() != Config.DebugView.OFF) {
+            c = new float[] { 1.0F, 0.0F, 1.0F, 1.0F }; // any debug view paints this pass magenta
+        }
+        float far = Config.synced(Config.FOG_DISTANCE);
+        shader.safeGetUniform("OpaqueValid").set(opaqueValid ? 1.0F : 0.0F);
+        shader.safeGetUniform("InvProjMat").set(invProj);
+        shader.safeGetUniform("InvViewMat").set(invView);
+        shader.safeGetUniform("MurkColor").set(c[0], c[1], c[2]);
+        shader.safeGetUniform("MurkRange").set(far * 0.25F, far); // as FogModifier sets the vanilla fog
+        shader.safeGetUniform("PlaneY").set(relY);
+        shader.safeGetUniform("CameraInside").set(inside ? 1.0F : 0.0F);
+        shader.safeGetUniform("FogInside").set(pack ? 1.0F : 0.0F); // without a pack vanilla fog does the inside
+        shader.safeGetUniform("Darkness").set(darkness);
+        // The plane's own tighter fog from inside; without a pack the plane fogs itself.
+        shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn ? far * 0.15F : 0.0F);
+        float reach = FogPlaneRenderer.visibleReach(mc, camera, inside);
+        shader.safeGetUniform("PlaneFade").set(reach * 0.8F, reach);
+        Vec3 cam = camera.getPosition();
+        MurkFrame.bind(shader, cam.x, cam.y, cam.z, true); // the murk starts under sealed rooms' air
+        shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);
+        shader.safeGetUniform("Volume").set(volume ? 1.0F : 0.0F);
+        MurkFrame.bindAir(shader, mc.level, cam, volume);
+        if (volume) {
+            shader.safeGetUniform("MarchSteps").set(MARCH_STEPS);
+            shader.safeGetUniform("LightDepth").set(LIGHT_DEPTH);
+        }
     }
 }
