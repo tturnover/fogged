@@ -48,7 +48,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .pattern("CBC")
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .define('B', Tags.Items.STORAGE_BLOCKS_COPPER)
-                .define('G', Tags.Items.GLASS_PANES)
+                .define('G', Tags.Items.GLASS_BLOCKS)
                 .define('L', Items.LEATHER)
                 .unlockedBy("has_copper_ingot", has(Tags.Items.INGOTS_COPPER))
                 .save(recipeOutput);

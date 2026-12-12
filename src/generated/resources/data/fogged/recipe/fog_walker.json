@@ -9,7 +9,7 @@
       "tag": "c:ingots/copper"
     },
     "G": {
-      "tag": "c:glass_panes"
+      "tag": "c:glass_blocks"
     },
     "L": {
       "item": "minecraft:leather"

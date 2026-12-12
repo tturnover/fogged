@@ -85,7 +85,7 @@ tooltip voice, nothing duplicated. Raspberry Flavoured is the reference for how 
    items, not vanilla-style tier sets (gear types, rule 3, are the only sets by material), and come in
    three lines:
     - **Base** (Stand alone): easy to make from the start, from vanilla materials by tag, like the fog
-      walker (copper, glass panes, leather).
+      walker (copper, glass, leather).
     - **First of tools** (Plant takeover): needs fogged resources from fog biomes and underground
       structures.
     - **Tools of smiths** (Garden): needs resources from the under-bedrock world.
