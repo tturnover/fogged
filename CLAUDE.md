@@ -157,8 +157,15 @@ tooltip voice, nothing duplicated. Raspberry Flavoured is the reference for how 
 
 Art rules for textures and models are in `.claude/rules/art.md`.
 
+## Comments
+
+Good code describes itself: names and small methods say what it does. A comment says only why, in two
+sentences at most, and never retells what the code already shows. What was tried, what broke and how it
+was found go in the commit message, not in the code.
+
 ## Checking a change
 
-- Methods over 60 lines, loops without a cap, recursion: look for them in the diff before committing.
+- Methods over 60 lines, loops without a cap, recursion, comments over two sentences: look for them in
+  the diff before committing.
 - `./gradlew build` passes with no new warnings.
 - Run in game: once with fogged alone, then with the optional mods the change touches.
