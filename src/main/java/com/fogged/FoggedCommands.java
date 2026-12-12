@@ -4,9 +4,11 @@ import com.fogged.murk.MurkField;
 
 import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
+import com.fogged.air.AirPocketDebug;
 import com.fogged.debug.AirtightDebug;
 import com.fogged.debug.PocketTestMap;
 import com.fogged.worldgen.KarstPillarsFeature;
+import com.fogged.worldgen.KarstPlacement;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -59,7 +61,7 @@ public final class FoggedCommands {
                         .executes(FoggedCommands::pockets)
                         .then(Commands.literal("probe").requires(src -> src.hasPermission(2))
                                 .executes(ctx -> {
-                                    String r = AirPockets.probe(ctx.getSource().getLevel(),
+                                    String r = AirPocketDebug.probe(ctx.getSource().getLevel(),
                                             BlockPos.containing(ctx.getSource().getPosition()));
                                     ctx.getSource().sendSuccess(() -> Component.literal(r), false);
                                     return 1;
@@ -170,7 +172,7 @@ public final class FoggedCommands {
             return 0;
         }
         Vec3 from = src.getPosition();
-        var r = KarstPillarsFeature.report(level, Mth.floor(from.x), Mth.floor(from.z));
+        var r = KarstPlacement.report(level, Mth.floor(from.x), Mth.floor(from.z));
         src.sendSuccess(() -> Component.literal(String.format(
                 "%s group at %.0f, %.0f: %d towers wanted, %d passed over by chance, %d placed",
                 r.ridge() ? "Ridge" : "Isle", r.anchorX(), r.anchorZ(), r.considered(),
@@ -195,8 +197,8 @@ public final class FoggedCommands {
         int fromZ = Mth.floor(from.z);
         int range = locateRange();
         net.minecraft.world.level.levelgen.RandomState random = level.getChunkSource().randomState();
-        BlockPos spawn = KarstPillarsFeature.spawnAnchor(level.getSeed(), random.sampler());
-        BlockPos found = KarstPillarsFeature.findNearest(level.getSeed(), spawn, fromX, fromZ, range,
+        BlockPos spawn = KarstPlacement.spawnAnchor(level.getSeed(), random.sampler());
+        BlockPos found = KarstPlacement.findNearest(level.getSeed(), spawn, fromX, fromZ, range,
                 com.fogged.murk.MurkSchedule.peakHeight(), level.getMinBuildHeight(), level.getMaxBuildHeight(), kind);
         if (found == null) {
             src.sendFailure(Component.literal("No " + describe(kind) + " within " + range

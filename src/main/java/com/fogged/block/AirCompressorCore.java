@@ -8,6 +8,8 @@ import java.util.Set;
 import com.fogged.air.AirFill;
 import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
+import com.fogged.air.AirPocketMeasure;
+import com.fogged.air.AirPocketPressure;
 import com.fogged.Config;
 import com.fogged.registry.ModParticles;
 
@@ -108,7 +110,7 @@ public final class AirCompressorCore {
     private int bodyId;          // the room it pumps, as AirPockets knows it; 0 for none yet
     private int measureIn;       // ticks until it looks for a room again, having none
     private boolean migrate;     // saved holding a sealed room before rooms were air bodies: it starts full
-    private AirPockets.Measure last; // what it last found in front of its outlets
+    private AirPocketMeasure.Measure last; // what it last found in front of its outlets
     private double carry;        // the part of a block of air owed from earlier ticks
     private double pumped;       // blocks/s it has been pumping, about a second's average
     private List<AirFill.Seed> seeds = List.of(); // where its air comes out: the outlet, or duct ends
@@ -265,7 +267,7 @@ public final class AirCompressorCore {
             measureIn = 0;
         }
         if (body == null && !seeds.isEmpty() && --measureIn <= 0) {
-            last = AirPockets.measure(level, seeds, canPump || migrate, migrate);
+            last = AirPocketMeasure.measure(level, seeds, canPump || migrate, migrate);
             measureIn = last.result() == AirFill.Result.UNLOADED ? 10 : FAST_RECHECK;
             if (last.result() != AirFill.Result.UNLOADED) {
                 migrate = false;
@@ -279,7 +281,7 @@ public final class AirCompressorCore {
     // less, as far as the drive pays for, and no more than the room takes. The air drawn comes in through
     // the intakes by their share of the flow; through a filter, it wears it.
     private double pump(ServerLevel level, AirBody body) {
-        double room = AirPockets.headroom(level, body);
+        double room = AirPocketPressure.headroom(level, body);
         if (room <= 0.0) {
             carry = 0.0;
             return 0.0;
@@ -295,7 +297,7 @@ public final class AirCompressorCore {
             return 0.0;
         }
         carry -= paid;
-        double took = AirPockets.pump(level, body, paid);
+        double took = AirPocketPressure.pump(level, body, paid);
         if (supplyFlow > 0.0) {
             for (Live in : live) {
                 if (in.filtered()) {
@@ -324,7 +326,7 @@ public final class AirCompressorCore {
             return supply;
         }
         if (body != null) {
-            return AirPockets.headroom(level(), body) > 0.5 ? State.PRESSURIZING : State.SEALED;
+            return AirPocketPressure.headroom(level(), body) > 0.5 ? State.PRESSURIZING : State.SEALED;
         }
         if (last == null) {
             return state;
@@ -735,7 +737,7 @@ public final class AirCompressorCore {
         tag.putDouble("Flow", supplyFlow);
         tag.putInt("Need", Config.COMPRESSOR_FILL_RATE.getAsInt());
         tag.putDouble("Pumped", pumped);
-        tag.putDouble("Loss", b != null && level() != null ? AirPockets.leakRate(level(), b) : 0.0);
+        tag.putDouble("Loss", b != null && level() != null ? AirPocketPressure.leakRate(level(), b) : 0.0);
         Level level = level();
         if (level != null) {
             List<BlockPos> roomIntakes = roomIntakes();

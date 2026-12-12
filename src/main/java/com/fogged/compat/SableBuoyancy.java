@@ -7,6 +7,7 @@ import com.fogged.Config;
 import com.fogged.Fogged;
 import com.fogged.air.AirBody;
 import com.fogged.air.AirPockets;
+import com.fogged.air.AirPocketDebug;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -440,7 +441,7 @@ public final class SableBuoyancy {
             return out;
         }
         ensureFloatBlocks();
-        out.addAll(AirPockets.describe(level));
+        out.addAll(AirPocketDebug.describe(level));
         double surfaceY = MurkField.openSurface(level);
         for (SubLevel sub : container.getAllSubLevels()) {
             if (!(sub instanceof ServerSubLevel server) || server.isRemoved()) {
