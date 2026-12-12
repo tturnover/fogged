@@ -29,18 +29,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-// Cold-vapour ("liquid nitrogen") layer of terraced mist steps over the separation plane: stacked flat
-// sheets gated by a shared world-anchored noise field, where each higher layer only appears where the
-// noise is higher, so they nest into discrete noise-shaped steps. The otherwise dead-flat plane gains
-// blocky terraces, faint and stacked so a grazing line of sight reads them as "overall variation far
-// from the player". Pixel-snapped by the fog_vapor shader to match the plane's blocky look.
-//
-// The sheets hang on BOTH sides of the surface, mirrored, so the layer looks the same from above and
-// below and does not flip at a crossing.
-//
-// Drawn at up to two stages (see onRenderLevelStage): one after the water pass so the mist veils over
-// water, and one before it so water veils over the mist. Together they keep the layer continuous
-// where a lake meets the shore.
+// Cold-vapour mist over the murk's surface: stacked sheets, each kept only where a world-anchored noise
+// field reaches its threshold, so they nest into terraces, mirrored both sides of the surface.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class FogVapor {
     /** Stacked mist sheets over the plane. */
@@ -74,15 +64,8 @@ public final class FogVapor {
         if (!Config.RENDER_PLANE.getAsBoolean() || Config.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
-        // The mist is drawn at up to TWO stages, and the same sheets at that.
-        //
-        // AFTER_TRANSLUCENT_BLOCKS is after the water pass: terrain, plane and water are all in the
-        // buffers, so the mist veils over them. That copy alone floats on top of a lake.
-        //
-        // AFTER_BLOCK_ENTITIES is the plane's own stage, before the water pass, so water composites
-        // over the mist instead and it reads as lying beneath the surface. Drawing BOTH is what makes
-        // the layer continuous across a shoreline: over land the first copy shows, under a lake the
-        // second, and neither has to know where the water ends.
+        // Drawn before the water pass (water veils the mist) and after it (the mist veils water), so the layer
+        // stays continuous across a shoreline without knowing where the water ends.
         over = event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS;
         boolean under = event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES
                 && UNDERWATER;
@@ -112,10 +95,7 @@ public final class FogVapor {
         // and never against the surface it rides on.
         SceneDepth depth = SceneDepth.SCENE;
 
-        // Use the camera view matrix (reliable at every stage) and emit raw camera-relative vertices,
-        // so the shader can world-anchor the noise via Position + WorldOffset. Baking the pose into the
-        // vertices instead would leave Position in view space, making the noise swim/flicker with the
-        // camera. Mirrors FogPlaneRenderer.
+        // Raw camera-relative vertices with the view in the matrix, so the noise stays anchored to the world.
         render(event.getModelViewMatrix(), cam, surfaceY, relY, fogFar, below, timeSeconds, depth);
     }
 
@@ -155,20 +135,13 @@ public final class FogVapor {
     private record Far(float fadeIn, float fadeInEnd, float fadeOut, float fadeOutEnd, float outer, boolean coarse) {
     }
 
-    // How much coarser the far copy's noise is than the near one's, and its pixels with it. At the near
-    // scale a wisp is a few pixels wide a few hundred blocks out and then under one: what reads as
-    // terraces up close only shimmers. Past that the mist wants to be big slow shapes. A power of two, so
-    // NOISE_ANCHOR * the scale stays a whole number and the field still tiles (see WISP_SCALE).
+    // The far copy's noise and pixels are this much coarser, as near-scale wisps only shimmer far off; a
+    // power of two so the field still tiles.
     private static final float FAR_COARSENESS = 8.0F;
 
     /**
-     * The mist over LODs, into DH's buffers (see DhFarPass, which has set the matrices and leaves the
-     * depth function as DH had it). The plane is already in that depth buffer, so the sheets hanging on
-     * its far side are simply hidden, and only the clear side is drawn.
-     *
-     * <p>Two copies. The near mist cannot go past lodStart, because it would have to ask where the LODs
-     * are (see the note in DistantHorizonsCompatibility), so one copy here takes over from it there at
-     * the same scale, with no change for the eye to catch, and hands over in turn to the coarse one.
+     * The mist over LODs into DH's buffers, where the plane's depth hides its far side. One copy takes over
+     * from the near mist at lodStart at the same scale, then hands over to a coarse one.
      */
     public static void drawFar(Minecraft mc, Vec3 cam, float lodStart, float outer) {
         if (Config.VAPOR_STRENGTH.get() <= 0.0) {
@@ -270,10 +243,7 @@ public final class FogVapor {
             float depthValid, float fadeFrom, float fadeTo) {
         assert shader != null && cam != null : "a shader and a camera are needed";
         float[] vapor = Config.vaporColor();
-        // Anchor world coords to a tile near the camera so the floor()-snapped wisp noise stays precise
-        // far from spawn instead of boiling/flickering. Same period as the plane (see NOISE_ANCHOR).
-        // Round (not floor) so anchor seams fall at +/-NOISE_ANCHOR/2, not on x=0 / z=0 -- a floor
-        // put a seam on spawn, so crossing 0 flipped the anchor and made the snapped noise jump.
+        // Anchored to a tile near the camera, as the plane is (NOISE_ANCHOR), so the snapped noise holds still.
         double ax = Math.rint(cam.x / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         double az = Math.rint(cam.z / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         shader.safeGetUniform("WorldOffset").set((float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
@@ -328,19 +298,8 @@ public final class FogVapor {
     }
 
     /**
-     * The open murk's sheets into bb: equally spaced flat planes from just over the surface up to the
-     * configured height, each a single big quad that the shader keeps only where the noise field reaches
-     * its rising threshold, so the planes nest into terraced steps.
-     *
-     * <p>All of them go into one buffer, drawn in one call. Each still needs its own StepThreshold, a
-     * per-vertex value: rather than a vertex attribute of its own, it rides in Color.r (0..1, plenty for
-     * a smoothstep with a 0.12-wide band) and the sheet's alpha in Color.a; Color.g says whose a sheet
-     * is (0 here). See fog_vapor.fsh for the unpacking.
-     *
-     * <p>Every sheet is emitted twice by default, mirrored through the surface: the mist clings to both
-     * faces of the plane rather than only the one the camera happens to be on. It used to follow the
-     * camera, which flipped the whole layer across the surface at the instant of a crossing -- the one
-     * moment both sides are in view at once. The hidden side is hidden by the plane's own depth.
+     * The open murk's sheets into one buffer, each sheet's threshold in Color.r and alpha in Color.a
+     * (fog_vapor.fsh). Mirrored through the surface, so the layer does not flip when the camera crosses it.
      */
     private static void openSheets(BufferBuilder bb, float relY, float reach, int sheets, double spacing,
             float va, Far far) {
@@ -366,16 +325,8 @@ public final class FogVapor {
         }
     }
 
-    // The mist over the murk's surface inside every body of air near the player (RoomSurfaces), and in
-    // every ship room's air (ShipRooms): the same stacked sheets at the same heights off their surface
-    // as the open murk's, so a moonpool's mist stands as high as the mist outside it. Over each face a
-    // sheet is left out where it would be up in the roof.
-    // Color.g says whose a sheet is: 0 the open murk's, 1 a room's in the world, 0.8 a ship room's lying
-    // over its surface, 0.6 one standing off a side of it (ShipRooms.sides) -- the shader leaves a room's
-    // in the room air it cuts the open surface's mist out of, and a ship room's in the ship's own air.
-    // Each carries, as the surface's own faces do (fog_plane.fsh, localEdgeDist), its place in its
-    // block in its UV and which of its edges meet a wall in Color.b, and the shader thins it to those
-    // edges on the block's own pixel grid: where it meets the room's walls, whichever way it is seen.
+    // The same sheets over rooms' and ship rooms' surfaces, so their mist stands as high as the open murk's.
+    // Color.g says whose a sheet is (1 a room, 0.75 a ship's lying, 0.6 a ship's standing), Color.b its wall edges.
     private static void roomSheets(BufferBuilder bb, Vec3 cam, int sheets, double spacing, float va, float partial) {
         Minecraft mc = Minecraft.getInstance();
         for (RoomSurfaces.Surface surface : RoomSurfaces.surfaces(mc.level)) {
@@ -716,15 +667,8 @@ public final class FogVapor {
     // A face's corners, north-west first, round as its quad is drawn.
     private static final float[][] CORNERS = { {0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F} };
 
-    // The mist under an Iris shader pack, through the pack's replacement for vanilla's position_color
-    // shader -- lit and fogged by the pack, and carrying this mod's spliced-in code (IrisShaderPatcher;
-    // IrisCompatibility for the draw). The pack's program owns the colour, so the vertex colour is the
-    // plain vapour tint; the noise terraces, the chunky texture, the two fades and the sheet's alpha
-    // are folded into one coverage in the spliced code and come out as a Bayer discard, since a pack's
-    // program cannot be handed an alpha. That also means the sheets cannot be batched: the per-sheet
-    // threshold and alpha that ride in Color for fog_vapor.fsh would tint the mist here, so they go as
-    // uniforms, one draw per sheet. Never writes depth, like the core path. The foam thinning is left
-    // out: it reads the waterline map, which this program does not have.
+    // The mist under a shader pack, through the pack's program with our code spliced in. The pack owns colour
+    // and takes no alpha, so each sheet is its own draw with threshold and alpha as uniforms.
     private static void renderThroughPack(Matrix4f view, Vec3 cam, float relY, float fogFar, double timeSeconds,
             SceneDepth depth) {
         float[] vapor = Config.vaporColor();

@@ -33,28 +33,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-// Renders a large flat quad at the surface, centred on the camera so it reads as an
-// "infinite" separation surface. Foam comes from a world-space waterline map (WaterlineMap).
-//
-// Drawn after terrain, entities, block entities and Flywheel's instanced visuals, but BEFORE the
-// translucent water pass. It writes depth, so the passes that follow are depth-tested against it:
-// far-side water below is culled by it, while near-side water still blends over it -- which is what
-// keeps the plane visible through a lake. Everything already drawn is simply painted over where the
-// plane is nearer -- terrain, mobs and machines on the far side all disappear behind the murk the
-// same way. Water still reaches the depth snapshot the soft edge reads, as depth-only boxes for the
-// streams crossing the surface (WaterProxies), so a fall or a current dissolves the surface
-// exactly like a block does.
-//
-// One depth-writing draw, in which everything the shader softens -- the occlusion dissolve, the
-// dissolve holes, the near-camera dither, the far rim and camera-height falloff -- is a Bayer
-// discard rather than alpha (see the shader for why): a pixel either survives, solid, and writes
-// depth, or is dropped and writes nothing, so the plane never occludes what the player can see
-// through it.
-//
-// Under an Iris shader pack none of this mod's shaders may draw (see IrisCompatibility), so the plane
-// goes through the pack's own program instead (drawThroughPack): the same one depth-writing draw,
-// its colour a baked foam map and its softening the same Bayer discard, by code spliced into that
-// program.
+// The murk's surface: a camera-centred quad at the open surface, then rooms', wells' and ships' surfaces.
+// It writes depth before the water pass, and every soft edge is a Bayer discard, so it never hides what
+// can be seen through it.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogPlaneRenderer {
     /** Distance from the camera inside which the plane is thinned all the way. */
@@ -67,10 +48,7 @@ public class FogPlaneRenderer {
     public static final int DITHER_PIXEL_SIZE = 2;
 
 
-    // Period (blocks) of the world-space anchor tile used to keep shader noise/foam coords small and
-    // precise far from spawn (see the WorldOffset note below). A power of two and a multiple of the
-    // foam/water pixel grid, large enough that its seam is essentially never crossed in play. Must
-    // match FogVapor#NOISE_ANCHOR so the two layers anchor identically.
+    // World-space anchor tile (blocks) that keeps shader coordinates small far from spawn; must match FogVapor's.
     static final double NOISE_ANCHOR = 4096.0;
 
     // Last frame's render state, for the debug HUD (FogDebugOverlay) to read back. Written only here.
@@ -80,13 +58,8 @@ public class FogPlaneRenderer {
     public static float lastFogStart, lastFogEnd;
     public static int lastFogShape;
     public static final float[] lastFogColor = new float[4];
-    // The colour this frame's framebuffer was cleared to, read back at renderSky (LevelRendererMixin)
-    // while the GL clear value still holds it. Below the true horizon, where the plane's far reaches
-    // are seen, nothing is drawn over the clear, so that is the backdrop the dry-side plane has to fog
-    // into. It is not always the shader fog colour: IMB11's Fog writes the two from different places
-    // (a clearColor wrap and shadowed fogRed/Green/Blue) and they disagree, so a plane fogged with the
-    // scene colour stood against the backdrop as a hard straight cut. Vanilla terrain at full fog has
-    // the same seam; the plane's dead-straight edge just made it read.
+    // The colour this frame was cleared to, read at renderSky: the dry-side plane fogs into it, not the
+    // scene fog colour, since fog mods can set the two apart and the plane's edge then shows as a cut.
     public static final float[] frameClearColor = new float[4];
     public static boolean frameClearValid;
     public static int lastHoles;
@@ -108,20 +81,9 @@ public class FogPlaneRenderer {
     private static final int RIM_FADE_END = 2;
 
     /**
-     * The murk's surface: one quad at the open surface, then the local surfaces (rooms, wells, ships).
-     *
-     * <ul>
-     * <li><b>Stage:</b> AFTER_BLOCK_ENTITIES, the last before translucent terrain, so all opaque geometry
-     *     that can cross the surface is in the depth buffer, and water, drawn after, is depth-culled by
-     *     the surface where it lies beyond it.</li>
-     * <li><b>Depth:</b> reads the live depth buffer (terrain occludes the surface) and a snapshot of it
-     *     taken first (SceneDepth.SCENE, plus water proxies) for soft edges; writes depth, opaque.
-     *     Takes SceneDepth.OPAQUE for MurkComposite after drawing.</li>
-     * <li><b>Iris</b> with a pack: drawn through the pack's own programs instead (drawThroughPack),
-     *     never in its shadow pass. <b>Sodium:</b> no change; its terrain is in the depth buffer as
-     *     vanilla's is. <b>Distant Horizons:</b> the dry-side quad stops where vanilla's world ends, and
-     *     a second draw masks DH's fade (DhFarPass).</li>
-     * </ul>
+     * Draws at AFTER_BLOCK_ENTITIES, reading live depth and a soft-edge snapshot and writing depth, so water
+     * drawn after is culled by it. Under Iris it goes through the pack (never its shadow pass), Sodium
+     * changes nothing, and Distant Horizons gets a fade mask (DhFarPass).
      */
     @SubscribeEvent
     static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -137,12 +99,8 @@ public class FogPlaneRenderer {
         boolean pack = IrisCompatibility.shaderPackActive();
         lastThroughPack = pack;
 
-        // Flush what the block-entity pass has only buffered so far. NeoForge fires this stage after
-        // the solid and sheet batches are drawn but before the rest -- RenderType.cutout() among them,
-        // which is what Create's kinetic renderers put their moving parts in -- and vanilla only
-        // draws those just before the translucent terrain. Until they are drawn they are in neither
-        // the depth buffer nor the snapshot taken below, so they were painted after the plane, over
-        // it, crisp through every dithered hole. (Iris flushes these itself.)
+        // NeoForge fires this stage before cutout batches (Create's moving parts) are drawn; flushing them
+        // puts them in depth before the plane, or they paint over it. (Iris flushes these itself.)
         mc.renderBuffers().bufferSource().endBatch();
 
         Vec3 cam = event.getCamera().getPosition();
@@ -209,18 +167,8 @@ public class FogPlaneRenderer {
     }
 
     /**
-     * Snapshot the scene depth BEFORE drawing the plane, so the plane and the vapour can soft-fade
-     * against occluding geometry (the plane writes depth, so sampling the live depth buffer would be a
-     * read/write feedback loop). Water is drawn only after the plane, so on its own the snapshot would
-     * never hold it and a fall or a current would be cut hard at the surface: the streams crossing the
-     * surface are drawn into the snapshot afterwards, depth only, as boxes. Skipped when soft occlusion
-     * is off, where capturing it buys nothing this frame.
-     *
-     * <p>Under a shader pack the snapshot is taken by a fixed-function copy (SceneDepth) and read by the
-     * code spliced into the pack's program, where it comes out as a dither around every edge.
-     *
-     * @return 1 when the snapshot is there to read, else 0: the shader then never occludes
-     *     (fogged_softOcclusion) rather than sample stale depth.
+     * Snapshots scene depth before the plane writes its own, plus water boxes, for the soft edges.
+     * Returns 1 when the snapshot can be read, else 0, so the shader never samples stale depth.
      */
     private static float captureScene(Minecraft mc, Matrix4f view, Vec3 cam, double surfaceY, boolean softEdges,
             boolean pack) {
@@ -244,14 +192,8 @@ public class FogPlaneRenderer {
     }
 
     /**
-     * The quad's half-size, and how the rim goes, into RIM. In the murk the plane spans the render
-     * distance and fades out over the last fifth of what can be seen (visibleReach), so it never shows
-     * past where the world fades away. On the dry side the rim fade begins only once the last terrain is
-     * gone -- past both the render distance and the scene fog's end -- so it never dithers over terrain
-     * that is still crisp; by then the plane is fully fogged into the backdrop (frameClearColor) and the
-     * dither only finishes what the fog began. It ends well inside the projection's far plane, or the
-     * clip there would leave a straight cut instead of a fade, and the quad runs out to the fade's end
-     * (its corners further, already gone).
+     * Into RIM: the quad's half-size and its fade. In the murk it fades over the last fifth of what can be seen;
+     * on the dry side only past the last terrain and the fog's end, and inside the far plane, which would cut it.
      */
     private static void rim(Minecraft mc, Camera camera, boolean below) {
         assert mc != null && camera != null : "a frame to measure";
@@ -280,13 +222,8 @@ public class FogPlaneRenderer {
     }
 
     /**
-     * The surface without a shader pack: the quad, its DH mask, then the local surfaces, under the fog
-     * the side the camera is on wants (planeFog), restored after.
-     *
-     * <p>The shader anchors foam in world space via worldXZ = Position.xz + WorldOffset, so the Position
-     * attribute stays raw camera-relative with the camera rotation in ModelViewMat. The PoseStack's top
-     * matrix is only the camera view at some stages; the event's model-view matrix is the camera view at
-     * every stage, so it goes onto RenderSystem's model-view and the quad is emitted untransformed.
+     * The surface without a shader pack: the quad, the DH mask, then the local surfaces, under planeFog.
+     * Vertices stay camera-relative with the view in ModelViewMat, so the shader can anchor foam in world space.
      */
     private static void drawCore(Minecraft mc, Matrix4f view, Vec3 cam, float relY, boolean below, int holes,
             float depthValid, float partial) {
@@ -389,11 +326,8 @@ public class FogPlaneRenderer {
     }
 
     /**
-     * The fog the surface is drawn under. Only our green murk fog when actually IN the murk (below the
-     * plane): there it reaches full within a few blocks so the ceiling reads as murk. Above the plane --
-     * dry OR underwater -- the vanilla scene fog stays, so the plane dissolves into whatever the world
-     * fades to (the horizon fog when dry, the water fog when submerged) instead of tinting the far view
-     * its own colour or cutting a hard edge at the loaded-chunk boundary.
+     * Only in the murk does the surface get the murk fog; above it, the scene fog stays, so the plane
+     * dissolves into whatever the world fades to instead of cutting a hard edge at the chunk border.
      */
     private static void planeFog(boolean below, float r, float g, float b) {
         if (below && MurkComposite.volumeOwnsFog()) {
@@ -421,14 +355,8 @@ public class FogPlaneRenderer {
             float depthValid, float holesActive, float foamFog) {
         double ax = Math.rint(cam.x / NOISE_ANCHOR) * NOISE_ANCHOR;
         double az = Math.rint(cam.z / NOISE_ANCHOR) * NOISE_ANCHOR;
-        // Anchor world-space coords to a large tile near the camera (see NOISE_ANCHOR): the shader
-        // floors worldXZ onto a pixel grid, and full world coords far from spawn lose float32
-        // precision, so the snapped noise/foam boils and flickers as the camera moves sub-block.
-        // Both WorldOffset and WaterlineOrigin shift by the same anchor, so foam UVs stay exact.
-        // Round (not floor) so the anchor tiles are centred on the origin: their seams fall at
-        // +/-NOISE_ANCHOR/2, NOT at 0. A floor here put a seam exactly on x=0 / z=0, so crossing
-        // spawn flipped the anchor and made the snapped noise jump. Rounding keeps the whole
-        // -2048..2048 spawn region on one tile.
+        // Float32 world coords far from spawn make the snapped noise boil, so coords are anchored to a tile
+        // (NOISE_ANCHOR), rounded so its seams fall at +/-2048 rather than on spawn.
         shader.safeGetUniform("WorldOffset").set((float) (cam.x - ax), (float) cam.y, (float) (cam.z - az));
         shader.safeGetUniform("FoamWidth").set((float) (double) Config.FOAM_WIDTH.get());
         shader.safeGetUniform("DebugView").set(Config.DEBUG_VIEW.get().ordinal());
@@ -456,10 +384,7 @@ public class FogPlaneRenderer {
         DistantHorizonsCompatibility.applyUniforms(shader);
     }
 
-    // The surface from where LODs begin, into DH's buffers (see DhFarPass, which has set the
-    // matrices and leaves the depth function as DH had it). It is opaque, like the quad, and written
-    // to depth so DH's fog takes it as terrain; the foam is the LOD foam, the map being a long way
-    // behind. There is nothing here to dissolve against and no fog of its own, DH's coming after.
+    // The surface past where LODs begin, opaque and depth-written into DH's buffers so DH fogs it as terrain.
     public static void drawFar(Minecraft mc, Vec3 cam, float inner, float outer) {
         ShaderInstance shader = FogShaders.FOG_PLANE;
         if (shader == null) {
@@ -528,16 +453,8 @@ public class FogPlaneRenderer {
                 Config.PLANE_NEAR_DITHER.getAsBoolean() ? 1.0F : 0.0F };
     }
 
-    // The plane under an Iris shader pack. Vanilla's position_tex_color shader is Iris' replacement
-    // for it, the pack's gbuffers_textured program, so the draw is lit, shadowed and fogged by the
-    // pack like any block -- and that program carries this mod's shaping code (IrisShaderPatcher),
-    // switched on for this draw alone and fed here (IrisCompatibility#draw). All the shading the pack's
-    // program can be handed is texture times vertex colour, so the foam arrives baked into the
-    // texture (WaterlineMap's foam colour map); the rim fade, the entity discs and the near dither
-    // arrive as uniforms and come out as one Bayer discard. One pass, depth writes on: a discard is
-    // all-or-nothing per pixel, so nothing see-through ever writes depth and the two-pass split the
-    // core shader needs does not arise. The soft occlusion reads this mod's depth snapshot from a
-    // texture unit of its own. Only the surface spots stay out: they are colour, which the pack owns.
+    // The plane under a shader pack: drawn through the pack's own program with our code spliced in, the
+    // foam baked into its texture and every soft edge one Bayer discard, so it is lit and fogged like a block.
     private static void drawThroughPack(Minecraft mc, Matrix4f view, Vec3 cam, float relY, boolean below,
             float s, float fadeStart, float fadeEnd, int holes, float depthValid, float r, float g, float b, float partial) {
         // Bail before any render state is touched: the plane IS its colour map, and painting a
@@ -607,23 +524,8 @@ public class FogPlaneRenderer {
     private static final PackPass PACK_PASS = new PackPass();
 
     /**
-     * One quad for the whole plane, its UVs running off the foam map's footprint and out past [0,1]
-     * wherever the plane reaches further. The map's texture is CLAMP_TO_EDGE (see
-     * WaterlineMap.newFoamColorTexture), so everything beyond the footprint samples the same border
-     * texels a pinned UV would have -- "far water", i.e. bare plane colour. Vertex colour stays white:
-     * all colour is in the map.
-     *
-     * <p>This was a 3x3 patch, on the grounds that one quad would put |u| in the tens of thousands and
-     * lose the foam's alignment to float32 interpolation. It does not: u is (x - mx0) / mapSize with x
-     * camera-relative, so at a 32-chunk render distance it spans -2.33 to 3.33, and the worst case the
-     * clamps allow (a 48-block map) reaches 11.8 -- where float32 resolves about 1.4e-6 against a texel
-     * of 1/192, some three thousand times finer than the foam needs.
-     *
-     * <p>What the patch did cost was three different UV gradients on one surface: both coordinates moving
-     * across the centre quad, one across each edge quad, neither across the corners. A pack that reads
-     * anything off the albedo's screen-space derivatives -- Complementary derives normals that way --
-     * shades those three regimes differently, and the plane came out with a plus and four corners drawn
-     * on it in a 3x3 around the player. One quad has one gradient everywhere.
+     * One quad with UVs running past the foam map's footprint, its clamped edge being bare plane colour.
+     * One quad, not a 3x3 patch: packs that derive normals from UV derivatives drew the patch's seams.
      */
     private static com.mojang.blaze3d.vertex.MeshData packPlane(Vec3 cam, float relY, float s) {
         float mapSize = Math.max(1.0F, (float) WaterlineMap.size());
@@ -713,17 +615,8 @@ public class FogPlaneRenderer {
         MurkFrame.bindToPack(program, ax, az, columns);
     }
 
-    // Distance at which the world fades away on the camera's side, i.e. how far the plane (and the
-    // vapour above it) may reach before it must be gone. Below the surface that wall is the murk fog;
-    // above it the render distance -- except with the camera in a fluid, where the vanilla scene fog
-    // ends the view much sooner (and closer still in the seconds after diving, while water vision ramps
-    // up). Without that clamp a plane far below the camera stayed a hard, depth-writing sheet across
-    // water the eye reads as empty: submerging over sections that were still rebuilding painted the
-    // whole gap murk, with a straight horizon cut where the plane ran out.
-    //
-    // Under the surface but stood in clear air -- a fog_clearing well, a room, a breathing sphere -- the
-    // camera sees as from over it: no murk round it to end the view, so the surface it looks across (a
-    // well's sides, the open surface over a moonpool) reaches as far as the world does.
+    // How far the plane may reach on the camera's side: the murk fog's end below it, the render distance
+    // above it, and the scene fog's end in a fluid, where a plane past it showed as a hard sheet.
     public static float visibleReach(Minecraft mc, Camera camera, boolean below) {
         if (below && mc.level != null && !AirtightView.viewInMurk(mc.level, camera.getPosition())) {
             below = false;
@@ -732,12 +625,7 @@ public class FogPlaneRenderer {
         if (camera.getFluidInCamera() != FogType.NONE) {
             reach = Math.min(reach, RenderSystem.getShaderFogEnd());
         }
-        // Hard ceiling: the projection's own far plane. GameRenderer.getDepthFar() is
-        // renderDistance * 4 -- 768 blocks at 12 chunks -- and geometry past it is clipped away
-        // entirely, so a reach beyond this does not draw more plane, it just moves the fade out to
-        // where the quad has already been cut off and leaves a hard ring at the far plane instead of a
-        // fade. Mods that stretch the view (Distant Horizons draws its LODs with its own extended
-        // projection) do not move ours, so this is the real limit rather than a guess.
+        // The projection's far plane clips anything past it, so a fade beyond it would end as a hard ring.
         return Math.min(reach, mc.gameRenderer.getDepthFar());
     }
 }
