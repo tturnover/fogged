@@ -170,26 +170,23 @@ public final class FoggedTooltip {
                 .withStyle(ChatFormatting.DARK_GRAY);
     }
 
-    // Our section goes above the last trailing control hint (Create's Ponder line), else the registry-id
-    // line, else the end.
+    // Our section goes above the control hints that close the tooltip (Create's Ponder line), else above
+    // the advanced registry-id line, else at the end; a prompt further up (Create's Shift line) is not one.
     private static int insertIndex(List<Component> tooltip, ResourceLocation itemId) {
         assert tooltip != null && itemId != null : "insert without a tooltip";
         String id = itemId.toString();
-        int lastHint = -1;
-        int idLine = -1;
-        for (int i = 0; i < tooltip.size(); i++) {
-            String line = tooltip.get(i).getString();
-            if (i > 0 && isControlHint(line)) {
-                lastHint = i;
-            }
-            if (idLine < 0 && line.equals(id)) {
-                idLine = i;
+        int end = tooltip.size();
+        for (int i = 1; i < tooltip.size(); i++) {
+            if (tooltip.get(i).getString().equals(id)) {
+                end = i;
+                break;
             }
         }
-        if (lastHint >= 0) {
-            return lastHint;
+        int at = end;
+        for (int i = end - 1; i > 0 && isControlHint(tooltip.get(i).getString()); i--) {
+            at = i;
         }
-        return idLine >= 0 ? idLine : tooltip.size();
+        return at;
     }
 
     // Matched by their own translated text: keying off the English word "hold" dropped our section below
