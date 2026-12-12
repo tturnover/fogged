@@ -26,7 +26,7 @@ public final class WaterProxies {
     private WaterProxies() {}
 
     /** Boxes drawn last frame, for the debug overlay. */
-    public static int lastBoxes;
+    private static int lastBoxes;
 
     // Depth boxes for the water crossing the surface, drawn into the depth snapshot only, so the soft edge
     // sees streams and open water without re-rendering the translucent layer. Each box's top is the fluid
@@ -164,5 +164,10 @@ public final class WaterProxies {
         bb.addVertex(x0, y0, z1); bb.addVertex(x1, y0, z1); bb.addVertex(x1, se, z1); bb.addVertex(x0, sw, z1); // south
         bb.addVertex(x0, y0, z0); bb.addVertex(x0, y0, z1); bb.addVertex(x0, sw, z1); bb.addVertex(x0, nw, z0); // west
         bb.addVertex(x1, y0, z0); bb.addVertex(x1, ne, z0); bb.addVertex(x1, se, z1); bb.addVertex(x1, y0, z1); // east
+    }
+
+    /** Last frame's lastBoxes, for the debug HUD. */
+    public static int lastBoxes() {
+        return lastBoxes;
     }
 }

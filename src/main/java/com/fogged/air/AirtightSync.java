@@ -158,14 +158,44 @@ public final class AirtightSync {
         }
     }
 
-    /** The air pockets near the local player, read by the client renderers. */
-    public static volatile java.util.List<ClientPocket> nearbyPockets = java.util.List.of();
+    // The air pockets near the local player, read by the client renderers.
+    private static volatile java.util.List<ClientPocket> nearbyPockets = java.util.List.of();
+
+    /** The air pockets near the local player, as the server last told. */
+    public static java.util.List<ClientPocket> nearbyPockets() {
+        return nearbyPockets;
+    }
+
+    /** The sealed rooms on ships near the local player, as the server last told. */
+    public static java.util.List<ClientRoom> nearbyShips() {
+        return nearbyShips;
+    }
+
+    /** The room the local player was last sent, or {@link ClientRoom#NONE}. */
+    public static ClientRoom clientRoom() {
+        return clientRoom;
+    }
+
+    /** Forgets what the server told this client, on leaving a world: the next one tells its own. */
+    public static void clearClient() {
+        nearbyPockets = java.util.List.of();
+        nearbyShips = java.util.List.of();
+        clientRoom = ClientRoom.NONE;
+        localSheltered = false;
+    }
+
+    /** Sets where the client finds its own player's eyes; called once by the client at load. */
+    public static void setLocalEye(Supplier<Vec3> eye) {
+        assert eye != null;
+        if (eye != null) {
+            localEye = eye;
+        }
+    }
 
     // Per player, what they were last told of the pockets about them.
     private static final Map<UUID, Long> POCKET_SIGNATURE = new ConcurrentHashMap<>();
 
-    /** The sealed rooms on ships near the local player, read by the client renderers. */
-    public static volatile java.util.List<ClientRoom> nearbyShips = java.util.List.of();
+    private static volatile java.util.List<ClientRoom> nearbyShips = java.util.List.of();
 
     /** How far from a player the sealed rooms they are told of reach, in blocks. */
     private static final double NEARBY_RANGE = 96.0;
@@ -191,7 +221,7 @@ public final class AirtightSync {
         public static final ClientRoom NONE = new ClientRoom(new LongOpenHashSet(), BlockPos.ZERO, false, null);
     }
 
-    public static volatile ClientRoom clientRoom = ClientRoom.NONE;
+    private static volatile ClientRoom clientRoom = ClientRoom.NONE;
 
     private static final Map<UUID, Boolean> LAST = new ConcurrentHashMap<>();
 
@@ -222,10 +252,9 @@ public final class AirtightSync {
 
     // --- Client side ---
 
-    /** What the server last said about the local player. */
-    public static volatile boolean localSheltered;
-    /** The local player's eye position, supplied by the client (null on a dedicated server). */
-    public static volatile Supplier<Vec3> localEye = () -> null;
+    // What the server last said about the local player, and where that player's eyes are (null on a server).
+    private static volatile boolean localSheltered;
+    private static volatile Supplier<Vec3> localEye = () -> null;
 
     /**
      * Client-side answer for a point: true only for the local player's own eyes, while the server

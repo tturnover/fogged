@@ -87,11 +87,11 @@ public class FogModifier {
 
     // The fog as it stood at the last terrain draw, read back off RenderSystem for the debug HUD: it tells a
     // fog that was overwritten from a murk the screen-space pass carries too far.
-    public static volatile float lastStart = -1.0F;
-    public static volatile float lastEnd = -1.0F;
-    public static volatile int lastShape = -1;
+    private static volatile float lastStart = -1.0F;
+    private static volatile float lastEnd = -1.0F;
+    private static volatile int lastShape = -1;
     /** Which terrain path sampled it: "vanilla", "sodium", or null when neither hook has run. */
-    public static volatile String lastPath;
+    private static volatile String lastPath;
 
     /** Record what the terrain shaders are about to fog with. Called from the terrain-pass hooks. */
     public static void sampleTerrainFog(String path) {
@@ -109,5 +109,25 @@ public class FogModifier {
             return false;
         }
         return AirtightView.viewInMurk(level, cam.getPosition()); // clear air under the surface is not in it
+    }
+
+    /** Last frame's lastStart, for the debug HUD. */
+    public static float lastStart() {
+        return lastStart;
+    }
+
+    /** Last frame's lastEnd, for the debug HUD. */
+    public static float lastEnd() {
+        return lastEnd;
+    }
+
+    /** Last frame's lastShape, for the debug HUD. */
+    public static int lastShape() {
+        return lastShape;
+    }
+
+    /** Last frame's lastPath, for the debug HUD. */
+    public static String lastPath() {
+        return lastPath;
     }
 }

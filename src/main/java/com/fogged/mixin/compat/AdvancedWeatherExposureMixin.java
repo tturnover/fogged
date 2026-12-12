@@ -28,7 +28,7 @@ public abstract class AdvancedWeatherExposureMixin {
                     target = "Lnet/minecraft/server/level/ServerLevel;canSeeSky(Lnet/minecraft/core/BlockPos;)Z"),
             require = 0)
     private static boolean fogged$skyNotThroughMurk(ServerLevel level, BlockPos pos, Operation<Boolean> original) {
-        com.fogged.debug.HookFlags.advancedWeatherSkyFired = true;
+        com.fogged.debug.HookFlags.fire(com.fogged.debug.HookFlags.Hook.ADVANCED_WEATHER_SKY);
         return original.call(level, pos) && !MurkField.under(level, pos);
     }
 
@@ -42,7 +42,7 @@ public abstract class AdvancedWeatherExposureMixin {
             require = 0)
     private static BlockPos fogged$hailLandsOnMurk(ServerLevel level, Heightmap.Types type, BlockPos pos,
                                                    Operation<BlockPos> original) {
-        com.fogged.debug.HookFlags.advancedWeatherHailFired = true;
+        com.fogged.debug.HookFlags.fire(com.fogged.debug.HookFlags.Hook.ADVANCED_WEATHER_HAIL);
         BlockPos found = original.call(level, type, pos);
         if (!MurkField.under(level, found.getX() + 0.5, found.getY(), found.getZ() + 0.5)) {
             return found; // the ground stands out of the murk, or there is no murk here

@@ -20,7 +20,7 @@ public abstract class AdvancedWeatherShelterMixin {
 
     @Inject(method = "isShielded", at = @At("HEAD"), cancellable = true, require = 0)
     private static void fogged$murkShields(Level level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        com.fogged.debug.HookFlags.advancedWeatherShelterFired = true;
+        com.fogged.debug.HookFlags.fire(com.fogged.debug.HookFlags.Hook.ADVANCED_WEATHER_SHELTER);
         if (level != null && MurkField.under(level, pos)) {
             cir.setReturnValue(true);
         }

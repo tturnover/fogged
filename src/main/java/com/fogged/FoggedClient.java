@@ -62,7 +62,7 @@ public class FoggedClient {
         // The server's gameplay values (ConfigSync) belong to that connection only.
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             Config.acceptServerValues(null);
-            AirtightSync.nearbyPockets = java.util.List.of(); // the next world tells its own
+            AirtightSync.clearClient();
             com.fogged.zone.MurkZones.clearClient();
         });
         DistantHorizonsCompatibility.register();

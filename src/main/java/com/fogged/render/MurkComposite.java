@@ -88,7 +88,7 @@ public final class MurkComposite {
         return volumeDrawn && volume(IrisCompatibility.shaderPackActive());
     }
 
-    public static double lastMs; // wall time of the last pass, for the debug HUD
+    private static double lastMs; // wall time of the last pass, for the debug HUD
     public static final GpuTimer gpu = new GpuTimer();
 
     private static void render(boolean pack) {
@@ -133,7 +133,7 @@ public final class MurkComposite {
         }
         int depth = SceneDepth.SCENE.depthTextureId();
         // The pre-water copy from the plane's stage, under a pack or for the volume (SceneDepth.OPAQUE).
-        boolean opaqueValid = (pack || volume) && FogPlaneRenderer.lastDrawn && SceneDepth.OPAQUE.depthAvailable()
+        boolean opaqueValid = (pack || volume) && FogPlaneRenderer.lastDrawn() && SceneDepth.OPAQUE.depthAvailable()
                 && SceneDepth.OPAQUE.depthTextureId() != 0;
         RenderSystem.enableBlend();
         // Colour blended, main's alpha left alone: this pass's alpha under the surface made the pause
@@ -188,7 +188,7 @@ public final class MurkComposite {
         shader.safeGetUniform("FogInside").set(pack ? 1.0F : 0.0F); // without a pack vanilla fog does the inside
         shader.safeGetUniform("Darkness").set(darkness);
         // The plane's own tighter fog from inside; without a pack the plane fogs itself.
-        shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn ? far * 0.15F : 0.0F);
+        shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn() ? far * 0.15F : 0.0F);
         float reach = FogPlaneRenderer.visibleReach(mc, camera, inside);
         shader.safeGetUniform("PlaneFade").set(reach * 0.8F, reach);
         Vec3 cam = camera.getPosition();
@@ -200,5 +200,10 @@ public final class MurkComposite {
             shader.safeGetUniform("MarchSteps").set(MARCH_STEPS);
             shader.safeGetUniform("LightDepth").set(LIGHT_DEPTH);
         }
+    }
+
+    /** Last frame's lastMs, for the debug HUD. */
+    public static double lastMs() {
+        return lastMs;
     }
 }

@@ -57,32 +57,32 @@ public final class FogDebugOverlay {
         lines.add(new Line(String.format("surface %.2f  here %.2f  camera %.2f", MurkField.openSurface(mc.level),
                 MurkField.surface(mc.level, cam.x, cam.z), cam.y), PLAIN));
         lines.add(new Line(fogged ? "camera: murk side" : "camera: dry side", PLAIN));
-        lines.add(FogPlaneRenderer.lastDrawn
+        lines.add(FogPlaneRenderer.lastDrawn()
                 ? new Line(String.format("plane on  %s  fade end %.0f",
-                        FogPlaneRenderer.lastBelow ? "below" : "above", FogPlaneRenderer.lastFadeEnd), OK)
+                        FogPlaneRenderer.lastBelow() ? "below" : "above", FogPlaneRenderer.lastFadeEnd()), OK)
                 : new Line(Config.dimensionEnabled(mc.level)
                         ? "plane off (renderPlane)"
                         : "plane off (dimension not in the dimensions list)", BAD));
         lines.add(new Line(String.format("scene fog %.0f..%.0f shape %d  colour %.0f %.0f %.0f  clear %.0f %.0f %.0f",
-                FogPlaneRenderer.lastFogStart, FogPlaneRenderer.lastFogEnd, FogPlaneRenderer.lastFogShape,
-                FogPlaneRenderer.lastFogColor[0] * 255, FogPlaneRenderer.lastFogColor[1] * 255, FogPlaneRenderer.lastFogColor[2] * 255,
-                FogPlaneRenderer.frameClearColor[0] * 255, FogPlaneRenderer.frameClearColor[1] * 255, FogPlaneRenderer.frameClearColor[2] * 255), PLAIN));
-        if (FogPlaneRenderer.lastThroughPack) {
+                FogPlaneRenderer.lastFogStart(), FogPlaneRenderer.lastFogEnd(), FogPlaneRenderer.lastFogShape(),
+                FogPlaneRenderer.lastFogColor(0) * 255, FogPlaneRenderer.lastFogColor(1) * 255, FogPlaneRenderer.lastFogColor(2) * 255,
+                FogPlaneRenderer.clearColor(0) * 255, FogPlaneRenderer.clearColor(1) * 255, FogPlaneRenderer.clearColor(2) * 255), PLAIN));
+        if (FogPlaneRenderer.lastThroughPack()) {
             lines.add(new Line("drawn through the Iris shader pack", PLAIN));
         }
         lines.add(Config.PLANE_SOFT_OCCLUSION.getAsBoolean()
-                ? new Line(FogPlaneRenderer.lastDepthValid
+                ? new Line(FogPlaneRenderer.lastDepthValid()
                         ? "scene depth: captured" : "scene depth: UNAVAILABLE",
-                        FogPlaneRenderer.lastDepthValid ? OK : BAD)
+                        FogPlaneRenderer.lastDepthValid() ? OK : BAD)
                 : new Line("scene depth: off (planeSoftOcclusion)", PLAIN));
         if (DistantHorizonsCompatibility.lodsThisFrame()) {
             lines.add(new Line(String.format("LODs: far plane from %.0f", DistantHorizonsCompatibility.farInner()), OK));
         }
-        lines.add(new Line(ShipPeel.lastRooms > 0
-                ? "ship peel: " + ShipPeel.lastRooms + " rooms" + (ShipPeel.lastInside ? ", camera inside" : "")
-                : "ship peel: " + ShipPeel.lastState, ShipPeel.lastRooms > 0 ? OK : PLAIN));
-        lines.add(new Line("entity holes " + FogPlaneRenderer.lastHoles + "/32  water boxes "
-                + com.fogged.render.WaterProxies.lastBoxes + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
+        lines.add(new Line(ShipPeel.lastRooms() > 0
+                ? "ship peel: " + ShipPeel.lastRooms() + " rooms" + (ShipPeel.lastInside() ? ", camera inside" : "")
+                : "ship peel: " + ShipPeel.lastState(), ShipPeel.lastRooms() > 0 ? OK : PLAIN));
+        lines.add(new Line("entity holes " + FogPlaneRenderer.lastHoles() + "/32  water boxes "
+                + com.fogged.render.WaterProxies.lastBoxes() + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
         timingLines(lines);
         lines.add(new Line("foam sites in " + FoamSites.cachedChunks() + " chunks", PLAIN));
         lines.add(new Line("vapor " + (Config.VAPOR_STRENGTH.get() > 0.0
@@ -103,13 +103,13 @@ public final class FogDebugOverlay {
     // What the plane, vapour, composite and foam map cost, CPU and GPU, and the map's size.
     private static void timingLines(List<Line> lines) {
         lines.add(new Line(String.format("cpu plane stage %.2f ms = map %.2f + depth copy %.2f + water boxes %.2f + rest",
-                FogPlaneRenderer.lastStageMs, FogPlaneRenderer.lastMapMs, FogPlaneRenderer.lastCaptureMs,
-                FogPlaneRenderer.lastProxyMs), PLAIN));
+                FogPlaneRenderer.lastStageMs(), FogPlaneRenderer.lastMapMs(), FogPlaneRenderer.lastCaptureMs(),
+                FogPlaneRenderer.lastProxyMs()), PLAIN));
         lines.add(new Line(String.format("gpu plane stage %.2f ms  vapor (over) %.2f ms  murk composite %.2f ms (cpu %.2f)",
-                FogPlaneRenderer.gpu.lastMs, FogVapor.gpu.lastMs, MurkComposite.gpu.lastMs, MurkComposite.lastMs), PLAIN));
+                FogPlaneRenderer.gpu.lastMs, FogVapor.gpu.lastMs, MurkComposite.gpu.lastMs, MurkComposite.lastMs()), PLAIN));
         lines.add(new Line(String.format("map cpu: rescan reseed %.2f + chamfer %.2f ms; tick stamp %.2f + ease %.2f + upload %.2f ms",
-                WaterlineMap.lastReseedMs, WaterlineMap.lastChamferMs, WaterlineMap.lastStampMs,
-                WaterlineMap.lastEaseMs, WaterlineMap.lastUploadMs), PLAIN));
+                WaterlineMap.lastReseedMs(), WaterlineMap.lastChamferMs(), WaterlineMap.lastStampMs(),
+                WaterlineMap.lastEaseMs(), WaterlineMap.lastUploadMs()), PLAIN));
         float[] fade = WaterlineMap.fadeRadii();
         lines.add(new Line(String.format("waterline %d blk @ %d cells/blk  tex %d  fade %.0f..%.0f blk",
                 WaterlineMap.size(), WaterlineMap.cellsPerBlock(), WaterlineMap.textureId(),
@@ -119,7 +119,7 @@ public final class FogDebugOverlay {
     // The fog the terrain shaders were handed at the last terrain draw against what the config asks: it
     // tells a hook that lost (FogModifier, SodiumCompatibility) from the screen-space pass. Shape matters too.
     private static Line fogLine() {
-        String path = FogModifier.lastPath;
+        String path = FogModifier.lastPath();
         if (path == null) {
             return new Line("terrain fog: no terrain hook has run"
                     + (SodiumCompatibility.loaded() ? " (Sodium loaded)" : ""), BAD);
@@ -132,11 +132,11 @@ public final class FogDebugOverlay {
         boolean volume = MurkComposite.volumeOwnsFog();
         // Off the murk side the fog is somebody else's and a mismatch means nothing.
         boolean matches = !fogged || volume
-                || Math.abs(FogModifier.lastEnd - want) < 0.01F && FogModifier.lastShape == 0;
+                || Math.abs(FogModifier.lastEnd() - want) < 0.01F && FogModifier.lastShape() == 0;
         String wanted = volume ? "weather's (volume fogs)" : String.format("%.1f..%.1f sphere", want * 0.25F, want);
         return new Line(String.format("terrain fog (%s): %.1f..%.1f %s  want %s",
-                path, FogModifier.lastStart, FogModifier.lastEnd,
-                FogModifier.lastShape == 0 ? "sphere" : FogModifier.lastShape == 1 ? "cylinder" : "?",
+                path, FogModifier.lastStart(), FogModifier.lastEnd(),
+                FogModifier.lastShape() == 0 ? "sphere" : FogModifier.lastShape() == 1 ? "cylinder" : "?",
                 wanted), matches ? OK : BAD);
     }
 
@@ -145,19 +145,19 @@ public final class FogDebugOverlay {
     // shows up in game as sky or rain bleeding through the murk.
     private static Line mixinLine() {
         String text = "hooks:"
-                + flag(" sky", HookFlags.skyFired)
-                + flag(" weather", HookFlags.weatherFired)
-                + flag(" rain", HookFlags.rainTickFired)
-                + flag(" clouds", HookFlags.cloudsFired)
-                + flag(" splash", HookFlags.splashFired)
-                + (SodiumCompatibility.loaded() ? flag(" sodium", HookFlags.sodiumFogFired) : "")
-                + (MixinHealthCheck.ADVANCED_WEATHER ? flag(" aw-shelter", HookFlags.advancedWeatherShelterFired)
-                        + flag(" aw-sky", HookFlags.advancedWeatherSkyFired)
-                        + flag(" aw-hail", HookFlags.advancedWeatherHailFired) : "")
-                + (MixinHealthCheck.PARTICLE_RAIN ? flag(" pr-height", HookFlags.particleRainHeightFired)
-                        + flag(" pr-drops", HookFlags.particleRainWeatherFired) : "");
-        boolean all = HookFlags.skyFired && HookFlags.weatherFired
-                && HookFlags.rainTickFired && HookFlags.cloudsFired
+                + flag(" sky", HookFlags.fired(HookFlags.Hook.SKY))
+                + flag(" weather", HookFlags.fired(HookFlags.Hook.WEATHER))
+                + flag(" rain", HookFlags.fired(HookFlags.Hook.RAIN_TICK))
+                + flag(" clouds", HookFlags.fired(HookFlags.Hook.CLOUDS))
+                + flag(" splash", HookFlags.fired(HookFlags.Hook.SPLASH))
+                + (SodiumCompatibility.loaded() ? flag(" sodium", HookFlags.fired(HookFlags.Hook.SODIUM_FOG)) : "")
+                + (MixinHealthCheck.ADVANCED_WEATHER ? flag(" aw-shelter", HookFlags.fired(HookFlags.Hook.ADVANCED_WEATHER_SHELTER))
+                        + flag(" aw-sky", HookFlags.fired(HookFlags.Hook.ADVANCED_WEATHER_SKY))
+                        + flag(" aw-hail", HookFlags.fired(HookFlags.Hook.ADVANCED_WEATHER_HAIL)) : "")
+                + (MixinHealthCheck.PARTICLE_RAIN ? flag(" pr-height", HookFlags.fired(HookFlags.Hook.PARTICLE_RAIN_HEIGHT))
+                        + flag(" pr-drops", HookFlags.fired(HookFlags.Hook.PARTICLE_RAIN_WEATHER)) : "");
+        boolean all = HookFlags.fired(HookFlags.Hook.SKY) && HookFlags.fired(HookFlags.Hook.WEATHER)
+                && HookFlags.fired(HookFlags.Hook.RAIN_TICK) && HookFlags.fired(HookFlags.Hook.CLOUDS)
                 && !SodiumCompatibility.hookMissing();
         return new Line(text, all ? OK : BAD);
     }

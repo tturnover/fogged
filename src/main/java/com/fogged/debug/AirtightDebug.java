@@ -176,7 +176,14 @@ public final class AirtightDebug {
      * client class: the handler only ever runs on a client.
      */
     static final class ClientHook {
-        static volatile java.util.function.Consumer<Snapshot> sink = snap -> {};
+        private static volatile java.util.function.Consumer<Snapshot> sink = snap -> {};
+
+        static void setSink(java.util.function.Consumer<Snapshot> to) {
+            assert to != null;
+            if (to != null) {
+                sink = to;
+            }
+        }
 
         static void accept(Snapshot snap) {
             sink.accept(snap);

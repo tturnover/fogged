@@ -59,8 +59,8 @@ public final class RoomAir {
     }
 
     private static void refresh() {
-        AirtightSync.ClientRoom room = AirtightSync.clientRoom;
-        List<AirtightSync.ClientPocket> pockets = AirtightSync.nearbyPockets;
+        AirtightSync.ClientRoom room = AirtightSync.clientRoom();
+        List<AirtightSync.ClientPocket> pockets = AirtightSync.nearbyPockets();
         if (room == lastRoom && pockets == lastPockets) {
             return;
         }

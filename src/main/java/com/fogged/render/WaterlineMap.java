@@ -291,11 +291,11 @@ public final class WaterlineMap {
     }
 
     // Wall times of the last rescan's parts and the last tick's parts, for the debug HUD.
-    public static double lastReseedMs;
-    public static double lastChamferMs;
-    public static double lastStampMs;
-    public static double lastEaseMs;
-    public static double lastUploadMs;
+    private static double lastReseedMs;
+    private static double lastChamferMs;
+    private static double lastStampMs;
+    private static double lastEaseMs;
+    private static double lastUploadMs;
 
     private WaterlineMap() {
     }
@@ -1409,5 +1409,30 @@ public final class WaterlineMap {
     private static char digit(float cellsAway) {
         float blocks = cellsAway / cellsPerBlock;
         return blocks >= 9.5F ? '.' : (char) ('0' + Math.round(blocks));
+    }
+
+    /** Last frame's lastReseedMs, for the debug HUD. */
+    public static double lastReseedMs() {
+        return lastReseedMs;
+    }
+
+    /** Last frame's lastChamferMs, for the debug HUD. */
+    public static double lastChamferMs() {
+        return lastChamferMs;
+    }
+
+    /** Last frame's lastStampMs, for the debug HUD. */
+    public static double lastStampMs() {
+        return lastStampMs;
+    }
+
+    /** Last frame's lastEaseMs, for the debug HUD. */
+    public static double lastEaseMs() {
+        return lastEaseMs;
+    }
+
+    /** Last frame's lastUploadMs, for the debug HUD. */
+    public static double lastUploadMs() {
+        return lastUploadMs;
     }
 }

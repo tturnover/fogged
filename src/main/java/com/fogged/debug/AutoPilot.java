@@ -179,7 +179,7 @@ public final class AutoPilot {
 
     // Logs every ship room's plot box and world place, each ship surface's faces and cells, and the blocks under its faces.
     private static void logShips(Minecraft mc) {
-        for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips) {
+        for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips()) {
             Matrix4d m = SableClientCompat.plotToWorld(mc.level, r.anchor(), 1.0F);
             int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
             for (it.unimi.dsi.fastutil.longs.LongIterator cIt = r.cells().iterator(); cIt.hasNext();) {
@@ -219,7 +219,7 @@ public final class AutoPilot {
             }
             LOGGER.info("[autopilot] under faces:{}", below);
         }
-        AirtightSync.ClientRoom own = AirtightSync.clientRoom;
+        AirtightSync.ClientRoom own = AirtightSync.clientRoom();
         LOGGER.info("[autopilot] own room: plot {} cells {}", own.plot(), own.cells().size());
     }
 
@@ -228,8 +228,8 @@ public final class AutoPilot {
         var cam = mc.gameRenderer.getMainCamera().getPosition();
         LOGGER.info(String.format(Locale.ROOT, "[autopilot] camera %.2f %.2f %.2f yaw %.1f pitch %.1f; surface %.2f; peel rooms %d inside %s",
                 cam.x, cam.y, cam.z, mc.player.getYRot(), mc.player.getXRot(), MurkField.openSurface(mc.level),
-                ShipPeel.lastRooms, ShipPeel.lastInside));
-        for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips) {
+                ShipPeel.lastRooms(), ShipPeel.lastInside()));
+        for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips()) {
             Matrix4d m = SableClientCompat.plotToWorld(mc.level, r.anchor(), 1.0F);
             if (m == null) {
                 continue;

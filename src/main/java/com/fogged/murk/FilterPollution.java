@@ -303,8 +303,25 @@ public final class FilterPollution {
     }
 
     // Client side, per chunk: each placed filter's wear, 0..1. Main thread only.
-    public static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap>
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap>
             CLIENT_TINT = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectMap<it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap>
+            CLIENT_TINT_VIEW = it.unimi.dsi.fastutil.longs.Long2ObjectMaps.unmodifiable(CLIENT_TINT);
+
+    /** Each placed filter's wear the server told this client, per chunk; read only, main thread. */
+    public static it.unimi.dsi.fastutil.longs.Long2ObjectMap<it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap> clientTint() {
+        return CLIENT_TINT_VIEW;
+    }
+
+    /** Forgets one chunk's tint (it unloaded; the server sends it again with the chunk). */
+    public static void forgetClientChunk(long chunk) {
+        CLIENT_TINT.remove(chunk);
+    }
+
+    /** Forgets every chunk's tint: this client left the world they were told of. */
+    public static void clearClientTint() {
+        CLIENT_TINT.clear();
+    }
 
     public static void registerPayloads(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
         event.registrar("1").optional().playToClient(PlacedTint.TYPE, PlacedTint.CODEC, (t, ctx) -> ctx.enqueueWork(() -> {

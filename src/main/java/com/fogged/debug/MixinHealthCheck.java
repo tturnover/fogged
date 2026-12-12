@@ -51,18 +51,18 @@ public final class MixinHealthCheck {
 
     // The hooks every session reaches within the first ticks.
     private static void checkAlways() {
-        warnIfNotFired("LevelRenderer.renderSky", HookFlags.skyFired, "sky suppression under the murk");
-        warnIfNotFired("LevelRenderer.renderSnowAndRain", HookFlags.weatherFired, "rain/snow suppression under the murk");
-        warnIfNotFired("LevelRenderer.tickRain", HookFlags.rainTickFired, "rain-splash suppression under the murk");
-        warnIfNotFired("LevelRenderer.renderClouds", HookFlags.cloudsFired,
+        warnIfNotFired("LevelRenderer.renderSky", HookFlags.fired(HookFlags.Hook.SKY), "sky suppression under the murk");
+        warnIfNotFired("LevelRenderer.renderSnowAndRain", HookFlags.fired(HookFlags.Hook.WEATHER), "rain/snow suppression under the murk");
+        warnIfNotFired("LevelRenderer.tickRain", HookFlags.fired(HookFlags.Hook.RAIN_TICK), "rain-splash suppression under the murk");
+        warnIfNotFired("LevelRenderer.renderClouds", HookFlags.fired(HookFlags.Hook.CLOUDS),
                 "cloud suppression under the murk (also stays unfired if your own Clouds option is Off)");
-        warnIfNotFired("LevelRenderer.renderSectionLayer", HookFlags.terrainFogFired,
+        warnIfNotFired("LevelRenderer.renderSectionLayer", HookFlags.fired(HookFlags.Hook.TERRAIN_FOG),
                 "the murk fog re-assert, which is what keeps the fog from being overwritten by another "
                         + "mod injecting at the return of FogRenderer.setupFog");
         if (SodiumCompatibility.loaded()) {
             // Sodium overwrites renderSectionLayer, so the vanilla flag above says nothing about
             // whether the terrain it actually draws is being fogged.
-            warnIfNotFired("SodiumWorldRenderer.drawChunkLayer", HookFlags.sodiumFogFired,
+            warnIfNotFired("SodiumWorldRenderer.drawChunkLayer", HookFlags.fired(HookFlags.Hook.SODIUM_FOG),
                     "the murk fog re-assert on Sodium's terrain draw, without which the world under the "
                             + "plane can stay clear out to the render distance");
         }
@@ -72,17 +72,17 @@ public final class MixinHealthCheck {
     // lightning wait for that weather, so they are shown on the debug overlay, not checked here.
     private static void checkInRain() {
         if (!PARTICLE_RAIN) { // Particle Rain draws its own splashes, and vanilla's never run
-            warnIfNotFired("LevelRenderer.tickRain's splash height", HookFlags.splashFired,
+            warnIfNotFired("LevelRenderer.tickRain's splash height", HookFlags.fired(HookFlags.Hook.SPLASH),
                     "rain splashing on the murk's surface rather than the ground under it");
         }
         if (ADVANCED_WEATHER) {
-            warnIfNotFired("Advanced Weather's PlayerChecks.isShielded", HookFlags.advancedWeatherShelterFired,
+            warnIfNotFired("Advanced Weather's PlayerChecks.isShielded", HookFlags.fired(HookFlags.Hook.ADVANCED_WEATHER_SHELTER),
                     "Advanced Weather's storms staying out of the murk");
         }
         if (PARTICLE_RAIN) {
-            warnIfNotFired("Particle Rain's ParticleSpawner.getHeight", HookFlags.particleRainHeightFired,
+            warnIfNotFired("Particle Rain's ParticleSpawner.getHeight", HookFlags.fired(HookFlags.Hook.PARTICLE_RAIN_HEIGHT),
                     "Particle Rain spawning its weather over the murk's surface");
-            warnIfNotFired("Particle Rain's WeatherParticle.tick", HookFlags.particleRainWeatherFired,
+            warnIfNotFired("Particle Rain's WeatherParticle.tick", HookFlags.fired(HookFlags.Hook.PARTICLE_RAIN_WEATHER),
                     "Particle Rain's drops stopping at the murk's surface");
         }
     }

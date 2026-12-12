@@ -58,25 +58,43 @@ public class FogPlaneRenderer {
     static final double NOISE_ANCHOR = 4096.0;
 
     // Last frame's render state, for the debug HUD (FogDebugOverlay) to read back. Written only here.
-    public static boolean lastBelow;
-    public static float lastFadeEnd;
+    private static boolean lastBelow;
+    private static float lastFadeEnd;
     // Fog state seen at the plane draw, for the debug HUD.
-    public static float lastFogStart, lastFogEnd;
-    public static int lastFogShape;
-    public static final float[] lastFogColor = new float[4];
+    private static float lastFogStart, lastFogEnd;
+    private static int lastFogShape;
+    private static final float[] lastFogColor = new float[4];
     // The colour this frame was cleared to, read at renderSky: the dry-side plane fogs into it, not the
     // scene fog colour, since fog mods can set the two apart and the plane's edge then shows as a cut.
-    public static final float[] frameClearColor = new float[4];
-    public static boolean frameClearValid;
-    public static int lastHoles;
-    public static boolean lastDepthValid;
-    public static boolean lastDrawn;
-    public static boolean lastThroughPack;
+    private static final float[] frameClearColor = new float[4];
+    private static boolean frameClearValid;
+
+    /** Reads the colour this frame was just cleared to; called at renderSky, before anything else clears. */
+    public static void captureClearColor() {
+        org.lwjgl.opengl.GL11.glGetFloatv(org.lwjgl.opengl.GL11.GL_COLOR_CLEAR_VALUE, frameClearColor);
+        frameClearValid = true;
+    }
+
+    /** Channel {@code i} (0..3, RGBA) of the colour this frame was cleared to, for the debug HUD. */
+    public static float clearColor(int i) {
+        assert i >= 0 && i < 4;
+        return i >= 0 && i < 4 ? frameClearColor[i] : 0.0F;
+    }
+
+    /** Channel {@code i} (0..3, RGBA) of the scene fog colour at the last plane draw, for the debug HUD. */
+    public static float lastFogColor(int i) {
+        assert i >= 0 && i < 4;
+        return i >= 0 && i < 4 ? lastFogColor[i] : 0.0F;
+    }
+    private static int lastHoles;
+    private static boolean lastDepthValid;
+    private static boolean lastDrawn;
+    private static boolean lastThroughPack;
     // Wall times of this stage's handler last frame, for the debug HUD: whole, and its parts.
-    public static double lastStageMs;
-    public static double lastMapMs;
-    public static double lastCaptureMs;
-    public static double lastProxyMs;
+    private static double lastStageMs;
+    private static double lastMapMs;
+    private static double lastCaptureMs;
+    private static double lastProxyMs;
     public static final GpuTimer gpu = new GpuTimer();
 
     // This frame's rim (rim()): the quad's half-size, and where its fade starts and ends. Reused each
@@ -120,7 +138,7 @@ public class FogPlaneRenderer {
         // The foam map's radius follows the render distance, to cover the part of the plane in view.
         MurkFrame.update(mc.level, cam, event.getFrustum(), partial, event.getModelViewMatrix(),
                 event.getProjectionMatrix(), surfaceY, mc.options.getEffectiveRenderDistance() * 16, pack);
-        lastMapMs = MurkFrame.mapMs;
+        lastMapMs = MurkFrame.mapMs();
 
         boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
         float depthValid = captureScene(mc, event.getModelViewMatrix(), cam, surfaceY, softEdges, pack);
@@ -649,5 +667,70 @@ public class FogPlaneRenderer {
         }
         // The projection's far plane clips anything past it, so a fade beyond it would end as a hard ring.
         return Math.min(reach, mc.gameRenderer.getDepthFar());
+    }
+
+    /** Last frame's lastBelow, for the debug HUD. */
+    public static boolean lastBelow() {
+        return lastBelow;
+    }
+
+    /** Last frame's lastFadeEnd, for the debug HUD. */
+    public static float lastFadeEnd() {
+        return lastFadeEnd;
+    }
+
+    /** Last frame's lastFogStart, for the debug HUD. */
+    public static float lastFogStart() {
+        return lastFogStart;
+    }
+
+    /** Last frame's lastFogEnd, for the debug HUD. */
+    public static float lastFogEnd() {
+        return lastFogEnd;
+    }
+
+    /** Last frame's lastFogShape, for the debug HUD. */
+    public static int lastFogShape() {
+        return lastFogShape;
+    }
+
+    /** Last frame's lastHoles, for the debug HUD. */
+    public static int lastHoles() {
+        return lastHoles;
+    }
+
+    /** Last frame's lastDepthValid, for the debug HUD. */
+    public static boolean lastDepthValid() {
+        return lastDepthValid;
+    }
+
+    /** Last frame's lastDrawn, for the debug HUD. */
+    public static boolean lastDrawn() {
+        return lastDrawn;
+    }
+
+    /** Last frame's lastThroughPack, for the debug HUD. */
+    public static boolean lastThroughPack() {
+        return lastThroughPack;
+    }
+
+    /** Last frame's lastStageMs, for the debug HUD. */
+    public static double lastStageMs() {
+        return lastStageMs;
+    }
+
+    /** Last frame's lastMapMs, for the debug HUD. */
+    public static double lastMapMs() {
+        return lastMapMs;
+    }
+
+    /** Last frame's lastCaptureMs, for the debug HUD. */
+    public static double lastCaptureMs() {
+        return lastCaptureMs;
+    }
+
+    /** Last frame's lastProxyMs, for the debug HUD. */
+    public static double lastProxyMs() {
+        return lastProxyMs;
     }
 }

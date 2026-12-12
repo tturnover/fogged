@@ -27,6 +27,6 @@ public final class SodiumCompatibility {
      * it also reads true before the first terrain draw of the session.
      */
     public static boolean hookMissing() {
-        return SODIUM && !HookFlags.sodiumFogFired;
+        return SODIUM && !HookFlags.fired(HookFlags.Hook.SODIUM_FOG);
     }
 }

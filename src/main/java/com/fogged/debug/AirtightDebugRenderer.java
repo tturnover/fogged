@@ -71,11 +71,11 @@ public final class AirtightDebugRenderer {
     private static volatile List<Mesh> meshes = List.of();
 
     static {
-        AirtightDebug.ClientHook.sink = AirtightDebugRenderer::accept;
-        AirtightSync.localEye = () -> {
+        AirtightDebug.ClientHook.setSink(AirtightDebugRenderer::accept);
+        AirtightSync.setLocalEye(() -> {
             var player = Minecraft.getInstance().player;
             return player == null ? null : player.getEyePosition();
-        };
+        });
     }
 
     private AirtightDebugRenderer() {}
@@ -238,7 +238,5 @@ public final class AirtightDebugRenderer {
     @SubscribeEvent
     static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         meshes = List.of();
-        AirtightSync.localSheltered = false;
-        AirtightSync.clientRoom = AirtightSync.ClientRoom.NONE;
     }
 }

@@ -18,7 +18,7 @@ public abstract class SodiumChunkLayerMixin {
 
     @Inject(method = "drawChunkLayer", at = @At("HEAD"), remap = false, require = 0)
     private void fogged$enforceMurkFog(CallbackInfo ci) {
-        HookFlags.sodiumFogFired = true;
+        HookFlags.fire(HookFlags.Hook.SODIUM_FOG);
         FogModifier.enforceMurkFog();
         FogModifier.sampleTerrainFog("sodium");
     }

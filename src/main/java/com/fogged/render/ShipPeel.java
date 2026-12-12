@@ -77,9 +77,9 @@ public final class ShipPeel {
     private static TextureTarget far;
     private static boolean active;
     // For the debug HUD: rooms drawn last frame, whether the camera was in one, and why none if none.
-    public static int lastRooms;
-    public static boolean lastInside;
-    public static String lastState = "no ship rooms";
+    private static int lastRooms;
+    private static boolean lastInside;
+    private static String lastState = "no ship rooms";
 
     /** Whether the buffers hold this frame's rooms, for the shaders to read. */
     static boolean active() {
@@ -197,9 +197,9 @@ public final class ShipPeel {
     private static List<AirtightSync.ClientRoom> rooms() {
         List<AirtightSync.ClientRoom> out = ROOMS;
         out.clear();
-        AirtightSync.ClientRoom own = AirtightSync.clientRoom;
+        AirtightSync.ClientRoom own = AirtightSync.clientRoom();
         boolean ownListed = false;
-        for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips) {
+        for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips()) {
             if (!r.cells().isEmpty()) {
                 out.add(r);
                 ownListed |= r.anchor().equals(own.anchor());
@@ -312,5 +312,20 @@ public final class ShipPeel {
         }
         close = new TextureTarget(w, h, true, Minecraft.ON_OSX);
         far = new TextureTarget(w, h, true, Minecraft.ON_OSX);
+    }
+
+    /** Last frame's lastRooms, for the debug HUD. */
+    public static int lastRooms() {
+        return lastRooms;
+    }
+
+    /** Last frame's lastInside, for the debug HUD. */
+    public static boolean lastInside() {
+        return lastInside;
+    }
+
+    /** Last frame's lastState, for the debug HUD. */
+    public static String lastState() {
+        return lastState;
     }
 }

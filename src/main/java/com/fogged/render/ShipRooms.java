@@ -83,8 +83,8 @@ public final class ShipRooms {
             ships = List.of();
             return;
         }
-        List<AirtightSync.ClientRoom> nearby = AirtightSync.nearbyShips;
-        AirtightSync.ClientRoom room = AirtightSync.clientRoom;
+        List<AirtightSync.ClientRoom> nearby = AirtightSync.nearbyShips();
+        AirtightSync.ClientRoom room = AirtightSync.clientRoom();
         long time = level.getGameTime();
         if (nearby != builtFrom || room != builtRoom || time - builtTime >= REBUILD_TICKS || time < builtTime) {
             builtFrom = nearby;

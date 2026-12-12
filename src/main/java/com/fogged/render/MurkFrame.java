@@ -20,7 +20,12 @@ public final class MurkFrame {
     private MurkFrame() {}
 
     /** Milliseconds the foam map took to update this frame, for the debug HUD. */
-    static double mapMs;
+    private static double mapMs;
+
+    /** Wall time of the last frame's murk map update, for the debug HUD. */
+    static double mapMs() {
+        return mapMs;
+    }
 
     /**
      * Bring every shared piece up to date, before any murk is drawn this frame. Render thread.

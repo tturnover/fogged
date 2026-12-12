@@ -73,10 +73,10 @@ public final class PlacedFilterRenderer {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level != shownFor) {
-            FilterPollution.CLIENT_TINT.clear(); // another world: what was told of the last one is gone
+            FilterPollution.clearClientTint(); // another world: what was told of the last one is gone
             shownFor = level;
         }
-        if (level == null || FilterPollution.CLIENT_TINT.isEmpty() || IrisCompatibility.renderingShadowPass()) {
+        if (level == null || FilterPollution.clientTint().isEmpty() || IrisCompatibility.renderingShadowPass()) {
             return;
         }
         Vec3 cam = event.getCamera().getPosition();
@@ -94,7 +94,7 @@ public final class PlacedFilterRenderer {
         VertexConsumer out = buffers.getBuffer(TINT);
         PoseStack pose = new PoseStack();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (Long2ObjectMap.Entry<Long2FloatOpenHashMap> chunk : FilterPollution.CLIENT_TINT.long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<Long2FloatOpenHashMap> chunk : FilterPollution.clientTint().long2ObjectEntrySet()) {
             for (Long2FloatMap.Entry e : chunk.getValue().long2FloatEntrySet()) {
                 pos.set(e.getLongKey());
                 BlockState state = level.getBlockState(pos);
@@ -131,13 +131,13 @@ public final class PlacedFilterRenderer {
     @SubscribeEvent
     static void onChunkUnload(ChunkEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
-            FilterPollution.CLIENT_TINT.remove(event.getChunk().getPos().toLong());
+            FilterPollution.forgetClientChunk(event.getChunk().getPos().toLong());
         }
     }
 
     @SubscribeEvent
     static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        FilterPollution.CLIENT_TINT.clear();
+        FilterPollution.clearClientTint();
         shownFor = null;
     }
 

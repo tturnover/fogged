@@ -38,11 +38,9 @@ public class LevelRendererMixin {
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipSkyInMurk(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick,
                                       Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {
-        HookFlags.skyFired = true;
-        // The frame was cleared just before this and nothing has touched the clear value since; the
-        // plane fogs into this colour on the dry side (FogPlaneRenderer.frameClearColor).
-        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, FogPlaneRenderer.frameClearColor);
-        FogPlaneRenderer.frameClearValid = true;
+        HookFlags.fire(HookFlags.Hook.SKY);
+        // The frame was cleared just before this and nothing has touched the clear value since.
+        FogPlaneRenderer.captureClearColor();
         Level level = Minecraft.getInstance().level;
         if (level != null && com.fogged.render.AirtightView.viewInMurk(level, camera.getPosition())) {
             // Repaint the background the murk colour before dropping the sky, as a mod at setupColor's RETURN
@@ -57,7 +55,7 @@ public class LevelRendererMixin {
     @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipWeatherInMurk(LightTexture lightTexture, float partialTick,
                                           double camX, double camY, double camZ, CallbackInfo ci) {
-        HookFlags.weatherFired = true;
+        HookFlags.fire(HookFlags.Hook.WEATHER);
         Level level = Minecraft.getInstance().level;
         if (level != null && com.fogged.render.AirtightView.viewInMurk(level, new net.minecraft.world.phys.Vec3(camX, camY, camZ))) {
             ci.cancel();
@@ -68,7 +66,7 @@ public class LevelRendererMixin {
     // murk too, otherwise splashes keep popping under the plane even with the weather pass cancelled.
     @Inject(method = "tickRain", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipRainSplashesInMurk(Camera camera, CallbackInfo ci) {
-        HookFlags.rainTickFired = true;
+        HookFlags.fire(HookFlags.Hook.RAIN_TICK);
         Level level = Minecraft.getInstance().level;
         if (level != null && com.fogged.render.AirtightView.viewInMurk(level, camera.getPosition())) {
             ci.cancel();
@@ -85,7 +83,7 @@ public class LevelRendererMixin {
                     ordinal = 0),
             require = 0)
     private BlockPos fogged$splashOnTheMurk(LevelReader reader, Heightmap.Types types, BlockPos pos) {
-        HookFlags.splashFired = true;
+        HookFlags.fire(HookFlags.Hook.SPLASH);
         BlockPos found = reader.getHeightmapPos(types, pos);
         Level level = Minecraft.getInstance().level;
         if (level == null) {
@@ -101,7 +99,7 @@ public class LevelRendererMixin {
     // touches the player's settings. The player's eye stands in for the camera.
     @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true, require = 0)
     private void fogged$skipCloudsInMurk(CallbackInfo ci) {
-        HookFlags.cloudsFired = true;
+        HookFlags.fire(HookFlags.Hook.CLOUDS);
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         var player = mc.player;
@@ -116,7 +114,7 @@ public class LevelRendererMixin {
     private void fogged$enforceMurkFog(net.minecraft.client.renderer.RenderType renderType, double camX,
                                        double camY, double camZ, Matrix4f frustumMatrix,
                                        Matrix4f projectionMatrix, CallbackInfo ci) {
-        HookFlags.terrainFogFired = true;
+        HookFlags.fire(HookFlags.Hook.TERRAIN_FOG);
         FogModifier.enforceMurkFog();
         FogModifier.sampleTerrainFog("vanilla");
     }
