@@ -5,6 +5,14 @@ plugins {
     id 'idea'
 }
 
+// Each game test's mock player has a random UUID and is saved on shutdown; the test world keeps no players.
+def clearGameTestPlayers = tasks.register('clearGameTestPlayers', Delete) {
+    delete 'run-gametest/world/playerdata'
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn clearGameTestPlayers
+}
+
 tasks.named('wrapper', Wrapper).configure {
     // Define wrapper values here so as to not have to always do so when updating gradlew.properties.
     // Switching this to Wrapper.DistributionType.ALL will download the full gradle sources that comes with
