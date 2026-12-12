@@ -181,6 +181,12 @@ dependencies {
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-1.21.1:1.0.6-44") { transitive = false }
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.6-44") { transitive = false }
 
+    // Burnt and Burnt Additions (both inside Modrinth's "Burnt + Additions" 1.10.5.4), compile-time only.
+    // Optional at runtime: their procedures are named only in BurntProcedures, which nothing touches
+    // unless the mod is loaded (BurntCompatibility).
+    compileOnly files("libs/burnt_basic-1.10.5.4-neoforge-1.21.1.jar")
+    compileOnly files("libs/burnt_additions-0.1.6-neoforge-1.21.1.jar")
+
     // Distant Horizons' API, compile-time only. Optional at runtime: every DH type is confined to
     // DhFarPass, which nothing touches unless the mod is loaded (DistantHorizonsCompatibility).
     compileOnly files("libs/DistantHorizonsApi-7.2.0.jar")

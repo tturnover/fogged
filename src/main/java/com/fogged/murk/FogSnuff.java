@@ -47,7 +47,12 @@ import com.fogged.registry.ModTags;
  * nothing, and with it there they are snuffed like any other device.
  *
  * <p>Only vanilla furnaces are touched through real types; everything else is reached by name through
- * reflection, so the mods owning them stay optional (as in {@link CreateCompatibility}).
+ * reflection, so the mods owning them stay optional.
+ *
+ * <p>This breaks Power of Ten rule 8 (no reflection) on purpose, decided 2026-12-12: the list is a config
+ * any pack can extend with any mod's device, and a device is snuffed by the burn-time and signal setters
+ * it has, whatever mod it comes from. Naming each mod's classes instead would snuff only the mods fogged
+ * knows. The reflection stays in {@link #zeroInt} and {@link #method}, cached per class.
  */
 public final class FogSnuff {
     private FogSnuff() {}
