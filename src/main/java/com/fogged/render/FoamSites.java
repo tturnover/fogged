@@ -59,8 +59,8 @@ public final class FoamSites {
      */
     static void tick(Level level, Vec3 cam, int surfaceRow, double surfaceY, double band,
                      ParticleOptions foam, RandomSource rnd) {
-        int low = WaterlineMap.bandLow(surfaceY, band);
-        int high = WaterlineMap.bandHigh(surfaceY, band);
+        int low = WaterlineSeeds.bandLow(surfaceY, band);
+        int high = WaterlineSeeds.bandHigh(surfaceY, band);
         if (surfaceRow != cachedSurfaceRow || low != cachedBandLow || high != cachedBandHigh
                 || MurkSurfaces.version() != cachedWellsVersion) {
             // The surface moved a whole block, or the band grew, shrank or slid onto another row:
@@ -169,13 +169,13 @@ public final class FoamSites {
                 int by = sy == surfaceY ? surfaceRow : MurkSurfaces.row(sy);
                 float w = 0.0F;
                 // Only rows that could still raise the answer; a full-weight hit ends the column.
-                for (int y = WaterlineMap.bandLow(sy, band); y <= WaterlineMap.bandHigh(sy, band) && w < 1.0F; y++) {
-                    float rowWeight = y == by ? 1.0F : WaterlineMap.bandFalloff(WaterlineMap.rowGap(sy, y), band);
+                for (int y = WaterlineSeeds.bandLow(sy, band); y <= WaterlineSeeds.bandHigh(sy, band) && w < 1.0F; y++) {
+                    float rowWeight = y == by ? 1.0F : WaterlineSeeds.bandFalloff(WaterlineSeeds.rowGap(sy, y), band);
                     if (rowWeight <= w) {
                         continue;
                     }
                     pos.set(baseX + x, y, baseZ + z);
-                    if (WaterlineMap.columnClosed(level.getBlockState(pos))) {
+                    if (WaterlineSeeds.columnClosed(level.getBlockState(pos))) {
                         w = rowWeight;
                     }
                 }

@@ -26,7 +26,7 @@ public final class MurkSurfaces {
 
     // The rooms' and pockets' surfaces over each column, world heights as drawn. Ships are not in it:
     // they move every frame, and the foam's block scans (WaterlineMap's rescan, FoamSites) are slow and
-    // read world blocks, not a ship's -- a ship's foam is its hull stamp alone (WaterlineMap.restampDynamic).
+    // read world blocks, not a ship's -- a ship's foam is its hull stamp alone (WaterlineStamps.restampDynamic).
     private static Long2ObjectOpenHashMap<float[]> index = new Long2ObjectOpenHashMap<>();
     // The highest ship room surface over each column this frame, as drawn: where the open surface is cut
     // away for a ship room, which only rain and the spray ask about.

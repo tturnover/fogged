@@ -23,8 +23,8 @@ number.
 3. **No allocation in hot paths.** Render, per-frame, per-tick and per-block code reuses objects and
    buffers made at init or resource reload. No `new`, boxing, streams, lambdas capturing state, or string
    building inside those paths. (Java cannot ban allocation outright, so the rule covers the hot paths.)
-4. **Methods fit on one page: 60 lines at most.** That includes datagen. Split long tables into
-   sections, or move them to data files.
+4. **Methods fit on one page: 60 lines at most, files 500.** That includes datagen and shaders. Split long
+   tables into sections or data files, and a long class into classes that each do one part of its job.
 5. **At least two checks per non-trivial method.** Validate inputs and state invariants. Checks fail loudly
    in dev (`assert`, run with `-ea`) and degrade safely in release: a render or tick path never crashes a
    player's game, it logs once and skips the work.
@@ -165,7 +165,7 @@ was found go in the commit message, not in the code.
 
 ## Checking a change
 
-- Methods over 60 lines, loops without a cap, recursion, comments over two sentences: look for them in
+- Methods over 60 lines, files over 500, loops without a cap, recursion, comments over two sentences: look for them in
   the diff before committing.
 - `./gradlew build` passes with no new warnings.
 - Run in game: once with fogged alone, then with the optional mods the change touches.

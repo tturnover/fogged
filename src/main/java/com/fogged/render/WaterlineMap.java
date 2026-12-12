@@ -4,27 +4,23 @@ import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
 import com.fogged.Fogged;
-import com.fogged.compat.SableCompatibility;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.platform.NativeImage;
 
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import static com.fogged.render.WaterlineChamfer.*;
+import static com.fogged.render.WaterlineSeeds.*;
+import static com.fogged.render.WaterlineStamps.*;
+import static com.fogged.render.WaterlineTexture.*;
+import static com.fogged.render.WaterlineRescan.*;
 
 // A camera-centred, world-aligned map of distance to the nearest waterline, at cellsPerBlock cells per
 // block, which the surface shader draws foam rings from; shown eases toward target so foam grows and fades.
@@ -36,12 +32,12 @@ public final class WaterlineMap {
 
 
     public static final float MAX_DIST = 8.0F;       // distances are clamped/stored up to this many blocks
-    private static final int RECOMPUTE_INTERVAL = 5;  // ticks between starting full target rebuilds
-    private static final int RESEED_STRIPES = 4;      // ticks a rebuild's block scan is spread over
-    private static final float EASE_CELLS_PER_TICK = 0.25F; // how fast shown[] chases target[] (foam ramp)
-    private static final int MIN_SIZE = 48;           // clamp the simulation-distance-driven block edge
-    private static final int MAX_SIZE = 192;
-    private static final float INF = 1.0e9F;
+    static final int RECOMPUTE_INTERVAL = 5;  // ticks between starting full target rebuilds
+    static final int RESEED_STRIPES = 4;      // ticks a rebuild's block scan is spread over
+    static final float EASE_CELLS_PER_TICK = 0.25F; // how fast shown[] chases target[] (foam ramp)
+    static final int MIN_SIZE = 48;           // clamp the simulation-distance-driven block edge
+    static final int MAX_SIZE = 192;
+    static final float INF = 1.0e9F;
     // How far above and below the surface something still raises foam, in blocks; read once per rescan.
     static double foamBand() {
         return FOAM_REACH;
@@ -49,257 +45,101 @@ public final class WaterlineMap {
 
     // A diagonal step's cost; the distance transform and the foam's growth front must share every step,
     // or the front changes shape as it catches up.
-    private static final float DIAGONAL_STEP = 1.41421356F;   // sqrt(2)
+    static final float DIAGONAL_STEP = 1.41421356F;   // sqrt(2)
     // The knight move (1,2): with it the chamfer's error drops from ~7.6% to ~2%, under what the foam's
     // bands resolve, where octagonal contours read as a star.
-    private static final float KNIGHT_STEP = 2.23606798F;
+    static final float KNIGHT_STEP = 2.23606798F;
 
     // Whether the Sable physics mod is present, so its sub-levels can also generate foam.
-    private static final boolean SABLE = ModList.get().isLoaded("sable");
+    static final boolean SABLE = ModList.get().isLoaded("sable");
 
-    private static DynamicTexture texture;
+    static DynamicTexture texture;
     // Ready-to-draw RGB of the foam ring, built only while a shader pack draws the plane (see
     // FogPlaneRenderer): that path goes through the pack's own program, which can only multiply a
     // texture by a vertex colour, so the foam ramp fog_plane.fsh normally evaluates per fragment is
     // baked here instead.
-    private static DynamicTexture foamColorTexture;
+    static DynamicTexture foamColorTexture;
     // Colours/width the baked foam texture was last built with, so a live config edit rebuilds it even
     // when the distance field itself is unchanged.
-    private static int lastFoamSignature = 0;
-    private static int size = 0;          // current block edge length of the map
-    private static int cellsPerBlock = 4; // sub-block grid resolution; see CELLS_PER_BLOCK
-    private static int cells = 0;         // texel/cell edge length = size * cellsPerBlock
+    static int lastFoamSignature = 0;
+    static int size = 0;          // current block edge length of the map
+    static int cellsPerBlock = 4; // sub-block grid resolution; see CELLS_PER_BLOCK
+    static int cells = 0;         // texel/cell edge length = size * cellsPerBlock
     // Two independent foam fields so full-strength (solid/entity) foam and half-strength plant foam
     // form separately and never override one another -- they are combined by max in the shader.
-    private static float[] target = new float[0];   // distance to nearest solid block / entity
-    private static float[] shown = new float[0];     // eased version of target (R channel)
-    private static float[] targetP = new float[0];  // distance to nearest plant
-    private static float[] shownP = new float[0];    // eased version of targetP (G channel)
+    static float[] target = new float[0];   // distance to nearest solid block / entity
+    static float[] shown = new float[0];     // eased version of target (R channel)
+    static float[] targetP = new float[0];  // distance to nearest plant
+    static float[] shownP = new float[0];    // eased version of targetP (G channel)
     // Distance to things near the surface without crossing it: they ring foam but never open the plane,
     // so they are kept apart from the crossings the dissolve reads.
-    private static float[] targetN = new float[0];
-    private static float[] shownN = new float[0];    // eased version of targetN (B channel)
+    static float[] targetN = new float[0];
+    static float[] shownN = new float[0];    // eased version of targetN (B channel)
     // How far out of the nearest ship's footprint, as a share of its clearing band (A channel): the vapour
     // clears over a ship and thins across the band. This tick's, not eased, to keep up with a moving ship.
-    private static float[] targetH = new float[0];
-    private static float[] shipDist = new float[0]; // one ship's distance to its footprint, in cells
-    private static float[] scratch = new float[0];
+    static float[] targetH = new float[0];
+    static float[] shipDist = new float[0]; // one ship's distance to its footprint, in cells
+    static float[] scratch = new float[0];
     // Distance to the nearest solid BLOCK only, chamfered, kept between rescans. Entities and Sable
     // sub-levels are stamped onto a copy of it every tick (see restampDynamic), so what moves is
     // re-seeded at tick rate while the expensive block scan keeps its own slower cadence.
-    private static float[] blockDist = new float[0];
-    private static float[] blockDistN = new float[0]; // the same, for the band field
+    static float[] blockDist = new float[0];
+    static float[] blockDistN = new float[0]; // the same, for the band field
 
     // Cell boxes stamped by whatever was crossing last time, so only those get relaxed back in. On
     // overflow the whole field is chamfered instead, which is what the map did every rescan anyway.
-    private static final int MAX_STAMP_BOXES = 32;
-    private static final int[] stampBoxes = new int[MAX_STAMP_BOXES * 4];
-    private static int stampBoxCount;
-    private static boolean stampOverflow;
-    private static boolean lastStamped;
+    static final int MAX_STAMP_BOXES = 32;
+    static final int[] stampBoxes = new int[MAX_STAMP_BOXES * 4];
+    static int stampBoxCount;
+    static boolean stampOverflow;
+    static boolean lastStamped;
     // World block X/Z of every column whose surface-row block is liquid that CROSSES the surface, as
     // of the last rescan: a fall, a current, or standing water with a side open to the air (a wall of
     // it, a fountain), as opposed to a pool the surface merely passes through. FogPlaneRenderer draws
     // these as depth-only boxes into the soft edge's depth snapshot, since water itself is drawn after
     // the plane and so never reaches it (see WaterProxies#draw).
-    private static int[] flowingColumns = new int[64];
-    private static int flowingColumnCount;
-    private static int originX;           // world block X of the map's corner
-    private static int originZ;           // world block Z of the map's corner
-    private static int lastSurfaceRow = Integer.MIN_VALUE;
-    private static long lastRecomputeTick = Long.MIN_VALUE;
+    static int[] flowingColumns = new int[64];
+    static int flowingColumnCount;
+    static int originX;           // world block X of the map's corner
+    static int originZ;           // world block Z of the map's corner
+    static int lastSurfaceRow = Integer.MIN_VALUE;
+    static long lastRecomputeTick = Long.MIN_VALUE;
 
     // The rebuild of the block fields in flight, if any (see Rescan), and the buffers the last one
     // left behind, kept for the next so a rebuild every few ticks does not allocate the map over.
-    private static Rescan rescan;
-    private static Rescan spare;
-    private static int generation;
-    private static final ExecutorService CHAMFER = Executors.newSingleThreadExecutor(r -> {
+    static Rescan rescan;
+    static Rescan spare;
+    static int generation;
+    static final ExecutorService CHAMFER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Fogged waterline chamfer");
         t.setDaemon(true);
         return t;
     });
 
-    /**
-     * One rebuild of the block fields into buffers of its own: blocks scanned a stripe a tick on the render
-     * thread, the transform on the worker, then swapped in whole so the live fields are never half done.
-     */
-    private static final class Rescan {
-        final int generation;
-        final int originX;
-        final int originZ;
-        final int surfaceRow;
-        final double surfaceY;
-        final double band;
-        final float foamWidth;
-        final float[] target;
-        final float[] targetP;
-        final float[] targetN;
-        final int[] seedMin;
-        final int[] seedMax;
-        final int[] seedMinP;
-        final int[] seedMaxP;
-        final int[] seedMinN;
-        final int[] seedMaxN;
-        final int[] bandMin;
-        final int[] bandMax;
-        int[] flowingColumns;
-        int flowingColumnCount;
-        int nextRow;          // next block row of the scan
-        Future<?> chamfer;    // set once the scan is done and the transform is on the worker
-        double chamferMs;
-
-        Rescan(Rescan buffers, int generation, int originX, int originZ, int surfaceRow,
-                double surfaceY, double band, float foamWidth) {
-            this.generation = generation;
-            this.originX = originX;
-            this.originZ = originZ;
-            this.surfaceRow = surfaceRow;
-            this.surfaceY = surfaceY;
-            this.band = band;
-            this.foamWidth = foamWidth;
-            boolean reuse = buffers != null && buffers.target.length == cells * cells;
-            target = reuse ? buffers.target : new float[cells * cells];
-            targetP = reuse ? buffers.targetP : new float[cells * cells];
-            targetN = reuse ? buffers.targetN : new float[cells * cells];
-            seedMin = reuse ? buffers.seedMin : new int[cells];
-            seedMax = reuse ? buffers.seedMax : new int[cells];
-            seedMinP = reuse ? buffers.seedMinP : new int[cells];
-            seedMaxP = reuse ? buffers.seedMaxP : new int[cells];
-            seedMinN = reuse ? buffers.seedMinN : new int[cells];
-            seedMaxN = reuse ? buffers.seedMaxN : new int[cells];
-            bandMin = reuse ? buffers.bandMin : new int[cells];
-            bandMax = reuse ? buffers.bandMax : new int[cells];
-            flowingColumns = reuse ? buffers.flowingColumns : new int[64];
-            java.util.Arrays.fill(target, INF);
-            java.util.Arrays.fill(targetP, INF);
-            java.util.Arrays.fill(targetN, INF);
-            rowsClear(seedMin, seedMax);
-            rowsClear(seedMinP, seedMaxP);
-            rowsClear(seedMinN, seedMaxN);
-        }
-
-        // Buffers only, for the next rebuild: the live fields this one displaced.
-        Rescan(float[] target, float[] targetP, float[] targetN, int[] seedMin, int[] seedMax,
-                int[] seedMinP, int[] seedMaxP, int[] seedMinN, int[] seedMaxN,
-                int[] bandMin, int[] bandMax, int[] flowingColumns) {
-            this.generation = -1;
-            this.originX = 0;
-            this.originZ = 0;
-            this.surfaceRow = 0;
-            this.surfaceY = 0.0;
-            this.band = 0.0;
-            this.foamWidth = 0.0F;
-            this.target = target;
-            this.targetP = targetP;
-            this.targetN = targetN;
-            this.seedMin = seedMin;
-            this.seedMax = seedMax;
-            this.seedMinP = seedMinP;
-            this.seedMaxP = seedMaxP;
-            this.seedMinN = seedMinN;
-            this.seedMaxN = seedMaxN;
-            this.bandMin = bandMin;
-            this.bandMax = bandMax;
-            this.flowingColumns = flowingColumns;
-        }
-
-        // The transform over the band each field's seeds can reach (see chamferAround), off the render
-        // thread. Reads nothing that changes under it: its own buffers, and the cell count it was
-        // built at -- a rebuild at another size drops it by generation.
-        void chamferAll() {
-            long t0 = System.nanoTime();
-            int n = seedMin.length;
-            chamferAround(target, seedMin, seedMax, bandMin, bandMax, n);
-            chamferAround(targetP, seedMinP, seedMaxP, bandMin, bandMax, n);
-            chamferAround(targetN, seedMinN, seedMaxN, bandMin, bandMax, n);
-            chamferMs = (System.nanoTime() - t0) / 1.0e6;
-        }
-    }
-    private static long lastTick = Long.MIN_VALUE;
+    static long lastTick = Long.MIN_VALUE;
 
     // The work's cell range per row (x0 > x1 for none): past MAX_DIST round the seeds the fields stay far
     // water, so the transform, ease and refill stay in this band instead of sweeping the whole map.
-    private static int[] seedMin = new int[0];   // solid/entity seeds of the last rescan, per row
-    private static int[] seedMax = new int[0];
-    private static int[] seedMinP = new int[0];  // plant seeds
-    private static int[] seedMaxP = new int[0];
-    private static int[] seedMinN = new int[0];  // band seeds
-    private static int[] seedMaxN = new int[0];
-    private static int[] shownMin = new int[0];  // where any foam still shows after the last ease
-    private static int[] shownMax = new int[0];
-    private static int[] workMin = new int[0];   // this tick's ease and refill range
-    private static int[] workMax = new int[0];
-    private static int[] bandMin = new int[0];   // scratch: a seed range grown by the reach
-    private static int[] bandMax = new int[0];
-    private static boolean workFull = true;      // refill the whole texture this tick
-
-    private static void rowsClear(int[] min, int[] max) {
-        java.util.Arrays.fill(min, Integer.MAX_VALUE);
-        java.util.Arrays.fill(max, Integer.MIN_VALUE);
-    }
-
-    private static void rowsAdd(int[] min, int[] max, int x0, int z0, int x1, int z1) {
-        for (int z = Math.max(0, z0); z <= Math.min(cells - 1, z1); z++) {
-            min[z] = Math.min(min[z], x0);
-            max[z] = Math.max(max[z], x1);
-        }
-    }
-
-    // Widen dst by src grown r cells on every side: each row takes the widest range of the src rows
-    // within r of it. A sliding window, so the cost is rows times reach, not cells.
-    private static void rowsAddGrown(int[] dstMin, int[] dstMax, int[] srcMin, int[] srcMax, int r) {
-        rowsAddGrown(dstMin, dstMax, srcMin, srcMax, r, cells);
-    }
-
-    private static void rowsAddGrown(int[] dstMin, int[] dstMax, int[] srcMin, int[] srcMax, int r, int n) {
-        assert dstMin.length >= n && dstMax.length >= n && srcMin.length >= n && srcMax.length >= n : "row arrays shorter than the map";
-        assert r >= 0 : "negative growth";
-        for (int z = 0; z < n; z++) {
-            int lo = Integer.MAX_VALUE;
-            int hi = Integer.MIN_VALUE;
-            for (int zz = Math.max(0, z - r); zz <= Math.min(n - 1, z + r); zz++) {
-                lo = Math.min(lo, srcMin[zz]);
-                hi = Math.max(hi, srcMax[zz]);
-            }
-            if (lo <= hi) {
-                dstMin[z] = Math.min(dstMin[z], Math.max(0, lo - r));
-                dstMax[z] = Math.max(dstMax[z], Math.min(n - 1, hi + r));
-            }
-        }
-    }
-
-    // Move the ranges with the field contents they describe (see shiftField: new[x] = old[x + dx]).
-    private static void rowsShift(int[] min, int[] max, int dx, int dz) {
-        assert min.length >= cells && max.length >= cells : "row arrays shorter than the map";
-        assert bandMin.length >= cells && bandMax.length >= cells : "scratch rows shorter than the map";
-        System.arraycopy(min, 0, bandMin, 0, cells);
-        System.arraycopy(max, 0, bandMax, 0, cells);
-        rowsClear(min, max);
-        for (int z = 0; z < cells; z++) {
-            int sz = z + dz;
-            if (sz < 0 || sz >= cells || bandMin[sz] > bandMax[sz]) {
-                continue;
-            }
-            int lo = Math.max(0, bandMin[sz] - dx);
-            int hi = Math.min(cells - 1, bandMax[sz] - dx);
-            if (lo <= hi) {
-                min[z] = lo;
-                max[z] = hi;
-            }
-        }
-    }
-
-    private static int reachCells() {
-        return Mth.ceil(MAX_DIST) * cellsPerBlock;
-    }
+    static int[] seedMin = new int[0];   // solid/entity seeds of the last rescan, per row
+    static int[] seedMax = new int[0];
+    static int[] seedMinP = new int[0];  // plant seeds
+    static int[] seedMaxP = new int[0];
+    static int[] seedMinN = new int[0];  // band seeds
+    static int[] seedMaxN = new int[0];
+    static int[] shownMin = new int[0];  // where any foam still shows after the last ease
+    static int[] shownMax = new int[0];
+    static int[] workMin = new int[0];   // this tick's ease and refill range
+    static int[] workMax = new int[0];
+    static int[] bandMin = new int[0];   // scratch: a seed range grown by the reach
+    static int[] bandMax = new int[0];
+    static boolean workFull = true;      // refill the whole texture this tick
 
     // Wall times of the last rescan's parts and the last tick's parts, for the debug HUD.
-    private static double lastReseedMs;
-    private static double lastChamferMs;
-    private static double lastStampMs;
-    private static double lastEaseMs;
-    private static double lastUploadMs;
+    static double lastReseedMs;
+    static double lastChamferMs;
+    static double lastStampMs;
+    static double lastEaseMs;
+    static double lastUploadMs;
 
     private WaterlineMap() {
     }
@@ -352,7 +192,7 @@ public final class WaterlineMap {
     }
 
     // Driven every frame: rescans on a move or every few ticks, eases once a tick, and sprays foam.
-    private static int lastWellsVersion = Integer.MIN_VALUE;
+    static int lastWellsVersion = Integer.MIN_VALUE;
 
     public static void update(Level level, Vec3 camPos, int surfaceRow, int mapBlocks, boolean wantFoamColor) {
         assert level != null && camPos != null : "update without a level or camera";
@@ -409,7 +249,7 @@ public final class WaterlineMap {
 
     // Shifts every field by the map's move, so walking needs no rescan; the strip that comes in reads as
     // far water until the next one, hidden by the foam's ease at the rim.
-    private static void moveOrigin(int cx, int cz) {
+    static void moveOrigin(int cx, int cz) {
         assert cellsPerBlock >= 1 && cellsPerBlock <= 4 : "cells per block " + cellsPerBlock;
         assert shown.length == cells * cells : "shown field is not the map's size";
         int dx = (cx - originX) * cellsPerBlock;
@@ -434,7 +274,7 @@ public final class WaterlineMap {
 
     // One tick of the rebuild (see Rescan): start one when due, scanning a stripe of the one in flight. A
     // moved surface or changed wells drop the one in flight, as it seeds the old heights.
-    private static void stepRescan(Level level, long tick, int surfaceRow, double surfaceY, int cx, int cz) {
+    static void stepRescan(Level level, long tick, int surfaceRow, double surfaceY, int cx, int cz) {
         assert level != null : "rescan without a level";
         assert Double.isFinite(surfaceY) : "surface " + surfaceY;
         boolean wellsMoved = MurkSurfaces.version() != lastWellsVersion;
@@ -464,7 +304,7 @@ public final class WaterlineMap {
 
     // This tick's work rows: all a seed or stamp can reach, plus where foam still shows (it may be
     // retreating); the ease narrows shownMin/Max to where foam is for the next tick.
-    private static void workRegion() {
+    static void workRegion() {
         assert workMin.length >= cells && workMax.length >= cells : "work rows shorter than the map";
         assert shownMin.length >= cells && seedMin.length >= cells : "rows shorter than the map";
         rowsClear(workMin, workMax);
@@ -484,836 +324,25 @@ public final class WaterlineMap {
         rowsClear(shownMin, shownMax);
     }
 
-    // Create / drop / invalidate the baked foam colour map. Returns true when it needs (re)filling this
-    // frame: it was just created, or the colours and width it was baked with have since changed.
-    private static boolean syncFoamColorTexture(boolean wanted) {
-        assert cells >= 0 : "negative map size";
-        if (!wanted) {
-            if (foamColorTexture != null) {
-                foamColorTexture.close();
-                foamColorTexture = null;
-            }
-            return false;
-        }
-        int signature = foamSignature();
-        if (foamColorTexture == null) {
-            foamColorTexture = newFoamColorTexture();
-            lastFoamSignature = signature;
-            return true;
-        }
-        if (signature != lastFoamSignature) {
-            lastFoamSignature = signature;
-            return true;
-        }
-        return false;
-    }
-
-    private static int foamSignature() {
-        assert Config.planeColor().length >= 3 : "plane colour has no rgb";
-        assert Config.foamColor().length >= 3 : "foam colour has no rgb";
-        float[] plane = Config.planeColor();
-        float[] foam = Config.foamColor();
-        int h = Float.floatToIntBits((float) (double) Config.FOAM_WIDTH.get());
-        for (int i = 0; i < 3; i++) {
-            h = h * 31 + Float.floatToIntBits(plane[i]);
-        }
-        for (int i = 0; i < 4; i++) {
-            h = h * 31 + Float.floatToIntBits(foam[i]);
-        }
-        return h;
-    }
-
-    private static DynamicTexture newFoamColorTexture() {
-        DynamicTexture tex = new DynamicTexture(new NativeImage(NativeImage.Format.RGBA, cells, cells, false));
-        tex.setFilter(true, false); // LINEAR between cells, matching how the shader samples the map
-        GlStateManager._bindTexture(tex.getId());
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        return tex;
-    }
-
-    /**
-     * Seed distance in cells for something {@code gap} blocks from the surface, negative past the band: a
-     * seed stamped further along the ramp rings narrower and fainter, scaled by the foam's width.
-     */
-    private static float bandSeedCells(double gap, double band, float foamWidth) {
-        float near = bandFalloff(gap, band);
-        if (near <= 0.0F || foamWidth <= 0.0F) {
-            return -1.0F;
-        }
-        return (1.0F - near) * foamWidth * cellsPerBlock;
-    }
-
-    /**
-     * How much of its full effect something {@code gap} blocks clear of the surface still has: 1 at the
-     * surface, 0 at the edge of the band. The weight form of {@link #bandSeedCells}, which is written
-     * in terms of this so the painted ring and the thrown spray cannot fall out of step.
-     */
-    static float bandFalloff(double gap, double band) {
-        return band <= 0.0 || gap >= band ? 0.0F : (float) (1.0 - gap / band);
-    }
-
-    /** Blocks between the surface and the nearest face of {@code box}; zero while it straddles. */
-    /** The surface under the middle of {@code box}: a well's floor there, or {@code open}. */
-    static double localSurface(AABB box, double open) {
-        return MurkSurfaces.at((box.minX + box.maxX) * 0.5, (box.minZ + box.maxZ) * 0.5, (box.minY + box.maxY) * 0.5, open);
-    }
-
-    static double surfaceGap(AABB box, double surfaceY) {
-        return Math.max(0.0, Math.max(surfaceY - box.maxY, box.minY - surfaceY));
-    }
-
-    // Vertical gap in blocks between the surface and the block row y, which spans [y, y + 1]. Zero when
-    // the surface runs through the row.
-    static double rowGap(double surfaceY, int y) {
-        if (surfaceY >= y && surfaceY <= y + 1) {
-            return 0.0;
-        }
-        return surfaceY > y + 1 ? surfaceY - (y + 1) : y - surfaceY;
-    }
-
-    // Scan the next stripe of block rows into the rebuild's buffers.
-    private static void reseedStripe(Level level, Rescan job) {
-        int rows = (size + RESEED_STRIPES - 1) / RESEED_STRIPES;
-        int end = Math.min(size, job.nextRow + rows);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int bz = job.nextRow; bz < end; bz++) {
-            for (int bx = 0; bx < size; bx++) {
-                reseedColumn(level, pos, job, bx, bz);
-            }
-        }
-        job.nextRow = end;
-    }
-
-    // Take a finished rebuild in: its fields become the live ones, and the live ones its successor's
-    // buffers. The map may have moved since the scan began, so the result is shifted to where the map
-    // is now, as the live fields were when it moved.
-    private static boolean adoptRescan() {
-        Rescan job = rescan;
-        if (job == null || job.chamfer == null || !job.chamfer.isDone()) {
-            return false;
-        }
-        rescan = null;
-        try {
-            job.chamfer.get();
-        } catch (Exception e) {
-            Fogged.LOGGER.warn("Fogged: waterline chamfer failed", e);
-            return false;
-        }
-        if (job.generation != generation) {
-            return false; // built at another size (see rebuild)
-        }
-        lastChamferMs = job.chamferMs;
-        int dx = (originX - job.originX) * cellsPerBlock;
-        int dz = (originZ - job.originZ) * cellsPerBlock;
-        if (dx != 0 || dz != 0) {
-            shiftField(job.target, dx, dz);
-            shiftField(job.targetP, dx, dz);
-            shiftField(job.targetN, dx, dz);
-            rowsShift(job.seedMin, job.seedMax, dx, dz);
-            rowsShift(job.seedMinP, job.seedMaxP, dx, dz);
-            rowsShift(job.seedMinN, job.seedMaxN, dx, dz);
-        }
-        spare = new Rescan(target, targetP, targetN, seedMin, seedMax, seedMinP, seedMaxP,
-                seedMinN, seedMaxN, job.bandMin, job.bandMax, flowingColumns);
-        target = job.target;
-        targetP = job.targetP;
-        targetN = job.targetN;
-        seedMin = job.seedMin;
-        seedMax = job.seedMax;
-        seedMinP = job.seedMinP;
-        seedMaxP = job.seedMaxP;
-        seedMinN = job.seedMinN;
-        seedMaxN = job.seedMaxN;
-        flowingColumns = job.flowingColumns;
-        flowingColumnCount = job.flowingColumnCount;
-        // The block-only copies the per-tick stamp restores from (see restampDynamic).
-        System.arraycopy(target, 0, blockDist, 0, target.length);
-        System.arraycopy(targetN, 0, blockDistN, 0, targetN.length);
-        return true;
-    }
-
-    // Seed one block column's cells from its current block state. The rebuild's fields start at INF,
-    // so this only needs to stamp the cells that turn out to be solid.
-    private static void reseedColumn(Level level, BlockPos.MutableBlockPos pos, Rescan job, int bx, int bz) {
-        final int C = cellsPerBlock;
-        // The surface over this column, nearest the eye where it has several: a well's floor, a room's,
-        // or a pocket's surface, or the open surface (MurkSurfaces) -- so the foam rings what
-        // crosses each of them as it does the open surface.
-        final double surfaceY = MurkSurfaces.at(job.originX + bx + 0.5, job.originZ + bz + 0.5, MurkSurfaces.eyeY(), job.surfaceY);
-        final int surfaceRow = surfaceY == job.surfaceY ? job.surfaceRow : MurkSurfaces.row(surfaceY);
-        final double band = job.band;
-        final float foamWidth = job.foamWidth;
-        int x0 = bx * C;
-        int z0 = bz * C;
-        int x1 = x0 + C - 1;
-        int z1 = z0 + C - 1;
-
-        pos.set(job.originX + bx, surfaceRow, job.originZ + bz);
-        BlockState state = level.getBlockState(pos);
-        var fluid = state.getFluidState();
-        boolean solid = com.fogged.Solidity.blocksMotion(state);
-        boolean plant = !solid && fluid.isEmpty() && !state.isAir() && !marker(state);
-        if (columnClosed(state) || standingWaterCrossing(level, pos, state)) {
-            fillCells(job.target, x0, z0, x1, z1, 0.0F);
-            rowsAdd(job.seedMin, job.seedMax, x0, z0, x1, z1);
-            if (!solid) {
-                if (job.flowingColumnCount * 2 + 2 > job.flowingColumns.length) {
-                    job.flowingColumns = java.util.Arrays.copyOf(job.flowingColumns, job.flowingColumns.length * 2);
-                }
-                job.flowingColumns[job.flowingColumnCount * 2] = job.originX + bx;
-                job.flowingColumns[job.flowingColumnCount * 2 + 1] = job.originZ + bz;
-                job.flowingColumnCount++;
-            }
-        } else if (plant) {
-            fillCells(job.targetP, x0, z0, x1, z1, 0.0F);
-            rowsAdd(job.seedMinP, job.seedMaxP, x0, z0, x1, z1);
-        }
-
-        // Whatever sits just clear of the surface rings it too, the further out the fainter. Every row
-        // the band reaches is looked at, not just the nearest: the surface sits at a fractional height,
-        // so the two rows touching its own are at different distances from it and a reach wide enough
-        // for both has to see both.
-        for (int y = bandLow(surfaceY, band); y <= bandHigh(surfaceY, band); y++) {
-            if (y == surfaceRow) {
-                continue; // the row the surface runs through, already seeded above at full strength
-            }
-            float seed = bandSeedCells(rowGap(surfaceY, y), band, foamWidth);
-            if (seed < 0.0F) {
-                continue;
-            }
-            pos.set(job.originX + bx, y, job.originZ + bz);
-            BlockState near = level.getBlockState(pos);
-            boolean nearPlant = !com.fogged.Solidity.blocksMotion(near) && near.getFluidState().isEmpty() && !near.isAir() && !marker(near);
-            if (columnClosed(near) || standingWaterCrossing(level, pos, near)) {
-                fillCellsMin(job.targetN, x0, z0, x1, z1, seed); // the band field, never the crossings'
-                rowsAdd(job.seedMinN, job.seedMaxN, x0, z0, x1, z1);
-            } else if (nearPlant) {
-                fillCellsMin(job.targetP, x0, z0, x1, z1, seed);
-                rowsAdd(job.seedMinP, job.seedMaxP, x0, z0, x1, z1);
-            }
-        }
-    }
-
-    /** Lowest / highest block row any part of which lies within {@code band} of the surface. */
-    static int bandLow(double surfaceY, double band) {
-        return Mth.floor(surfaceY - band);
-    }
-
-    static int bandHigh(double surfaceY, double band) {
-        return Mth.floor(surfaceY + band);
-    }
-
-    // Standing (source) water with a side open to the air: a wall or column of it standing in the
-    // open crosses the surface like a block does, where a pool's water only meets more water or the
-    // shore that already rings it. Checked against the four horizontal neighbours at the surface row.
-    private static boolean standingWaterCrossing(Level level, BlockPos.MutableBlockPos pos, BlockState state) {
-        assert level != null && pos != null : "crossing check without a level or position";
-        var fluid = state.getFluidState();
-        if (fluid.isEmpty() || !fluid.isSource()) {
-            return false;
-        }
-        int x = pos.getX();
-        int y = pos.getY();
-        int z = pos.getZ();
-        boolean open = sideOpen(level, pos.set(x + 1, y, z)) || sideOpen(level, pos.set(x - 1, y, z))
-                || sideOpen(level, pos.set(x, y, z + 1)) || sideOpen(level, pos.set(x, y, z - 1));
-        pos.set(x, y, z);
-        return open;
-    }
-
-    private static boolean sideOpen(Level level, BlockPos pos) {
-        BlockState side = level.getBlockState(pos);
-        return !com.fogged.Solidity.blocksMotion(side) && side.getFluidState().isEmpty();
-    }
-
-    /**
-     * Whether the surface is blocked at this column: a solid block, or a fluid that is still flowing
-     * (a source pool is the surface's own water and rings nothing).
-     *
-     * <p>The single definition of "the waterline touches something here", shared by the map's own
-     * seeding above and the foam-site scan ({@link FoamSites}) -- they must agree, or spray appears
-     * where the painted ring does not.
-     */
-    static boolean marker(BlockState state) {
-        return state.getBlock() instanceof com.fogged.block.MarkerBlock; // a fog_clearing's markers are not there to the eye
-    }
-
-    static boolean columnClosed(BlockState state) {
-        var fluid = state.getFluidState();
-        return com.fogged.Solidity.blocksMotion(state) || (!fluid.isEmpty() && !fluid.isSource());
-    }
-
-    // The transform over the band a field's seeds can reach, exact within it. Runs on the worker, so
-    // everything it touches is handed in.
-    private static void chamferAround(float[] field, int[] seedMinX, int[] seedMaxX,
-            int[] rowMin, int[] rowMax, int n) {
-        rowsClear(rowMin, rowMax);
-        rowsAddGrown(rowMin, rowMax, seedMinX, seedMaxX, reachCells(), n);
-        chamferRows(field, rowMin, rowMax, n);
-    }
-
-    /**
-     * Stamps what moves (crossing entities and Sable ships) onto a copy of the block field, every tick.
-     * Restoring the block field un-stamps what moved off exactly, so only new stamps are relaxed back in.
-     */
-    private static boolean restampDynamic(Level level, int surfaceRow, double surfaceY, double band) {
-        assert level != null : "restamp without a level";
-        assert band >= 0.0 && Double.isFinite(surfaceY) : "band " + band + " surface " + surfaceY;
-        double low = MurkSurfaces.lowestNear(originX + size * 0.5, originZ + size * 0.5, size * 0.5, surfaceY);
-        AABB area = new AABB(originX, Math.min(surfaceRow, Mth.floor(low)) - 2.0, originZ, originX + size, surfaceRow + 2.0,
-                originZ + size);
-        // Measured off the surface itself, not its block row, so the band matches the block seeds'.
-        java.util.List<Entity> crossing = CROSSING;
-        crossing.clear();
-        for (Entity e : level.getEntities((Entity) null, area, e -> true)) {
-            if (surfaceGap(e.getBoundingBox(), localSurface(e.getBoundingBox(), surfaceY)) < band) {
-                crossing.add(e);
-            }
-        }
-        boolean sable = SABLE && Config.SABLE_FOAM.getAsBoolean();
-        if (crossing.isEmpty() && !sable && !lastStamped) {
-            return false; // nothing crossed last tick and nothing crosses now: the field is untouched
-        }
-        System.arraycopy(blockDist, 0, target, 0, target.length);
-        System.arraycopy(blockDistN, 0, targetN, 0, targetN.length);
-        java.util.Arrays.fill(targetH, 1.0F);
-        stampBoxCount = 0;
-        stampOverflow = false;
-        float foamWidth = (float) (double) Config.FOAM_WIDTH.get();
-        stampEntities(crossing, surfaceY, band, foamWidth);
-        if (sable) {
-            ShipStamper ships = SHIPS.reset(foamWidth * cellsPerBlock, surfaceY);
-            SableCompatibility.stampSubLevels(level, surfaceY, low, ships, band, originX, originZ, size, cellsPerBlock,
-                    ships);
-            if (ships.u[0] <= ships.u[2]) {
-                addStampBox(ships.u[0], ships.u[1], ships.u[2], ships.u[3]);
-            }
-        }
-        boolean stamped = stampBoxCount > 0 || stampOverflow;
-        relaxStamps();
-        boolean changed = stamped || lastStamped; // the tick the last one leaves still has to be redrawn
-        lastStamped = stamped;
-        crossing.clear(); // hold no entities past the tick
-        return changed;
-    }
-
-    // Each crossing entity's box, seeded at its gap from the surface: straddling it into the crossings
-    // (rings and dissolves), merely near it into the band field (rings only).
-    private static void stampEntities(java.util.List<Entity> crossing, double surfaceY, double band, float foamWidth) {
-        assert crossing != null : "no crossing list";
-        assert band >= 0.0 && foamWidth >= 0.0F : "band " + band + " foam " + foamWidth;
-        final int C = cellsPerBlock;
-        for (Entity e : crossing) {
-            AABB b = e.getBoundingBox();
-            double gap = surfaceGap(b, localSurface(b, surfaceY));
-            float seed = gap <= 0.0 ? 0.0F : bandSeedCells(gap, band, foamWidth);
-            if (seed < 0.0F) {
-                continue;
-            }
-            int x0 = Mth.floor((b.minX - originX) * C);
-            int x1 = Mth.floor((b.maxX - originX) * C);
-            int z0 = Mth.floor((b.minZ - originZ) * C);
-            int z1 = Mth.floor((b.maxZ - originZ) * C);
-            fillCellsMin(gap <= 0.0 ? target : targetN, x0, z0, x1, z1, seed);
-            addStampBox(x0, z0, x1, z1);
-        }
-    }
-
-    // A seed reaches only MAX_DIST blocks, so relaxing that far round each stamp is its whole effect,
-    // where re-running the transform over the map would cost cells^2 a tick.
-    private static void relaxStamps() {
-        assert cellsPerBlock >= 1 : "cells per block " + cellsPerBlock;
-        assert target.length == cells * cells && targetN.length == cells * cells : "stamp fields are not the map's size";
-        if (stampOverflow) {
-            chamferDistance(target);
-            chamferDistance(targetN);
-            return;
-        }
-        int reach = Mth.ceil(MAX_DIST) * cellsPerBlock;
-        for (int i = 0; i < stampBoxCount; i++) {
-            int b = i * 4;
-            chamferRegion(target, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
-                    stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
-            chamferRegion(targetN, stampBoxes[b] - reach, stampBoxes[b + 1] - reach,
-                    stampBoxes[b + 2] + reach, stampBoxes[b + 3] + reach);
-        }
-    }
-
     // Stamps Sable ships' hulls into the fields, and each footprint into shipDist for the vapour's thinning
     // band (targetH); u is the stamped cells' box. Reused every tick on the render thread, reset before each stamp.
-    private static final ShipStamper SHIPS = new ShipStamper();
-    private static final java.util.List<Entity> CROSSING = new java.util.ArrayList<>();
-
-    // Also the surface height Sable asks after over each column (the open surface or a well's floor).
-    private static final class ShipStamper implements SableCompatibility.CellStamper, java.util.function.DoubleBinaryOperator {
-        final int[] u = new int[4];
-        private float ringWidth;
-        private double surfaceY;
-        private final int[] box = new int[4];
-        private int footprint;
-
-        ShipStamper reset(float ringWidth, double surfaceY) {
-            this.ringWidth = ringWidth;
-            this.surfaceY = surfaceY;
-            u[0] = u[1] = Integer.MAX_VALUE;
-            u[2] = u[3] = Integer.MIN_VALUE;
-            return this;
-        }
-
-        @Override
-        public double applyAsDouble(double wx, double wz) {
-            return MurkSurfaces.at(wx, wz, surfaceY, surfaceY);
-        }
-
-        @Override
-        public void beginShip(int x0, int z0, int x1, int z1) {
-            box[0] = x0;
-            box[1] = z0;
-            box[2] = x1;
-            box[3] = z1;
-            footprint = 0;
-            int m = Mth.ceil(MAX_DIST) * cellsPerBlock + 2;
-            fillBox(shipDist, x0 - m, z0 - m, x1 + m, z1 + m, Float.MAX_VALUE / 4.0F);
-        }
-
-        @Override
-        public void endShip() {
-            assert box[0] <= box[2] + 1 && box[1] <= box[3] + 1 : "ship box turned inside out";
-            // The hole its rooms hold open in the murk is part of what it clears.
-            for (int cz = box[1]; cz <= box[3]; cz++) {
-                for (int cx = box[0]; cx <= box[2]; cx++) {
-                    int i = cz * cells + cx;
-                    if (shipDist[i] > 0.0F && MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cx, cellsPerBlock),
-                            originZ + Math.floorDiv(cz, cellsPerBlock))) {
-                        shipDist[i] = 0.0F;
-                        footprint++;
-                    }
-                }
-            }
-            if (footprint == 0) {
-                return;
-            }
-            float bandCells = shipBand(footprint / (float) (cellsPerBlock * cellsPerBlock)) * cellsPerBlock;
-            int m = Mth.ceil(bandCells) + 1;
-            chamferRegion(shipDist, box[0] - m, box[1] - m, box[2] + m, box[3] + m);
-            for (int cz = Math.max(0, box[1] - m); cz <= Math.min(cells - 1, box[3] + m); cz++) {
-                for (int cx = Math.max(0, box[0] - m); cx <= Math.min(cells - 1, box[2] + m); cx++) {
-                    int i = cz * cells + cx;
-                    targetH[i] = Math.min(targetH[i], Math.min(1.0F, shipDist[i] / bandCells));
-                }
-            }
-            addStampBox(box[0] - m, box[1] - m, box[2] + m, box[3] + m);
-        }
-
-        @Override
-        public void stamp(int cellX, int cellZ, float weight) {
-            assert weight >= 0.0F : "negative stamp weight";
-            if (MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cellX, cellsPerBlock), originZ + Math.floorDiv(cellZ, cellsPerBlock))) {
-                return; // its room's air meets the murk here, not its hull (MurkSurfaces)
-            }
-            // Seeded at its distance like blocks are: a hull meeting the surface into the crossings, one only
-            // near it further along the ramp, into the band field.
-            float seed = (1.0F - weight) * ringWidth;
-            float[] field = weight >= 1.0F ? target : targetN;
-            int i = cellZ * cells + cellX;
-            if (seed < field[i]) {
-                field[i] = seed;
-            }
-            if (weight >= 1.0F && shipDist[i] > 0.0F) {
-                shipDist[i] = 0.0F;
-                footprint++;
-            }
-            u[0] = Math.min(u[0], cellX);
-            u[1] = Math.min(u[1], cellZ);
-            u[2] = Math.max(u[2], cellX);
-            u[3] = Math.max(u[3], cellZ);
-        }
-    }
-
-    /**
-     * How wide the band the vapour thins across about a ship is, in blocks, for a footprint of
-     * {@code areaBlocks} square blocks: half the side of a square that size, from a block and a half for
-     * a rowing boat to MAX_DIST less half a block for anything big.
-     */
-    static float shipBand(float areaBlocks) {
-        return Mth.clamp(0.5F * (float) Math.sqrt(areaBlocks), 1.5F, MAX_DIST - 0.5F);
-    }
-
-    private static void fillBox(float[] field, int x0, int z0, int x1, int z1, float v) {
-        for (int z = Math.max(0, z0); z <= Math.min(cells - 1, z1); z++) {
-            int from = z * cells + Math.max(0, x0), to = z * cells + Math.min(cells - 1, x1) + 1;
-            if (from < to) {
-                java.util.Arrays.fill(field, from, to, v);
-            }
-        }
-    }
-
-    // Remember one stamped box, or give up on tracking them and chamfer the whole field instead.
-    private static void addStampBox(int x0, int z0, int x1, int z1) {
-        if (stampOverflow) {
-            return;
-        }
-        if (stampBoxCount == MAX_STAMP_BOXES) {
-            stampOverflow = true;
-            return;
-        }
-        int b = stampBoxCount++ * 4;
-        stampBoxes[b] = x0;
-        stampBoxes[b + 1] = z0;
-        stampBoxes[b + 2] = x1;
-        stampBoxes[b + 3] = z1;
-    }
-
-    // As fillCells, but only where it lowers the field: the band seeds (see bandSeedCells) are weaker
-    // than a crossing's, and a block sitting under the surface must not rub out the ring of the one
-    // standing through it in the same column.
-    private static void fillCellsMin(float[] field, int x0, int z0, int x1, int z1, float value) {
-        assert field.length == cells * cells : "field is not the map's size";
-        assert !Float.isNaN(value) : "NaN fill";
-        x0 = Math.max(0, x0);
-        z0 = Math.max(0, z0);
-        x1 = Math.min(cells - 1, x1);
-        z1 = Math.min(cells - 1, z1);
-        for (int z = z0; z <= z1; z++) {
-            int row = z * cells;
-            for (int x = x0; x <= x1; x++) {
-                if (value < field[row + x]) {
-                    field[row + x] = value;
-                }
-            }
-        }
-    }
-
-    private static void fillCells(float[] field, int x0, int z0, int x1, int z1, float value) {
-        x0 = Math.max(0, x0);
-        z0 = Math.max(0, z0);
-        x1 = Math.min(cells - 1, x1);
-        z1 = Math.min(cells - 1, z1);
-        for (int z = z0; z <= z1; z++) {
-            for (int x = x0; x <= x1; x++) {
-                field[z * cells + x] = value;
-            }
-        }
-    }
-
-    /**
-     * The transform over one rectangle (a stamp widened by MAX_DIST), relaxing a fresh seed into a field
-     * that is already valid: neighbours outside are read, never written.
-     */
-    private static void chamferRegion(float[] field, int bx0, int bz0, int bx1, int bz1) {
-        assert field.length == cells * cells : "field is not the map's size";
-        final int x0 = Math.max(0, bx0);
-        final int z0 = Math.max(0, bz0);
-        final int x1 = Math.min(cells - 1, bx1);
-        final int z1 = Math.min(cells - 1, bz1);
-        if (x0 > x1 || z0 > z1) {
-            return;
-        }
-        final float d1 = 1.0F;
-        final float d2 = DIAGONAL_STEP;
-        final float d3 = KNIGHT_STEP;
-        for (int z = z0; z <= z1; z++) {
-            for (int x = x0; x <= x1; x++) {
-                int i = z * cells + x;
-                float d = field[i];
-                if (x > 0) d = Math.min(d, field[i - 1] + d1);
-                if (z > 0) d = Math.min(d, field[i - cells] + d1);
-                if (x > 0 && z > 0) d = Math.min(d, field[i - cells - 1] + d2);
-                if (x < cells - 1 && z > 0) d = Math.min(d, field[i - cells + 1] + d2);
-                if (z > 0 && x > 1) d = Math.min(d, field[i - cells - 2] + d3);
-                if (z > 0 && x < cells - 2) d = Math.min(d, field[i - cells + 2] + d3);
-                if (z > 1 && x > 0) d = Math.min(d, field[i - 2 * cells - 1] + d3);
-                if (z > 1 && x < cells - 1) d = Math.min(d, field[i - 2 * cells + 1] + d3);
-                field[i] = d;
-            }
-        }
-        for (int z = z1; z >= z0; z--) {
-            for (int x = x1; x >= x0; x--) {
-                int i = z * cells + x;
-                float d = field[i];
-                if (x < cells - 1) d = Math.min(d, field[i + 1] + d1);
-                if (z < cells - 1) d = Math.min(d, field[i + cells] + d1);
-                if (x < cells - 1 && z < cells - 1) d = Math.min(d, field[i + cells + 1] + d2);
-                if (x > 0 && z < cells - 1) d = Math.min(d, field[i + cells - 1] + d2);
-                if (z < cells - 1 && x < cells - 2) d = Math.min(d, field[i + cells + 2] + d3);
-                if (z < cells - 1 && x > 1) d = Math.min(d, field[i + cells - 2] + d3);
-                if (z < cells - 2 && x < cells - 1) d = Math.min(d, field[i + 2 * cells + 1] + d3);
-                if (z < cells - 2 && x > 0) d = Math.min(d, field[i + 2 * cells - 1] + d3);
-                field[i] = d;
-            }
-        }
-    }
-
-    // Two-pass chamfer distance transform: cheap O(n) approximate Euclidean distance (in cells), over
-    // the whole field. One mask, in chamferRegion above, so the two can never disagree.
-    private static void chamferDistance(float[] field) {
-        chamferRegion(field, 0, 0, cells - 1, cells - 1);
-    }
-
-    // chamferRegion over a range per row (see chamferAround), a field of n x n cells. The same two
-    // passes and the same mask.
-    private static void chamferRows(float[] field, int[] minX, int[] maxX, int cells) {
-        assert field.length >= cells * cells : "field is not the map's size";
-        assert minX.length >= cells && maxX.length >= cells : "row arrays shorter than the map";
-        final float d1 = 1.0F;
-        final float d2 = DIAGONAL_STEP;
-        final float d3 = KNIGHT_STEP;
-        for (int z = 0; z < cells; z++) {
-            for (int x = minX[z]; x <= maxX[z]; x++) {
-                int i = z * cells + x;
-                float d = field[i];
-                if (x > 0) d = Math.min(d, field[i - 1] + d1);
-                if (z > 0) d = Math.min(d, field[i - cells] + d1);
-                if (x > 0 && z > 0) d = Math.min(d, field[i - cells - 1] + d2);
-                if (x < cells - 1 && z > 0) d = Math.min(d, field[i - cells + 1] + d2);
-                if (z > 0 && x > 1) d = Math.min(d, field[i - cells - 2] + d3);
-                if (z > 0 && x < cells - 2) d = Math.min(d, field[i - cells + 2] + d3);
-                if (z > 1 && x > 0) d = Math.min(d, field[i - 2 * cells - 1] + d3);
-                if (z > 1 && x < cells - 1) d = Math.min(d, field[i - 2 * cells + 1] + d3);
-                field[i] = d;
-            }
-        }
-        for (int z = cells - 1; z >= 0; z--) {
-            for (int x = maxX[z]; x >= minX[z]; x--) {
-                int i = z * cells + x;
-                float d = field[i];
-                if (x < cells - 1) d = Math.min(d, field[i + 1] + d1);
-                if (z < cells - 1) d = Math.min(d, field[i + cells] + d1);
-                if (x < cells - 1 && z < cells - 1) d = Math.min(d, field[i + cells + 1] + d2);
-                if (x > 0 && z < cells - 1) d = Math.min(d, field[i + cells - 1] + d2);
-                if (z < cells - 1 && x < cells - 2) d = Math.min(d, field[i + cells + 2] + d3);
-                if (z < cells - 1 && x > 1) d = Math.min(d, field[i + cells - 2] + d3);
-                if (z < cells - 2 && x < cells - 1) d = Math.min(d, field[i + 2 * cells + 1] + d3);
-                if (z < cells - 2 && x > 0) d = Math.min(d, field[i + 2 * cells - 1] + d3);
-                field[i] = d;
-            }
-        }
-    }
-
-    // Eases shown toward target over the work rows: land cells seed foam at once, foam fades back, and
-    // growth advances as a wavefront from the contact edge; widens shownMin/Max to where foam remains.
-    private static boolean ease(float[] field, float[] show, float stepCells, float[] blocksOnly) {
-        assert field.length == show.length : "field and shown differ in size";
-        assert stepCells >= 0.0F : "negative ease step";
-        final float maxCells = MAX_DIST * cellsPerBlock;
-        boolean changed = easeBack(field, show, stepCells, blocksOnly, maxCells);
-        // The front's moves are the distance transform's own (diagonal, knight), so it grows in the shape
-        // it settles into; orthogonal moves alone grew a diamond.
-        final float diagonalStep = stepCells * DIAGONAL_STEP;
-        final float knightStep = stepCells * KNIGHT_STEP;
-        // The front reads two cells past a row's range in rows two away, so the ranges are copied with that margin.
-        for (int z = 0; z < cells; z++) {
-            int lo = Integer.MAX_VALUE;
-            int hi = Integer.MIN_VALUE;
-            for (int zz = Math.max(0, z - 2); zz <= Math.min(cells - 1, z + 2); zz++) {
-                lo = Math.min(lo, workMin[zz]);
-                hi = Math.max(hi, workMax[zz]);
-            }
-            if (lo <= hi) {
-                lo = Math.max(0, lo - 2);
-                hi = Math.min(cells - 1, hi + 2);
-                System.arraycopy(show, z * cells + lo, scratch, z * cells + lo, hi - lo + 1);
-            }
-        }
-        for (int z = 0; z < cells; z++) {
-            for (int x = workMin[z]; x <= workMax[z]; x++) {
-                int i = z * cells + x;
-                float t = Math.min(field[i], maxCells);
-                if (show[i] <= t) {
-                    if (show[i] < maxCells) {
-                        shownMin[z] = Math.min(shownMin[z], x);
-                        shownMax[z] = Math.max(shownMax[z], x);
-                    }
-                    continue; // already grown to target
-                }
-                float allowed = allowed(i, x, z, stepCells, diagonalStep, knightStep);
-                float s = Math.max(t, Math.min(show[i], allowed));
-                if (s != show[i]) {
-                    show[i] = s;
-                    changed = true;
-                }
-                if (s < maxCells) {
-                    shownMin[z] = Math.min(shownMin[z], x);
-                    shownMax[z] = Math.max(shownMax[z], x);
-                }
-            }
-        }
-        return changed;
-    }
-
-    // Seeds the contact and fades retreating foam toward far water; returns whether any cell changed.
-    private static boolean easeBack(float[] field, float[] show, float stepCells, float[] blocksOnly, float maxCells) {
-        assert field.length == show.length && field.length == cells * cells : "fields are not the map's size";
-        assert maxCells > 0.0F : "max distance " + maxCells;
-        boolean changed = false;
-        for (int z = 0; z < cells; z++) {
-            for (int x = workMin[z]; x <= workMax[z]; x++) {
-                int i = z * cells + x;
-                float t = Math.min(field[i], maxCells);
-                float s = show[i];
-                if (t <= 0.001F) {
-                    if (s != 0.0F) { // land cell: foam source, snap in immediately
-                        show[i] = 0.0F;
-                        changed = true;
-                    }
-                } else if (s < t) { // foam should retreat: rise toward target at the base rate
-                    show[i] = Math.min(t, s + stepCells);
-                    changed = true;
-                } else if (s > t && blocksOnly != null && t < blocksOnly[i]) {
-                    // Nearer than the blocks make it: something moving put it there, so its ring snaps
-                    // to it rather than creeping after a moving hull.
-                    show[i] = t;
-                    changed = true;
-                }
-            }
-        }
-
-        return changed;
-    }
-
-    // How foamed a cell may grow this tick: its nearest neighbour in scratch, plus the front's step.
-    private static float allowed(int i, int x, int z, float stepCells, float diagonalStep, float knightStep) {
-        assert i == z * cells + x : "cell index off its x, z";
-        assert x >= 0 && x < cells && z >= 0 && z < cells : "cell off the map";
-        boolean west = x > 0;
-        boolean east = x < cells - 1;
-        boolean north = z > 0;
-        boolean south = z < cells - 1;
-        boolean west2 = x > 1;
-        boolean east2 = x < cells - 2;
-        boolean north2 = z > 1;
-        boolean south2 = z < cells - 2;
-        float allowed = scratch[i] + stepCells;      // front creeps stepCells per tick
-        if (west) allowed = Math.min(allowed, scratch[i - 1] + stepCells);
-        if (east) allowed = Math.min(allowed, scratch[i + 1] + stepCells);
-        if (north) allowed = Math.min(allowed, scratch[i - cells] + stepCells);
-        if (south) allowed = Math.min(allowed, scratch[i + cells] + stepCells);
-        if (west && north) allowed = Math.min(allowed, scratch[i - cells - 1] + diagonalStep);
-        if (east && north) allowed = Math.min(allowed, scratch[i - cells + 1] + diagonalStep);
-        if (west && south) allowed = Math.min(allowed, scratch[i + cells - 1] + diagonalStep);
-        if (east && south) allowed = Math.min(allowed, scratch[i + cells + 1] + diagonalStep);
-        if (west2 && north) allowed = Math.min(allowed, scratch[i - cells - 2] + knightStep);
-        if (east2 && north) allowed = Math.min(allowed, scratch[i - cells + 2] + knightStep);
-        if (west2 && south) allowed = Math.min(allowed, scratch[i + cells - 2] + knightStep);
-        if (east2 && south) allowed = Math.min(allowed, scratch[i + cells + 2] + knightStep);
-        if (west && north2) allowed = Math.min(allowed, scratch[i - 2 * cells - 1] + knightStep);
-        if (east && north2) allowed = Math.min(allowed, scratch[i - 2 * cells + 1] + knightStep);
-        if (west && south2) allowed = Math.min(allowed, scratch[i + 2 * cells - 1] + knightStep);
-        if (east && south2) allowed = Math.min(allowed, scratch[i + 2 * cells + 1] + knightStep);
-        return allowed;
-    }
-
-    // Translate a shown field by (dx, dz) cells when the map re-centres; exposed cells become far water.
-    private static void shiftField(float[] show, int dx, int dz) {
-        assert show.length == cells * cells : "field is not the map's size";
-        assert Math.abs(dx) <= Integer.MAX_VALUE / 2 && Math.abs(dz) <= Integer.MAX_VALUE / 2 : "shift overflows";
-        final float maxCells = MAX_DIST * cellsPerBlock;
-        for (int z = 0; z < cells; z++) {
-            int sz = z + dz;
-            for (int x = 0; x < cells; x++) {
-                int sx = x + dx;
-                scratch[z * cells + x] = (sx >= 0 && sx < cells && sz >= 0 && sz < cells)
-                        ? show[sz * cells + sx]
-                        : maxCells;
-            }
-        }
-        System.arraycopy(scratch, 0, show, 0, show.length);
-    }
-
-    // Refill the texture's pixels from the fields -- the work rows only when `partial`, the rest being
-    // unchanged since the last refill, else all of them -- and upload.
-    private static void upload(boolean partial) {
-        assert texture != null : "upload with no texture";
-        assert shown.length == cells * cells : "shown field is not the map's size";
-        final float maxCells = MAX_DIST * cellsPerBlock;
-        NativeImage img = texture.getPixels();
-        NativeImage foamImg = foamColorTexture == null ? null : foamColorTexture.getPixels();
-        // Hoisted out of the per-texel loop: each is a config lookup.
-        float[] planeCol = foamImg == null ? null : Config.planeColor();
-        float[] foamCol = foamImg == null ? null : Config.foamColor();
-        float foamWidth = foamImg == null ? 0.0F : (float) (double) Config.FOAM_WIDTH.get();
-        // The pack plane samples this map clamped with no bounds test, so the rim is pinned to bare plane
-        // colour, or foam touching it would streak to the horizon.
-        int rimPixel = foamImg == null ? 0
-                : packAbgr(planeCol[0] * PLANE_BASE, planeCol[1] * PLANE_BASE, planeCol[2] * PLANE_BASE);
-        // The foam fades out on the map's inscribed circle less a block (the camera is within a block of
-        // the centre), so past it every texel matches the pinned rim and the map's square never shows.
-        float halfCells = cells * 0.5F;
-        float fadeTo = Math.max(1.0F, halfCells - FOAM_FADE_MARGIN * cellsPerBlock);
-        float fadeFrom = Math.min(FOAM_FADE_START * halfCells, fadeTo - cellsPerBlock);
-        for (int z = 0; z < cells; z++) {
-            int x0 = partial ? workMin[z] : 0;
-            int x1 = partial ? workMax[z] : cells - 1;
-            for (int x = x0; x <= x1; x++) {
-                int i = z * cells + x;
-                float d = Math.min(shown[i], maxCells);
-                float dp = Math.min(shownP[i], maxCells);
-                float dn = Math.min(shownN[i], maxCells);
-                int v = (int) (d / maxCells * 255.0F + 0.5F) & 0xFF;
-                int g = (int) (dp / maxCells * 255.0F + 0.5F) & 0xFF;
-                int bl = (int) (dn / maxCells * 255.0F + 0.5F) & 0xFF;
-                int h = (int) (Mth.clamp(targetH[i], 0.0F, 1.0F) * 255.0F + 0.5F) & 0xFF;
-                // ABGR: crossing, plant and band distances, then the share of a ship's clearing band.
-                img.setPixelRGBA(x, z, (h << 24) | (bl << 16) | (g << 8) | v);
-                if (foamImg != null) {
-                    float rx = x - halfCells + 0.5F;
-                    float rz = z - halfCells + 0.5F;
-                    float keep = 1.0F - Mth.clamp(((float) Math.sqrt(rx * rx + rz * rz) - fadeFrom)
-                            / (fadeTo - fadeFrom), 0.0F, 1.0F);
-                    keep = keep * keep * (3.0F - 2.0F * keep); // smoothstep, as the shaders'
-                    foamImg.setPixelRGBA(x, z, keep <= 0.0F ? rimPixel
-                            : foamPixel(Math.min(d, dn) / cellsPerBlock, dp / cellsPerBlock, planeCol,
-                                    foamCol, foamWidth, keep));
-                }
-            }
-        }
-        texture.upload();
-        if (foamColorTexture != null) {
-            foamColorTexture.upload();
-        }
-    }
+    static final ShipStamper SHIPS = new ShipStamper();
+    static final java.util.List<Entity> CROSSING = new java.util.ArrayList<>();
 
     // The foam ramp fog_plane.fsh computes (fogged_foam.glsl), baked on the CPU for the pack plane; keep
     // the two in step.
-    private static final float FOAM_STEPS = 4.0F;     // == fog_plane.fsh FOAM_STEPS
-    private static final float SOLID_STRENGTH = 1.0F; // == fogged_foam.glsl FOGGED_SOLID_STRENGTH
-    private static final float PLANT_STRENGTH = 0.5F; // == fogged_foam.glsl FOGGED_PLANT_STRENGTH
-    private static final float PLANE_BASE = 0.92F;    // == fog_plane.fsh planarFog's plane-colour scale
+    static final float FOAM_STEPS = 4.0F;     // == fog_plane.fsh FOAM_STEPS
+    static final float SOLID_STRENGTH = 1.0F; // == fogged_foam.glsl FOGGED_SOLID_STRENGTH
+    static final float PLANT_STRENGTH = 0.5F; // == fogged_foam.glsl FOGGED_PLANT_STRENGTH
+    static final float PLANE_BASE = 0.92F;    // == fog_plane.fsh planarFog's plane-colour scale
     // Where the foam starts fading, as a share of the map's half-width; must match FOGGED_FOAM_FADE_START
     // in fogged_iris.glsl and fogged_foam.glsl.
     static final float FOAM_FADE_START = 0.60F;
     /** Blocks of margin inside the inscribed circle: the camera sits within one block of the centre. */
     static final float FOAM_FADE_MARGIN = 1.0F;
 
-    private static int foamPixel(float solidBlocks, float plantBlocks,
-                                 float[] plane, float[] foamCol, float width, float keep) {
-        float foam = 0.0F;
-        if (width > 0.0F) {
-            float solidEdge = SOLID_STRENGTH
-                    * (1.0F - Mth.clamp(solidBlocks / (width * SOLID_STRENGTH), 0.0F, 1.0F));
-            float plantEdge = PLANT_STRENGTH
-                    * (1.0F - Mth.clamp(plantBlocks / (width * PLANT_STRENGTH), 0.0F, 1.0F));
-            float edge = Math.max(solidEdge, plantEdge);
-            foam = edge * edge * (3.0F - 2.0F * edge);
-            foam = (float) Math.ceil(foam * FOAM_STEPS) / FOAM_STEPS;
-            foam *= foamCol[3] * keep;
-        }
-        return packAbgr(Mth.lerp(foam, plane[0] * PLANE_BASE, foamCol[0]),
-                Mth.lerp(foam, plane[1] * PLANE_BASE, foamCol[1]),
-                Mth.lerp(foam, plane[2] * PLANE_BASE, foamCol[2]));
-    }
-
-    private static int packAbgr(float r, float g, float b) {
-        return 0xFF000000 | (channel(b) << 16) | (channel(g) << 8) | channel(r);
-    }
-
-    private static int channel(float v) {
-        return (int) (Mth.clamp(v, 0.0F, 1.0F) * 255.0F + 0.5F) & 0xFF;
-    }
-
     // (Re)allocates the fields and the texture for a new block size or cell resolution.
-    private static void rebuild(int newSize, int newCellsPerBlock) {
+    static void rebuild(int newSize, int newCellsPerBlock) {
         assert newSize >= MIN_SIZE && newSize <= MAX_SIZE : "map size " + newSize;
         assert newCellsPerBlock >= 1 && newCellsPerBlock <= 4 : "cells per block " + newCellsPerBlock;
         size = newSize;
@@ -1330,7 +359,7 @@ public final class WaterlineMap {
     }
 
     // Every field at the current size, all far water: no foam, so it eases in.
-    private static void allocateFields() {
+    static void allocateFields() {
         assert size > 0 && cellsPerBlock > 0 : "fields for an empty map";
         assert (long) size * cellsPerBlock * size * cellsPerBlock < Integer.MAX_VALUE : "map too large for one array";
         final float maxCells = MAX_DIST * cellsPerBlock;
@@ -1371,90 +400,6 @@ public final class WaterlineMap {
         rowsClear(seedMinP, seedMaxP);
         rowsClear(seedMinN, seedMaxN);
         rowsClear(shownMin, shownMax);
-    }
-
-    // The map's texture, all far water, linear-filtered and clamped so the border does not wrap.
-    private static void newTexture() {
-        assert size > 0 : "texture for a map of no size";
-        assert cells > 0 : "texture for an empty map";
-        if (texture != null) {
-            texture.close();
-        }
-        if (foamColorTexture != null) {
-            foamColorTexture.close();
-            foamColorTexture = null; // re-created at the new size by the next update()
-        }
-        NativeImage img = new NativeImage(NativeImage.Format.RGBA, cells, cells, false);
-        for (int z = 0; z < cells; z++) {
-            for (int x = 0; x < cells; x++) {
-                img.setPixelRGBA(x, z, 0xFFFFFFFF); // start "all far water" (R = G = B = 255)
-            }
-        }
-        texture = new DynamicTexture(img);
-        texture.setFilter(true, false); // LINEAR for a smooth ring between cells; no mipmaps
-
-        GlStateManager._bindTexture(texture.getId());
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-
-    }
-
-    /**
-     * Dev only (AutoPilot): the foam field round a world point as text, a row per cell along Z: per
-     * cell the shown crossing distance R (0-9 in blocks, '.' past 9), then the same row of the
-     * per-tick target, the blocks-only field, and where the hull meets the surface ('#' crossing,
-     * '+' band) by a fresh probe, so the field can be checked against the hull cell by cell.
-     */
-    public static java.util.List<String> dump(Level level, double wx, double wz, int halfBlocks) {
-        assert level != null : "dump without a level";
-        assert halfBlocks >= 0 : "negative dump radius";
-        java.util.List<String> out = new java.util.ArrayList<>();
-        if (cells == 0) {
-            out.add("no map");
-            return out;
-        }
-        final int C = cellsPerBlock;
-        int cx = Mth.floor((wx - originX) * C), cz = Mth.floor((wz - originZ) * C);
-        int r = halfBlocks * C;
-        char[][] hull = new char[2 * r + 1][2 * r + 1];
-        for (char[] row : hull) {
-            java.util.Arrays.fill(row, ' ');
-        }
-        double surfaceY = MurkField.openSurface(level);
-        if (SABLE) {
-            SableCompatibility.stampSubLevels(level, surfaceY, MurkSurfaces.lowestNear(wx, wz, 64, surfaceY),
-                    (x, z) -> MurkSurfaces.at(x, z, surfaceY, surfaceY), foamBand(), originX, originZ, size, C,
-                    (x, z, w) -> {
-                        int a = x - cx + r, b = z - cz + r;
-                        if (a >= 0 && b >= 0 && a <= 2 * r && b <= 2 * r) {
-                            hull[b][a] = w >= 1.0F ? '#' : '+';
-                        }
-                    });
-        }
-        out.add(String.format(java.util.Locale.ROOT, "origin %d %d, cell %d %d, surface %.3f, local surface here %.3f, well floor %d, sable foam %s, columns: shown | target | blocks | hull",
-                originX, originZ, cx, cz, surfaceY, MurkSurfaces.at(wx, wz, surfaceY, surfaceY), ClearWells.floorAt(Mth.floor(wx), Mth.floor(wz)),
-                Config.SABLE_FOAM.getAsBoolean()));
-        for (int dz = -r; dz <= r; dz++) {
-            StringBuilder a = new StringBuilder(), b = new StringBuilder(), c = new StringBuilder();
-            for (int dx = -r; dx <= r; dx++) {
-                int x = cx + dx, z = cz + dz;
-                if (x < 0 || z < 0 || x >= cells || z >= cells) {
-                    a.append('?'); b.append('?'); c.append('?');
-                    continue;
-                }
-                int i = z * cells + x;
-                a.append(digit(Math.min(shown[i], shownN[i])));
-                b.append(digit(Math.min(target[i], targetN[i])));
-                c.append(digit(Math.min(blockDist[i], blockDistN[i])));
-            }
-            out.add(a + " | " + b + " | " + c + " | " + new String(hull[dz + r]));
-        }
-        return out;
-    }
-
-    private static char digit(float cellsAway) {
-        float blocks = cellsAway / cellsPerBlock;
-        return blocks >= 9.5F ? '.' : (char) ('0' + Math.round(blocks));
     }
 
     /** Last frame's lastReseedMs, for the debug HUD. */

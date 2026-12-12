@@ -77,7 +77,7 @@ final class FoamSpray {
         emitWakeFoam(level, camPos, surfaceY, band, foam, rnd);
     }
 
-    // One WaterlineMap.channel of the foam colour, lifted toward white by SPRAY_WHITENING.
+    // One WaterlineTexture.channel of the foam colour, lifted toward white by SPRAY_WHITENING.
     private static float whitened(float c) {
         return c + (1.0F - c) * SPRAY_WHITENING;
     }
@@ -97,9 +97,9 @@ final class FoamSpray {
         double low = MurkSurfaces.lowestNear(camPos.x, camPos.z, reach, surfaceY);
         AABB area = new AABB(camPos.x - reach, low - slab, camPos.z - reach,
                 camPos.x + reach, surfaceY + slab, camPos.z + reach);
-        // The band, not a strict straddle, as the painted ring has it (WaterlineMap.bandSeedCells).
+        // The band, not a strict straddle, as the painted ring has it (WaterlineSeeds.bandSeedCells).
         for (Entity e : level.getEntities((Entity) null, area, e -> true)) {
-            if (WaterlineMap.surfaceGap(e.getBoundingBox(), WaterlineMap.localSurface(e.getBoundingBox(), surfaceY)) < band) {
+            if (WaterlineSeeds.surfaceGap(e.getBoundingBox(), WaterlineSeeds.localSurface(e.getBoundingBox(), surfaceY)) < band) {
                 entityWake(level, e, surfaceY, band, foam, rnd);
             }
         }
@@ -115,8 +115,8 @@ final class FoamSpray {
     // positions, as on the client only the local player keeps a real delta.
     private static void entityWake(Level level, Entity e, double surfaceY, double band, ParticleOptions foam,
             RandomSource rnd) {
-        double local = WaterlineMap.localSurface(e.getBoundingBox(), surfaceY);
-        float near = WaterlineMap.bandFalloff(WaterlineMap.surfaceGap(e.getBoundingBox(), local), band);
+        double local = WaterlineSeeds.localSurface(e.getBoundingBox(), surfaceY);
+        float near = WaterlineSeeds.bandFalloff(WaterlineSeeds.surfaceGap(e.getBoundingBox(), local), band);
         double mx = e.getX() - e.xOld;
         double mz = e.getZ() - e.zOld;
         double speed = Math.sqrt(mx * mx + mz * mz);

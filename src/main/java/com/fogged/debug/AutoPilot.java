@@ -9,6 +9,7 @@ import com.fogged.compat.SableClientCompat;
 import com.fogged.render.ShipPeel;
 import com.fogged.render.ShipRooms;
 import com.fogged.render.WaterlineMap;
+import com.fogged.render.WaterlineTexture;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -286,7 +287,7 @@ public final class AutoPilot {
     // Logs the foam map round "<x> <z> <radius>".
     private static void foamDump(Minecraft mc, String arg) {
         String[] fa = arg.trim().split("\\s+");
-        for (String fl : WaterlineMap.dump(mc.level, Double.parseDouble(fa[0]), Double.parseDouble(fa[1]), Integer.parseInt(fa[2]))) {
+        for (String fl : WaterlineTexture.dump(mc.level, Double.parseDouble(fa[0]), Double.parseDouble(fa[1]), Integer.parseInt(fa[2]))) {
             LOGGER.info("[autopilot] foam {}", fl);
         }
     }
