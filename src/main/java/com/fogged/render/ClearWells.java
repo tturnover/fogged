@@ -27,20 +27,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The murk lowered or cleared by {@link MurkZone}s (fog_clearing wells, worldgen, the zone tools), as the
- * client draws them: the murk's surface stepping down into each, a floor of surface at the well's bottom
- * with standing sides of it all round from there up to the open surface -- as a ship room's surface
- * steps (ShipRooms) -- and a hole in the open surface, its mist and the murk over the frame where the
- * well runs up through it (the floors feed {@link MurkColumns}, which every shader reads).
- *
- * <p>Wells are cut on the block grid, as {@link ZoneShape#contains} has it. A well can be thousands of
- * blocks across, so only its rim is kept a block at a time; its middle, where nothing meets a wall, goes as
- * runs of blocks along X.
- *
- * <p>There is no limit on how many: a well's surface is built once and drawn only when it is on screen and
- * within the surface's reach.
- *
- * <p>Client only.
+ * The murk's surface stepping down into each {@link MurkZone} well, as the client draws it: a floor at the
+ * bottom, standing sides up to the open surface, and a hole in it (floors feed {@link MurkColumns}). Only a
+ * well's rim is kept a block at a time, its middle as runs along X, so any size and number of wells fits.
  */
 public final class ClearWells {
 
@@ -225,6 +214,9 @@ public final class ClearWells {
         return i;
     }
 
+    private static final int[][] STEP = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} }; // N, E, S, W, as ShipRooms.SIDES
+    private static final int[][] AROUND = { {0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1} };
+
     private static Group group(List<Raw> members) {
         members.sort(java.util.Comparator.comparingInt((Raw r) -> r.shape().minX()).thenComparingInt(r -> r.shape().minZ())
                 .thenComparingInt(r -> r.shape().hashCode()).thenComparingInt(Raw::floor));
@@ -236,60 +228,18 @@ public final class ClearWells {
         if (cached != null) {
             return cached;
         }
-        // One floor a column, the deepest of the wells over it.
-        Long2IntOpenHashMap floors = new Long2IntOpenHashMap();
-        floors.defaultReturnValue(NONE);
-        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        int lowest = Integer.MAX_VALUE;
-        for (Raw w : members) {
-            ZoneShape sh = w.shape();
-            for (int z = sh.minZ(); z <= sh.maxZ(); z++) {
-                for (int x = sh.minX(); x <= sh.maxX(); x++) {
-                    if (!sh.contains(x, z)) {
-                        continue;
-                    }
-                    long k = BlockPos.asLong(x, 0, z);
-                    int was = floors.get(k);
-                    if (was == NONE || w.floor() < was) {
-                        floors.put(k, w.floor());
-                    }
-                }
-            }
-            minX = Math.min(minX, sh.minX());
-            minZ = Math.min(minZ, sh.minZ());
-            maxX = Math.max(maxX, sh.maxX());
-            maxZ = Math.max(maxZ, sh.maxZ());
-            lowest = Math.min(lowest, w.floor());
-        }
+        int[] box = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE };
+        Long2IntOpenHashMap floors = deepestFloors(members, box);
         // Each floor height a piece of its own: its rim, its runs and the sides rising from it.
         Map<Integer, IntArrayList[]> lists = new java.util.TreeMap<>();
         Map<Integer, int[]> boxes = new HashMap<>();
-        int[][] step = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} }; // north, east, south, west, as ShipRooms.SIDES
-        int[][] around = { {0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1} };
-        int[][] corners = { {16, 128}, {16, 32}, {32, 64}, {64, 128} }; // by N, E, S, W, as ShipRooms.steps
-        for (int z = minZ; z <= maxZ; z++) {
+        int[] ahead = new int[4];
+        for (int z = box[1]; z <= box[3]; z++) {
             int runFrom = NONE;
             int runFloor = NONE;
-            for (int x = minX; x <= maxX + 1; x++) {
-                int f = x <= maxX ? floors.get(BlockPos.asLong(x, 0, z)) : NONE;
-                int[] ahead = new int[4];
-                boolean middle = f != NONE;
-                if (f != NONE) {
-                    for (int d = 0; d < 4; d++) {
-                        int k = 0;
-                        while (k < RIM && floors.get(BlockPos.asLong(x + step[d][0] * (k + 1), 0, z + step[d][1] * (k + 1))) == f) {
-                            k++;
-                        }
-                        if (k == 0) {
-                            int nf = floors.get(BlockPos.asLong(x + step[d][0], 0, z + step[d][1]));
-                            if (nf != NONE && nf < f) {
-                                k = -1; // drops to a deeper floor
-                            }
-                        }
-                        ahead[d] = k;
-                        middle &= k >= RIM;
-                    }
-                }
+            for (int x = box[0]; x <= box[2] + 1; x++) {
+                int f = x <= box[2] ? floors.get(BlockPos.asLong(x, 0, z)) : NONE;
+                boolean middle = f != NONE && reach(floors, x, z, f, ahead);
                 if (runFrom != NONE && (!middle || f != runFloor)) {
                     IntArrayList strips = lists(lists, boxes, runFloor, runFrom, z)[1];
                     strips.add(runFrom);
@@ -302,38 +252,9 @@ public final class ClearWells {
                     runFrom = x;
                     runFloor = f;
                 }
-                if (f == NONE || middle) {
-                    continue;
+                if (f != NONE && !middle) {
+                    rimCell(lists(lists, boxes, f, x, z), floors, x, z, f, ahead);
                 }
-                IntArrayList[] out = lists(lists, boxes, f, x, z);
-                int bits = 0;
-                for (int i = 0; i < around.length; i++) {
-                    if (floors.get(BlockPos.asLong(x + around[i][0], 0, z + around[i][1])) != f) {
-                        bits |= 1 << i;
-                    }
-                }
-                for (int d = 0; d < 4; d++) {
-                    if (ahead[d] > 0) {
-                        continue;
-                    }
-                    // Every edge is rung with foam: where a side rises the floor meets it as the open surface
-                    // meets a block, and where it drops to a deeper floor it is rung as the open surface is
-                    // round a well's rim -- along the whole of the edge, not only at its corners.
-                    if (ahead[d] == 0) {
-                        bits |= 4096 << d;
-                        int nf = floors.get(BlockPos.asLong(x + step[d][0], 0, z + step[d][1]));
-                        out[2].add(x);
-                        out[2].add(z);
-                        out[2].add(d);
-                        out[2].add(nf == NONE ? OPEN : nf);
-                    }
-                }
-                out[0].add(x);
-                out[0].add(z);
-                for (int d = 0; d < 4; d++) {
-                    out[0].add(ahead[d]);
-                }
-                out[0].add(bits);
             }
         }
         List<Well> pieces = new ArrayList<>();
@@ -342,9 +263,81 @@ public final class ClearWells {
             IntArrayList[] l = e.getValue();
             pieces.add(new Well(b[0], b[1], b[2], b[3], e.getKey(), l[0], l[1], l[2]));
         }
-        Group g = new Group(key, floors, List.copyOf(pieces), minX, minZ, maxX, maxZ, lowest);
+        Group g = new Group(key, floors, List.copyOf(pieces), box[0], box[1], box[2], box[3], box[4]);
         CACHE.put(key, g);
         return g;
+    }
+
+    // One floor a column, the deepest of the wells over it; box gets minX, minZ, maxX, maxZ and the lowest floor.
+    private static Long2IntOpenHashMap deepestFloors(List<Raw> members, int[] box) {
+        Long2IntOpenHashMap floors = new Long2IntOpenHashMap();
+        floors.defaultReturnValue(NONE);
+        for (Raw w : members) {
+            ZoneShape sh = w.shape();
+            for (int z = sh.minZ(); z <= sh.maxZ(); z++) {
+                for (int x = sh.minX(); x <= sh.maxX(); x++) {
+                    long k = BlockPos.asLong(x, 0, z);
+                    int was = floors.get(k);
+                    if (sh.contains(x, z) && (was == NONE || w.floor() < was)) {
+                        floors.put(k, w.floor());
+                    }
+                }
+            }
+            box[0] = Math.min(box[0], sh.minX());
+            box[1] = Math.min(box[1], sh.minZ());
+            box[2] = Math.max(box[2], sh.maxX());
+            box[3] = Math.max(box[3], sh.maxZ());
+            box[4] = Math.min(box[4], w.floor());
+        }
+        return floors;
+    }
+
+    // How far floor f runs on from (x, z) each way, up to RIM, into ahead (-1 where it drops to a deeper
+    // floor); true when it runs RIM every way, a middle cell with no rim.
+    private static boolean reach(Long2IntOpenHashMap floors, int x, int z, int f, int[] ahead) {
+        boolean middle = true;
+        for (int d = 0; d < 4; d++) {
+            int k = 0;
+            while (k < RIM && floors.get(BlockPos.asLong(x + STEP[d][0] * (k + 1), 0, z + STEP[d][1] * (k + 1))) == f) {
+                k++;
+            }
+            if (k == 0) {
+                int nf = floors.get(BlockPos.asLong(x + STEP[d][0], 0, z + STEP[d][1]));
+                if (nf != NONE && nf < f) {
+                    k = -1; // drops to a deeper floor
+                }
+            }
+            ahead[d] = k;
+            middle &= k >= RIM;
+        }
+        return middle;
+    }
+
+    // A rim cell of floor f into its piece: its sides where a wall rises (every edge is rung with foam,
+    // as the open surface is at a block or a well's rim), then the cell with its reach and edge bits.
+    private static void rimCell(IntArrayList[] out, Long2IntOpenHashMap floors, int x, int z, int f, int[] ahead) {
+        int bits = 0;
+        for (int i = 0; i < AROUND.length; i++) {
+            if (floors.get(BlockPos.asLong(x + AROUND[i][0], 0, z + AROUND[i][1])) != f) {
+                bits |= 1 << i;
+            }
+        }
+        for (int d = 0; d < 4; d++) {
+            if (ahead[d] == 0) {
+                bits |= 4096 << d;
+                int nf = floors.get(BlockPos.asLong(x + STEP[d][0], 0, z + STEP[d][1]));
+                out[2].add(x);
+                out[2].add(z);
+                out[2].add(d);
+                out[2].add(nf == NONE ? OPEN : nf);
+            }
+        }
+        out[0].add(x);
+        out[0].add(z);
+        for (int d = 0; d < 4; d++) {
+            out[0].add(ahead[d]);
+        }
+        out[0].add(bits);
     }
 
     // The rim, runs and sides of the piece at floor {@code f}, made on first asking; its box grown to x, z.
