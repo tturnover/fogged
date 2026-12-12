@@ -74,7 +74,8 @@ public final class RoomAir {
         LongOpenHashSet all = new LongOpenHashSet(roomAir);
         for (AirtightSync.ClientPocket p : pockets) {
             int lowest = Mth.floor(p.line()); // the layer the line runs through is air over it
-            for (long c : p.cells()) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells().iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 if (BlockPos.getY(c) >= lowest) {
                     all.add(c);
                 }

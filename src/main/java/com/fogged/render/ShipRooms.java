@@ -153,8 +153,7 @@ public final class ShipRooms {
     private static int[] bounds(LongOpenHashSet cells) {
         int[] b = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
                 Integer.MIN_VALUE };
-        LongIterator it = cells.iterator();
-        while (it.hasNext()) {
+        for (LongIterator it = cells.iterator(); it.hasNext();) {
             long c = it.nextLong();
             b[0] = Math.min(b[0], BlockPos.getX(c));
             b[1] = Math.min(b[1], BlockPos.getY(c));
@@ -208,7 +207,8 @@ public final class ShipRooms {
                 oy = r.origin().getY();
                 oz = r.origin().getZ();
             } else {
-                for (long c : r.cells()) {
+                for (it.unimi.dsi.fastutil.longs.LongIterator cIt = r.cells().iterator(); cIt.hasNext();) {
+                    long c = cIt.nextLong();
                     ox = Math.min(ox, BlockPos.getX(c));
                     oy = Math.min(oy, BlockPos.getY(c));
                     oz = Math.min(oz, BlockPos.getZ(c));
@@ -262,7 +262,8 @@ public final class ShipRooms {
         img.fillRect(0, 0, TILE * MAX, TILE, 0);
         for (int i = 0; i < ships.size(); i++) {
             Ship s = ships.get(i);
-            for (long c : s.cells()) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = s.cells().iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 int x = BlockPos.getX(c) - s.ox();
                 int z = BlockPos.getZ(c) - s.oz();
                 int y = BlockPos.getY(c) - s.oy() + 1; // 0 is "no air in this column"
@@ -293,7 +294,8 @@ public final class ShipRooms {
         bits.fillRect(0, 0, TILE * MAX * 2, TILE, 0);
         for (int i = 0; i < ships.size(); i++) {
             Ship s = ships.get(i);
-            for (long c : s.cells()) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = s.cells().iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 int x = BlockPos.getX(c) - s.ox();
                 int y = BlockPos.getY(c) - s.oy();
                 int z = BlockPos.getZ(c) - s.oz();
@@ -323,7 +325,8 @@ public final class ShipRooms {
         LongOpenHashSet surface = new LongOpenHashSet();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos under = new BlockPos.MutableBlockPos();
-        for (long c : air) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = air.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             long below = BlockPos.offset(c, Direction.DOWN);
             if (air.contains(below)) {
                 continue;
@@ -339,7 +342,8 @@ public final class ShipRooms {
             surface.add(c);
         }
         int[][] around = { {0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1} };
-        for (long c : surface) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = surface.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             int x = BlockPos.getX(c), y = BlockPos.getY(c), z = BlockPos.getZ(c);
             int bits = 0;
             for (int i = 0; i < around.length; i++) {
@@ -367,7 +371,8 @@ public final class ShipRooms {
         for (int d = 0; d < 4; d++) {
             open[d] = new LongOpenHashSet();
             Direction dir = SIDES[d];
-            for (long c : air) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = air.iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 long n = BlockPos.offset(c, dir);
                 if (air.contains(n)) {
                     continue;
@@ -385,7 +390,8 @@ public final class ShipRooms {
         }
         for (int d = 0; d < 4; d++) {
             Direction along = SIDES[(d + 1) & 3];
-            for (long c : open[d]) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = open[d].iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 int bits = 0;
                 if (!open[d].contains(BlockPos.offset(c, along.getOpposite()))) {
                     bits |= 8;

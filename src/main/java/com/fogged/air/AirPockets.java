@@ -164,7 +164,8 @@ public final class AirPockets {
         }
         for (AirBody p : dim.byId.values()) {
             int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
-            for (long c : p.cells) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 x0 = Math.min(x0, BlockPos.getX(c));
                 x1 = Math.max(x1, BlockPos.getX(c));
                 z0 = Math.min(z0, BlockPos.getZ(c));
@@ -553,7 +554,8 @@ public final class AirPockets {
             AirFill.Others others = p.foreign && SABLE
                     ? com.fogged.compat.SableCompatibility.frames(level, List.of(new AirFill.Seed(p.anchor, Direction.UP)), p.cells.size())
                     : null;
-            for (long c : p.cells) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 at.set(c);
                 for (Direction d : DIRECTIONS) {
                     n.setWithOffset(at, d);
@@ -630,7 +632,8 @@ public final class AirPockets {
             for (AirBody p : trim) {
                 LongOpenHashSet cells = new LongOpenHashSet();
                 int keep = Mth.floor(p.lip);
-                for (long c : p.cells) {
+                for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+                    long c = cIt.nextLong();
                     if (BlockPos.getY(c) >= keep) {
                         cells.add(c);
                     }
@@ -791,7 +794,8 @@ public final class AirPockets {
             boolean sealed = r == AirFill.Result.SEALED;
             double lip = sealed ? Double.NaN : lowest(fill.air(), new LongArrayList(held));
             if (!sealed) {
-                for (long c : was.cells) {
+                for (it.unimi.dsi.fastutil.longs.LongIterator cIt = was.cells.iterator(); cIt.hasNext();) {
+                    long c = cIt.nextLong();
                     if (BlockPos.getY(c) < lip && !held.contains(c) && open(level, at.set(c))
                             && (dim.index.get(c) == was || dim.index.get(c) == null)) {
                         held.add(c);
@@ -802,7 +806,8 @@ public final class AirPockets {
             return new AirBody(was.id, held, lip, air, was.plot, fill.foreign(), fill.leakPath());
         }
         LongOpenHashSet kept = new LongOpenHashSet();
-        for (long c : was.cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = was.cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             if (open(level, at.set(c))) {
                 kept.add(c);
             }
@@ -882,7 +887,8 @@ public final class AirPockets {
         AirFill.Others others = SABLE && p.foreign && !p.cells.isEmpty() ? SableCompatibility.frames(level,
                 List.of(new AirFill.Seed(BlockPos.of(p.cells.iterator().nextLong()), Direction.DOWN)), p.cells.size() + 8) : null;
         for (int y = p.top; y >= p.bottom && out.size() < REFILL_SEEDS; y--) {
-            for (long c : p.cells) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 if (BlockPos.getY(c) != y) {
                     continue;
                 }
@@ -1065,7 +1071,8 @@ public final class AirPockets {
     }
 
     private static boolean overlaps(Dim dim, AirBody p) {
-        for (long c : p.cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             if (dim.index.containsKey(c)) {
                 return true;
             }
@@ -1076,7 +1083,8 @@ public final class AirPockets {
     // Put `p` in, taking in the air of any body it has grown into (a wall knocked through between two).
     private static void install(ServerLevel level, Dim dim, AirBody p) {
         List<AirBody> joined = new ArrayList<>();
-        for (long c : p.cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             AirBody other = dim.index.get(c);
             if (other != null && other != p && !joined.contains(other)) {
                 joined.add(other);
@@ -1087,7 +1095,8 @@ public final class AirPockets {
             remove(dim, other);
         }
         dim.byId.put(p.id, p);
-        for (long c : p.cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             dim.index.put(c, p);
         }
         for (long c : p.leakPath) {
@@ -1103,7 +1112,8 @@ public final class AirPockets {
             return;
         }
         dim.byId.remove(p.id);
-        for (long c : p.cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             if (dim.index.get(c) == p) {
                 dim.index.remove(c);
             }
@@ -1158,7 +1168,8 @@ public final class AirPockets {
                     settle(p, Double.NaN); // saved before lines were: unsqueezed, the first tick presses it
                 }
                 dim.byId.put(p.id, p);
-                for (long c : p.cells) {
+                for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
+                    long c = cIt.nextLong();
                     dim.index.put(c, p);
                 }
                 // Its way out, so a door shut on it after the load is noticed at once (install does this

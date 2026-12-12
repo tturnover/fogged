@@ -88,7 +88,8 @@ public final class RoomSurfaces {
         LongOpenHashSet surface = new LongOpenHashSet();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos under = new BlockPos.MutableBlockPos();
-        for (long c : p.cells()) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells().iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             if (BlockPos.getY(c) != layer) {
                 continue;
             }
@@ -130,7 +131,8 @@ public final class RoomSurfaces {
         LongOpenHashSet surface = new LongOpenHashSet();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos under = new BlockPos.MutableBlockPos();
-        for (long c : air) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = air.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             if (BlockPos.getY(c) > band) {
                 continue;
             }
@@ -147,7 +149,8 @@ public final class RoomSurfaces {
             }
             surface.add(c);
         }
-        for (long c : surface) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = surface.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             int y = BlockPos.getY(c);
             IntArrayList level0 = out.get(y);
             if (level0 == null) {
@@ -163,7 +166,8 @@ public final class RoomSurfaces {
     // surface, for the shader to ring with foam.
     private static IntArrayList withEdges(LongOpenHashSet surface) {
         IntArrayList out = new IntArrayList(surface.size() * 3);
-        for (long c : surface) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = surface.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             addFace(out, surface, c);
         }
         return out;

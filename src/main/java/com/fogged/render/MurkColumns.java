@@ -85,7 +85,8 @@ public final class MurkColumns {
         if (on) {
             ClearWells.forEachFloor((x, z, floor) -> cut(img, x, z, top - floor));
             LongOpenHashSet cells = RoomAir.cells();
-            for (long c : cells) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 if (BlockPos.getY(c) != band) {
                     continue;
                 }

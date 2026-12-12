@@ -575,7 +575,8 @@ public final class AirFill {
                 break;
             }
         }
-        for (long c : seen) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = seen.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             w.surfaceCells.put(c, answer);
         }
         return answer;

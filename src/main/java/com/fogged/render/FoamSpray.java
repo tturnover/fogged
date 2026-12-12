@@ -98,14 +98,16 @@ final class FoamSpray {
         AABB area = new AABB(camPos.x - reach, low - slab, camPos.z - reach,
                 camPos.x + reach, surfaceY + slab, camPos.z + reach);
         // The band, not a strict straddle, as the painted ring has it (WaterlineMap.bandSeedCells).
-        for (Entity e : level.getEntities((Entity) null, area,
-                e -> WaterlineMap.surfaceGap(e.getBoundingBox(), WaterlineMap.localSurface(e.getBoundingBox(), surfaceY)) < band)) {
-            entityWake(level, e, surfaceY, band, foam, rnd);
+        for (Entity e : level.getEntities((Entity) null, area, e -> true)) {
+            if (WaterlineMap.surfaceGap(e.getBoundingBox(), WaterlineMap.localSurface(e.getBoundingBox(), surfaceY)) < band) {
+                entityWake(level, e, surfaceY, band, foam, rnd);
+            }
         }
         // Sable ships are not entities but break the surface as a boat does; their waterline is probed.
         if (SABLE && Config.SABLE_FOAM.getAsBoolean()) {
-            SableCompatibility.sampleWakes(level, surfaceY, band, SUBLEVEL_PROBES, rnd,
-                    (wx, wz, motion, weight) -> hullWake(level, foam, rnd, surfaceY, wx, wz, motion, weight));
+            HULLS.set(level, foam, rnd, surfaceY);
+            SableCompatibility.sampleWakes(level, surfaceY, band, SUBLEVEL_PROBES, rnd, HULLS);
+            HULLS.set(null, null, null, 0.0); // hold no level past the tick
         }
     }
 
@@ -115,8 +117,9 @@ final class FoamSpray {
             RandomSource rnd) {
         double local = WaterlineMap.localSurface(e.getBoundingBox(), surfaceY);
         float near = WaterlineMap.bandFalloff(WaterlineMap.surfaceGap(e.getBoundingBox(), local), band);
-        Vec3 motion = new Vec3(e.getX() - e.xOld, e.getY() - e.yOld, e.getZ() - e.zOld);
-        double speed = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
+        double mx = e.getX() - e.xOld;
+        double mz = e.getZ() - e.zOld;
+        double speed = Math.sqrt(mx * mx + mz * mz);
         double strength = Math.min(1.0, speed / FULL_SPEED);
         // The band's falloff thins how much is thrown, not the speed, so a half-sunk mob throws the same wake thinner.
         int count = (int) Math.round(strength * WAKE_MAX * near);
@@ -130,7 +133,7 @@ final class FoamSpray {
         double cx = (box.minX + box.maxX) * 0.5;
         double cz = (box.minZ + box.maxZ) * 0.5;
         double radius = 0.5 * Math.max(box.maxX - box.minX, box.maxZ - box.minZ);
-        double heading = speed > 1.0e-4 ? Math.atan2(motion.z, motion.x) : rnd.nextDouble() * Math.PI * 2.0;
+        double heading = speed > 1.0e-4 ? Math.atan2(mz, mx) : rnd.nextDouble() * Math.PI * 2.0;
         for (int i = 0; i < count; i++) {
             // Slow is an even ring, fast a tight bow wave.
             double spread = Math.PI * (1.0 - strength) + FRONT_ARC * strength;
@@ -140,20 +143,20 @@ final class FoamSpray {
             double rr = radius * (0.9 + rnd.nextDouble() * 0.35);
             double push = WAKE_SPREAD * (0.4 + strength);
             double t = (i + rnd.nextDouble()) / count; // stratified along the tick's travel
-            double sx = cx - motion.x * (1.0 - t) + ox * rr;
-            double sz = cz - motion.z * (1.0 - t) + oz * rr;
+            double sx = cx - mx * (1.0 - t) + ox * rr;
+            double sz = cz - mz * (1.0 - t) + oz * rr;
             if (MurkSurfaces.at(sx, sz, local, surfaceY) != local) {
                 continue; // thrown off a well's floor over its edge: not left hanging over the drop
             }
-            spawnWake(level, foam, sx, local, sz, ox, oz, push, motion);
+            spawnWake(level, foam, sx, local, sz, ox, oz, push, mx, mz);
         }
     }
 
     // One probe where a ship's hull meets the surface: spray along its travel, walked out of the hull, or
     // it is born buried and culled. A probe only near the surface throws that much less often.
     private static void hullWake(Level level, ParticleOptions foam, RandomSource rnd, double surfaceY, double wx,
-            double wz, Vec3 motion, float weight) {
-        double speed = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
+            double wz, double mx, double mz, float weight) {
+        double speed = Math.sqrt(mx * mx + mz * mz);
         double strength = Math.min(1.0, speed / FULL_SPEED);
         if (weight < 1.0F && rnd.nextFloat() >= weight) {
             return;
@@ -161,13 +164,13 @@ final class FoamSpray {
         if (strength <= 0.0 && rnd.nextFloat() >= SUBLEVEL_STATIC_CHANCE) {
             return; // moored: the odd puff along the hull, no more
         }
-        double heading = speed > 1.0e-4 ? Math.atan2(motion.z, motion.x) : rnd.nextDouble() * Math.PI * 2.0;
+        double heading = speed > 1.0e-4 ? Math.atan2(mz, mx) : rnd.nextDouble() * Math.PI * 2.0;
         double angle = heading + (rnd.nextDouble() * 2.0 - 1.0) * FRONT_ARC;
         double t = rnd.nextDouble(); // one probe at a time: nothing to stratify against
         double ox = Math.cos(angle);
         double oz = Math.sin(angle);
-        double sx = wx - motion.x * (1.0 - t);
-        double sz = wz - motion.z * (1.0 - t);
+        double sx = wx - mx * (1.0 - t);
+        double sz = wz - mz * (1.0 - t);
         for (int step = 0; SableCompatibility.insideHull(level, sx, surfaceY + 0.05, sz); step++) {
             if (step >= HULL_EXIT_STEPS) {
                 return;
@@ -175,7 +178,30 @@ final class FoamSpray {
             sx += ox * HULL_EXIT_STEP;
             sz += oz * HULL_EXIT_STEP;
         }
-        spawnWake(level, foam, sx, surfaceY, sz, ox, oz, WAKE_SPREAD * (0.4 + strength), motion);
+        spawnWake(level, foam, sx, surfaceY, sz, ox, oz, WAKE_SPREAD * (0.4 + strength), mx, mz);
+    }
+
+    // Takes the hull probes SableCompatibility samples, reused every tick rather than a capturing lambda.
+    private static final HullSink HULLS = new HullSink();
+    private static final net.minecraft.core.BlockPos.MutableBlockPos SPAWN_AT = new net.minecraft.core.BlockPos.MutableBlockPos();
+
+    private static final class HullSink implements SableCompatibility.WakeSink {
+        private Level level;
+        private ParticleOptions foam;
+        private RandomSource rnd;
+        private double surfaceY;
+
+        void set(Level level, ParticleOptions foam, RandomSource rnd, double surfaceY) {
+            this.level = level;
+            this.foam = foam;
+            this.rnd = rnd;
+            this.surfaceY = surfaceY;
+        }
+
+        @Override
+        public void accept(double worldX, double worldZ, double motionX, double motionZ, float weight) {
+            hullWake(level, foam, rnd, surfaceY, worldX, worldZ, motionX, motionZ, weight);
+        }
     }
 
     // How a hull spray point is walked out of the hull: a quarter block at a time, at most a block and a
@@ -188,10 +214,10 @@ final class FoamSpray {
     // surface; losing the motion means whatever threw it leaves it behind rather than dragging it
     // along -- the two together open into a V behind anything moving quickly.
     private static void spawnWake(Level level, ParticleOptions foam, double x, double surfaceY, double z,
-                                  double outX, double outZ, double push, Vec3 motion) {
+                                  double outX, double outZ, double push, double mx, double mz) {
         // On the open surface, a sealed room's air over it throws no murk; on a room's own surface the air
         // is where the spray goes.
-        if (surfaceY == MurkField.openSurface(level) && (AirtightView.inRoom(net.minecraft.core.BlockPos.containing(x, surfaceY + 0.05, z))
+        if (surfaceY == MurkField.openSurface(level) && (AirtightView.inRoom(SPAWN_AT.set(x, surfaceY + 0.05, z))
                 || AirtightView.surfaceOverRoom(level, x, z))) {
             return;
         }
@@ -200,6 +226,6 @@ final class FoamSpray {
             return;
         }
         level.addParticle(foam, x, surfaceY + 0.05, z,
-                outX * push - motion.x * WAKE_DRAG, 0.0, outZ * push - motion.z * WAKE_DRAG);
+                outX * push - mx * WAKE_DRAG, 0.0, outZ * push - mz * WAKE_DRAG);
     }
 }

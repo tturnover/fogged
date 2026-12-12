@@ -420,9 +420,9 @@ public final class SableCompatibility {
         if (container == null) {
             return false;
         }
-        Vector3d src = new Vector3d();
-        Vector3d dst = new Vector3d();
-        BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
+        Vector3d src = HULL_SRC;
+        Vector3d dst = HULL_DST;
+        BlockPos.MutableBlockPos local = HULL_LOCAL;
         for (SubLevel sub : container.getAllSubLevels()) {
             BoundingBox3dc bb = sub.boundingBox();
             if (x < bb.minX() || x > bb.maxX() || y < bb.minY() || y > bb.maxY()
@@ -440,8 +440,8 @@ public final class SableCompatibility {
      *  whole sub-level moved this tick. */
     @FunctionalInterface
     public interface WakeSink {
-        /** {@code weight} is 1 where the hull meets the surface, easing to 0 at the band's edge. */
-        void accept(double worldX, double worldZ, Vec3 motion, float weight);
+        /** Motion is the hull's last tick of travel; weight is 1 at the surface, easing to 0 at the band's edge. */
+        void accept(double worldX, double worldZ, double motionX, double motionZ, float weight);
     }
 
     // Heights probed either side of the surface, as shares of the band, nearest first. The surface
@@ -508,9 +508,9 @@ public final class SableCompatibility {
         if (container == null) {
             return;
         }
-        Vector3d src = new Vector3d();
-        Vector3d dst = new Vector3d();
-        BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
+        Vector3d src = WAKE_SRC;
+        Vector3d dst = WAKE_DST;
+        BlockPos.MutableBlockPos local = WAKE_LOCAL;
 
         for (SubLevel sub : container.getAllSubLevels()) {
             BoundingBox3dc bb = sub.boundingBox();
@@ -520,7 +520,8 @@ public final class SableCompatibility {
             Pose3dc pose = sub.logicalPose();
             Vector3dc now = pose.position();
             Vector3dc was = sub.lastPose().position();
-            Vec3 motion = new Vec3(now.x() - was.x(), now.y() - was.y(), now.z() - was.z());
+            double motionX = now.x() - was.x();
+            double motionZ = now.z() - was.z();
             Level subLevel = sub.getLevel();
 
             for (int i = 0; i < attempts; i++) {
@@ -529,7 +530,7 @@ public final class SableCompatibility {
                 float weight = probeColumn(subLevel, pose, src, dst, local, wx, wz, surfaceY, band);
                 if (weight > 0.0F
                         && atEdge(subLevel, pose, src, dst, local, wx, wz, surfaceY, band, weight)) {
-                    sink.accept(wx, wz, motion, weight);
+                    sink.accept(wx, wz, motionX, motionZ, weight);
                 }
             }
         }
@@ -537,6 +538,24 @@ public final class SableCompatibility {
 
     // Per sub-level, which of its axes the hole lattice was laid along last (see sampleHoles), and how far
     // another must rise past it before the lattice is laid along that one instead.
+    // Client thread scratch, one set per sampler, as insideHull runs inside sampleWakes' callback.
+    private static final Vector3d HULL_SRC = new Vector3d();
+    private static final Vector3d HULL_DST = new Vector3d();
+    private static final BlockPos.MutableBlockPos HULL_LOCAL = new BlockPos.MutableBlockPos();
+    private static final Vector3d WAKE_SRC = new Vector3d();
+    private static final Vector3d WAKE_DST = new Vector3d();
+    private static final BlockPos.MutableBlockPos WAKE_LOCAL = new BlockPos.MutableBlockPos();
+    private static final Vector3d HOLE_A = new Vector3d();
+    private static final Vector3d HOLE_B = new Vector3d();
+    private static final BlockPos.MutableBlockPos HOLE_LOCAL = new BlockPos.MutableBlockPos();
+    private static final int[] HOLE_LO = new int[3];
+    private static final int[] HOLE_HI = new int[3];
+    private static final double[] HOLE_RISE = new double[3];
+    private static final double[] HOLE_P = new double[3];
+    private static final BlockPos.MutableBlockPos STAMP_LOCAL = new BlockPos.MutableBlockPos();
+    private static final Vector3d STAMP_SRC = new Vector3d();
+    private static final Vector3d STAMP_DST = new Vector3d();
+
     private static final java.util.Map<SubLevel, Integer> HOLE_UP = new java.util.WeakHashMap<>();
     private static final double UP_HYSTERESIS = 1.25;
 
@@ -557,9 +576,9 @@ public final class SableCompatibility {
         if (container == null) {
             return;
         }
-        Vector3d a = new Vector3d();
-        Vector3d b = new Vector3d();
-        BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
+        Vector3d a = HOLE_A;
+        Vector3d b = HOLE_B;
+        BlockPos.MutableBlockPos local = HOLE_LOCAL;
         for (SubLevel sub : container.getAllSubLevels()) {
             // The pose the hull is drawn with this frame, not the logical one (where it will be at the
             // end of the tick): the discs went on ahead of a moving ship and caught up once a tick.
@@ -588,14 +607,16 @@ public final class SableCompatibility {
             }
             Level subLevel = sub.getLevel();
             var box = plot.getBoundingBox();
-            int[] lo = { box.minX(), box.minY(), box.minZ() };
-            int[] hi = { box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1 };
+            int[] lo = HOLE_LO;
+            int[] hi = HOLE_HI;
+            lo[0] = box.minX(); lo[1] = box.minY(); lo[2] = box.minZ();
+            hi[0] = box.maxX() + 1; hi[1] = box.maxY() + 1; hi[2] = box.maxZ() + 1;
             // The hull's own height nearest the surface: a hull just clear of it is still asked about
             // at the row facing it, which is what its disc is then faded out by.
             double probeY = Mth.clamp(surfaceY, bb.minY() + sy, bb.maxY() + sy);
             // The lattice lies on the ship's own grid across its two flattest axes, each point carried along
             // the third to probeY; on the world's grid a moving hull slid under it and its discs popped.
-            double[] rise = new double[3];
+            double[] rise = HOLE_RISE;
             int up = upAxis(sub, pose, rise, a, b);
             if (up < 0) {
                 continue;
@@ -632,7 +653,7 @@ public final class SableCompatibility {
             double spacing, BlockPos.MutableBlockPos local, Vector3d a, Vector3d b, double radius, double gap, HoleSink sink) {
         int u = up == 0 ? 1 : 0;
         int v = up == 2 ? 1 : 2;
-        double[] p = new double[3];
+        double[] p = HOLE_P;
         for (double cu = lo[u] + 0.5 * spacing; cu < hi[u]; cu += spacing) {
             for (double cv = lo[v] + 0.5 * spacing; cv < hi[v]; cv += spacing) {
                 p[u] = cu;
@@ -660,9 +681,9 @@ public final class SableCompatibility {
             return;
         }
         int cells = size * cellsPerBlock;
-        BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
-        Vector3d src = new Vector3d();
-        Vector3d dst = new Vector3d();
+        BlockPos.MutableBlockPos local = STAMP_LOCAL;
+        Vector3d src = STAMP_SRC;
+        Vector3d dst = STAMP_DST;
 
         for (SubLevel sub : container.getAllSubLevels()) {
             BoundingBox3dc bb = sub.boundingBox();

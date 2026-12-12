@@ -45,17 +45,20 @@ public final class FarAir {
         return 2 << level;
     }
 
+    private static final int[][] WANT = new int[LEVELS][3]; // render thread scratch for update
+    private static final Long2IntOpenHashMap COUNT = new Long2IntOpenHashMap(); // and for markRooms
+
     /**
-     * Bring it up to date for a camera at {@code cam}: {@code spheres} the ones the exact path leaves
-     * out (world centre and radius, in fours), {@code rooms} every block of rooms' air the client knows,
+     * Bring it up to date for a camera at {@code cam}: {@code spheres} from index {@code from} the ones the
+     * exact path leaves out (world centre and radius first in each), {@code rooms} every block of rooms' air the client knows,
      * of which those inside the fine box ({@code fine}: its corner x, y, z and its edge and height, in
      * world blocks) are left out, that box having them already.
      */
-    static void update(ClientLevel level, Vec3 cam, List<double[]> spheres, LongOpenHashSet rooms, int[] fine) {
+    static void update(ClientLevel level, Vec3 cam, List<double[]> spheres, int from, LongOpenHashSet rooms, int[] fine) {
         long tick = level.getGameTime();
-        int[][] want = new int[LEVELS][3];
+        int[][] want = WANT;
         boolean moved = recentre(cam, want);
-        long sig = signature(spheres, rooms, fine);
+        long sig = signature(spheres, from, rooms, fine);
         if (!moved && sig == builtSig) {
             return;
         }
@@ -83,7 +86,7 @@ public final class FarAir {
         boxMaxX = boxMaxY = boxMaxZ = -Double.MAX_VALUE;
         for (int k = 0; k < LEVELS; k++) {
             found |= markRooms(img, k, rooms, fine);
-            found |= markSpheres(img, k, spheres);
+            found |= markSpheres(img, k, spheres, from);
         }
         any = found;
         texture.upload();
@@ -92,14 +95,14 @@ public final class FarAir {
     // Each box centred on the camera to its own cell, into want; true when one is an eighth of it off.
     private static boolean recentre(Vec3 cam, int[][] want) {
         boolean moved = false;
-        double[] at = { cam.x, cam.y, cam.z };
         for (int k = 0; k < LEVELS; k++) {
             int c = cell(k);
             int[] o = ORIGIN[k];
-            int[] size = { N * c, H * c, N * c };
             for (int a = 0; a < 3; a++) {
-                want[k][a] = Math.floorDiv(Mth.floor(at[a]), c) * c - size[a] / 2;
-                if (texture == null || Math.abs(at[a] - (o[a] + size[a] / 2.0)) >= size[a] / 8.0) {
+                double at = a == 0 ? cam.x : a == 1 ? cam.y : cam.z;
+                int size = (a == 1 ? H : N) * c;
+                want[k][a] = Math.floorDiv(Mth.floor(at), c) * c - size / 2;
+                if (texture == null || Math.abs(at - (o[a] + size / 2.0)) >= size / 8.0) {
                     moved = true;
                 }
             }
@@ -108,12 +111,13 @@ public final class FarAir {
     }
 
     // A hash of what the boxes are built from, so an unchanged frame skips the rebuild.
-    private static long signature(List<double[]> spheres, LongOpenHashSet rooms, int[] fine) {
+    private static long signature(List<double[]> spheres, int from, LongOpenHashSet rooms, int[] fine) {
         long sig = rooms.size() * 31L + RoomAir.version();
         for (int v : fine) {
             sig = sig * 31 + v;
         }
-        for (double[] s : spheres) {
+        for (int i = from; i < spheres.size(); i++) {
+            double[] s = spheres.get(i);
             sig = sig * 31 + Math.round(s[0] * 2);
             sig = sig * 31 + Math.round(s[1] * 2);
             sig = sig * 31 + Math.round(s[2] * 2);
@@ -126,8 +130,10 @@ public final class FarAir {
     private static boolean markRooms(NativeImage img, int k, LongOpenHashSet rooms, int[] fine) {
         int c = cell(k);
         int[] o = ORIGIN[k];
-        Long2IntOpenHashMap count = new Long2IntOpenHashMap();
-        for (long b : rooms) {
+        Long2IntOpenHashMap count = COUNT;
+        count.clear();
+        for (it.unimi.dsi.fastutil.longs.LongIterator bIt = rooms.iterator(); bIt.hasNext();) {
+            long b = bIt.nextLong();
             int x = BlockPos.getX(b), y = BlockPos.getY(b), z = BlockPos.getZ(b);
             if (x >= fine[0] && y >= fine[1] && z >= fine[2] && x < fine[0] + fine[3] && y < fine[1] + fine[4]
                     && z < fine[2] + fine[3]) {
@@ -151,11 +157,12 @@ public final class FarAir {
     }
 
     // Box k's cells whose middle is inside a sphere.
-    private static boolean markSpheres(NativeImage img, int k, List<double[]> spheres) {
+    private static boolean markSpheres(NativeImage img, int k, List<double[]> spheres, int from) {
         int c = cell(k);
         int[] o = ORIGIN[k];
         boolean found = false;
-        for (double[] s : spheres) {
+        for (int i = from; i < spheres.size(); i++) {
+            double[] s = spheres.get(i);
             double r = s[3];
             int x0 = Math.max(0, Mth.floor((s[0] - r - o[0]) / c)), x1 = Math.min(N - 1, Mth.floor((s[0] + r - o[0]) / c));
             int y0 = Math.max(0, Mth.floor((s[1] - r - o[1]) / c)), y1 = Math.min(H - 1, Mth.floor((s[1] + r - o[1]) / c));

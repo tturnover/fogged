@@ -182,7 +182,8 @@ public final class AutoPilot {
         for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips) {
             Matrix4d m = SableClientCompat.plotToWorld(mc.level, r.anchor(), 1.0F);
             int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
-            for (long c : r.cells()) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = r.cells().iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 x0 = Math.min(x0, BlockPos.getX(c)); x1 = Math.max(x1, BlockPos.getX(c));
                 y0 = Math.min(y0, BlockPos.getY(c)); y1 = Math.max(y1, BlockPos.getY(c));
                 z0 = Math.min(z0, BlockPos.getZ(c)); z1 = Math.max(z1, BlockPos.getZ(c));
@@ -203,7 +204,8 @@ public final class AutoPilot {
                         .append(',').append(sh.faces().getInt(i + 2) - sh.oz());
             }
             StringBuilder cb = new StringBuilder();
-            for (long c : sh.cells()) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator cIt = sh.cells().iterator(); cIt.hasNext();) {
+                long c = cIt.nextLong();
                 cb.append(' ').append(BlockPos.getX(c) - sh.ox()).append(',').append(BlockPos.getY(c) - sh.oy())
                         .append(',').append(BlockPos.getZ(c) - sh.oz());
             }
@@ -237,7 +239,8 @@ public final class AutoPilot {
             Vector3d back = m.transformPosition(new Vector3d(p));
             LOGGER.info("[autopilot] pose {} ; camera back to world {}", m, back);
             StringBuilder layer = new StringBuilder();
-            for (long l : r.cells()) {
+            for (it.unimi.dsi.fastutil.longs.LongIterator lIt = r.cells().iterator(); lIt.hasNext();) {
+                long l = lIt.nextLong();
                 if (BlockPos.getY(l) == c.getY()) {
                     layer.append(' ').append(BlockPos.getX(l) - c.getX()).append(',').append(BlockPos.getZ(l) - c.getZ());
                 }

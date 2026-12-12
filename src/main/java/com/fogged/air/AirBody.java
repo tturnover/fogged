@@ -52,7 +52,8 @@ public final class AirBody {
         int lo = Integer.MAX_VALUE;
         int hi = Integer.MIN_VALUE;
         long any = 0L;
-        for (long c : cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             int y = BlockPos.getY(c);
             if (y < lo) {
                 lo = y;
@@ -64,7 +65,8 @@ public final class AirBody {
         top = hi;
         anchor = BlockPos.of(any);
         area = new int[hi - lo + 1];
-        for (long c : cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             area[BlockPos.getY(c) - lo]++;
         }
         line = top + 1.0;
@@ -126,7 +128,8 @@ public final class AirBody {
     public long[] airCells() {
         int lowest = Mth.floor(line);
         LongArrayList out = new LongArrayList();
-        for (long c : cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             if (BlockPos.getY(c) >= lowest) {
                 out.add(c);
             }

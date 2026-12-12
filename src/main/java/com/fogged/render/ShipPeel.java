@@ -254,20 +254,23 @@ public final class ShipPeel {
         AirFill.Others others = cells.isEmpty() ? null : SableCompatibility.frames(level,
                 List.of(new AirFill.Seed(BlockPos.of(cells.iterator().nextLong()), Direction.UP)), cells.size() + 8);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (long c : cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             long up = BlockPos.offset(c, Direction.UP);
             if (!cells.contains(up) && (others == null || !others.occupied(at.set(c)))) {
                 volume.add(up);
             }
         }
         int ox = Integer.MAX_VALUE, oy = Integer.MAX_VALUE, oz = Integer.MAX_VALUE;
-        for (long c : volume) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = volume.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             ox = Math.min(ox, BlockPos.getX(c));
             oy = Math.min(oy, BlockPos.getY(c));
             oz = Math.min(oz, BlockPos.getZ(c));
         }
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        for (long c : volume) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = volume.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             int x = BlockPos.getX(c) - ox, y = BlockPos.getY(c) - oy, z = BlockPos.getZ(c) - oz;
             for (Direction d : Direction.values()) {
                 if (volume.contains(BlockPos.offset(c, d))) {

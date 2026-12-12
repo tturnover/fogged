@@ -66,20 +66,33 @@ final class EntityHoles {
         // the entities so that, with more discs than slots, the nearest of the two sets survive
         // together rather than a big hull crowding every mob out.
         if (SABLE) {
-            final int[] held = { count };
+            HULLS.camX = cam.x;
+            HULLS.camZ = cam.z;
+            HULLS.count = count;
             SableCompatibility.sampleHoles(level, surfaceY, ENTITY_HOLE_VERT, HULL_HOLE_SPACING,
-                    HULL_HOLE_RADIUS, cam.x, cam.z, ENTITY_HOLE_RANGE,
-                    (worldX, worldZ, radius, gap) -> {
-                        double hx = worldX - cam.x;
-                        double hz = worldZ - cam.z;
-                        double dSq = hx * hx + hz * hz;
-                        if (dSq <= rangeSq) {
-                            held[0] = addHole(held[0], hx, hz, dSq, radius, gap);
-                        }
-                    });
-            count = held[0];
+                    HULL_HOLE_RADIUS, cam.x, cam.z, ENTITY_HOLE_RANGE, HULLS);
+            count = HULLS.count;
         }
         return count;
+    }
+
+    // Takes the hull discs SableCompatibility samples, reused every frame rather than a capturing lambda.
+    private static final HullSink HULLS = new HullSink();
+
+    private static final class HullSink implements SableCompatibility.HoleSink {
+        double camX;
+        double camZ;
+        int count;
+
+        @Override
+        public void accept(double worldX, double worldZ, double radius, double gap) {
+            double hx = worldX - camX;
+            double hz = worldZ - camZ;
+            double dSq = hx * hx + hz * hz;
+            if (dSq <= ENTITY_HOLE_RANGE * ENTITY_HOLE_RANGE) {
+                count = addHole(count, hx, hz, dSq, radius, gap);
+            }
+        }
     }
 
     // Take one disc into the buffer: a free slot while there is one, else the farthest disc held, and

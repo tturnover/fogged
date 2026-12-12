@@ -64,14 +64,10 @@ public final class MurkAirMask {
         // (fogged_airSphere), and the rest -- however many -- at FarAir's coarser detail.
         double reach = Math.max(Config.synced(Config.FOG_DISTANCE) + 16.0,
                 net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
-        java.util.List<double[]> found = new java.util.ArrayList<>();
-        BreatheSpheres.forEachClient(level, (center, radius) -> {
-            double d = center.distanceTo(cam) - radius;
-            if (d <= reach) {
-                found.add(new double[] { center.x, center.y, center.z, radius, d });
-            }
-        });
-        found.sort(java.util.Comparator.comparingDouble(f -> f[4]));
+        SPHERE_SINK.begin(cam, reach);
+        BreatheSpheres.forEachClient(level, SPHERE_SINK);
+        java.util.List<double[]> found = SPHERE_SINK.found;
+        sortBy(found, 4);
         Arrays.fill(SPHERES, 0.0F);
         sphereCount = Math.min(MAX_SPHERES, found.size());
         for (int i = 0; i < sphereCount; i++) {
@@ -82,13 +78,17 @@ public final class MurkAirMask {
             SPHERES[i * 4 + 3] = (float) f[3];
         }
         boolean on = Config.dimensionEnabled(level);
-        FarAir.update(level, cam, found.subList(sphereCount, found.size()),
-                on ? RoomAir.cells() : new LongOpenHashSet(), new int[] { originX, originY, originZ, SIZE, HEIGHT });
+        FINE[0] = originX;
+        FINE[1] = originY;
+        FINE[2] = originZ;
+        FINE[3] = SIZE;
+        FINE[4] = HEIGHT;
+        FarAir.update(level, cam, found, sphereCount, on ? RoomAir.cells() : NO_CELLS, FINE);
     }
 
     private static void updateRooms(ClientLevel level, Vec3 cam) {
         boolean on = Config.dimensionEnabled(level);
-        LongOpenHashSet cells = on ? RoomAir.cells() : new LongOpenHashSet();
+        LongOpenHashSet cells = on ? RoomAir.cells() : NO_CELLS;
         int version = RoomAir.version();
         int cx = Mth.floor(cam.x);
         int cy = Mth.floor(cam.y);
@@ -116,7 +116,8 @@ public final class MurkAirMask {
         boolean found = false;
         minX = minY = minZ = Integer.MAX_VALUE;
         maxX = maxY = maxZ = Integer.MIN_VALUE;
-        for (long c : cells) {
+        for (it.unimi.dsi.fastutil.longs.LongIterator cIt = cells.iterator(); cIt.hasNext();) {
+            long c = cIt.nextLong();
             int x = BlockPos.getX(c) - originX;
             int y = BlockPos.getY(c) - originY;
             int z = BlockPos.getZ(c) - originZ;
@@ -156,7 +157,8 @@ public final class MurkAirMask {
                     continue; // on a block face: the mask is right as it is
                 }
                 int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
-                for (long c : p.cells()) {
+                for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells().iterator(); cIt.hasNext();) {
+                    long c = cIt.nextLong();
                     if (BlockPos.getY(c) == layer) {
                         x0 = Math.min(x0, BlockPos.getX(c));
                         z0 = Math.min(z0, BlockPos.getZ(c));
@@ -165,18 +167,22 @@ public final class MurkAirMask {
                     }
                 }
                 if (x0 < x1) {
-                    out.add(new double[] { p.line(), x0, z0, x1, z1 });
+                    out.add(new double[] { p.line(), x0, z0, x1, z1, 0.0 }); // [5]: distance, set each frame
                 }
             }
             footprints = out;
         }
-        java.util.List<double[]> near = new java.util.ArrayList<>(footprints);
-        near.sort(java.util.Comparator.comparingDouble(f -> {
+        java.util.List<double[]> near = NEAR_POCKETS;
+        near.clear();
+        for (int i = 0; i < footprints.size(); i++) {
+            double[] f = footprints.get(i);
             double dx = Mth.clamp(cam.x, f[1], f[3]) - cam.x;
             double dz = Mth.clamp(cam.z, f[2], f[4]) - cam.z;
             double dy = f[0] - cam.y;
-            return dx * dx + dy * dy + dz * dz;
-        }));
+            f[5] = dx * dx + dy * dy + dz * dz;
+            near.add(f);
+        }
+        sortBy(near, 5);
         Arrays.fill(POCKETS, 0.0F);
         pocketCount = Math.min(MAX_POCKETS, near.size());
         for (int i = 0; i < pocketCount; i++) {
@@ -188,6 +194,55 @@ public final class MurkAirMask {
             POCKETS[i * 5 + 4] = (float) (f[4] - cam.z);
         }
     }
+
+    // Insertion sort on entry[key], stable as List.sort is; the lists hold a handful of spheres or pockets.
+    private static void sortBy(java.util.List<double[]> list, int key) {
+        for (int i = 1; i < list.size(); i++) {
+            double[] e = list.get(i);
+            int j = i - 1;
+            for (; j >= 0 && list.get(j)[key] > e[key]; j--) {
+                list.set(j + 1, list.get(j));
+            }
+            list.set(j + 1, e);
+        }
+    }
+
+    // Collects the client's spheres within reach as {x, y, z, radius, distance}, reusing its entries.
+    private static final class SphereSink implements BreatheSpheres.ClientSphere {
+        final java.util.List<double[]> found = new java.util.ArrayList<>();
+        private final java.util.List<double[]> pool = new java.util.ArrayList<>();
+        private Vec3 cam;
+        private double reach;
+
+        void begin(Vec3 cam, double reach) {
+            this.cam = cam;
+            this.reach = reach;
+            found.clear();
+        }
+
+        @Override
+        public void accept(Vec3 center, double radius) {
+            double d = center.distanceTo(cam) - radius;
+            if (d > reach) {
+                return;
+            }
+            if (pool.size() <= found.size()) {
+                pool.add(new double[5]); // grows to the most spheres ever in reach, then reused
+            }
+            double[] f = pool.get(found.size());
+            f[0] = center.x;
+            f[1] = center.y;
+            f[2] = center.z;
+            f[3] = radius;
+            f[4] = d;
+            found.add(f);
+        }
+    }
+
+    private static final SphereSink SPHERE_SINK = new SphereSink();
+    private static final java.util.List<double[]> NEAR_POCKETS = new java.util.ArrayList<>();
+    private static final int[] FINE = new int[5];
+    private static final LongOpenHashSet NO_CELLS = new LongOpenHashSet(); // never written
 
     /** Set bit {@code bit} (0..31: 8 to a channel, red first) of the texel at {@code px, py}. */
     static void setBit(NativeImage img, int px, int py, int bit) {
