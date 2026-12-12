@@ -61,9 +61,11 @@ A player should never need to read the code, the config or a wiki to understand 
    air, movement) or blocks an action they took shows its cause in the same tick: a tooltip, particle,
    sound or chat/action-bar message. A change that adds such an effect without one is not done.
 6. **Optional mods only add.** Iris, Sodium, Create, Distant Horizons, Cold Sweat and the others may add
-   to fogged. They never change the core behaviour, and fogged runs the same without them.
+   to fogged. They may swap a recipe input for their own item (Game design rule 6), but never change what a
+   feature does, and fogged runs the same without them.
 7. **Delete before you add.** A fix that removes code or a special case beats one that adds a new branch.
-   Stop and raise it as a design problem, instead of patching, when a fix would:
+   Outside the compat classes (where checking a mod by name is their job), stop and raise it as a design
+   problem, instead of patching, when a fix would:
     - add a check for another feature, mod or render pass by name;
     - work around the result of an earlier fix (its comment explains what the other fix broke);
     - draw or compute the same thing at a second stage to cover a gap at the first.
@@ -80,7 +82,8 @@ tooltip voice, nothing duplicated. Raspberry Flavoured is the reference for how 
    stay as they are. fogged materials never make vanilla tool or armour types: no fogged pickaxe, axe,
    shovel, hoe, sword or vanilla-shaped armour.
 2. **Three lines of unique gear, one per roadmap stage.** fogged's tools, weapons and armour are unique
-   items, not tier sets, and come in three lines:
+   items, not vanilla-style tier sets (gear types, rule 3, are the only sets by material), and come in
+   three lines:
     - **Base** (Stand alone): easy to make from the start, from vanilla materials by tag, like the fog
       walker (copper, glass panes, leather).
     - **First of tools** (Plant takeover): needs fogged resources from fog biomes and underground
@@ -137,9 +140,9 @@ tooltip voice, nothing duplicated. Raspberry Flavoured is the reference for how 
 8. **One tooltip voice.** Every fogged item, and every section fogged adds to another mod's item, uses
    `FoggedTooltip`'s Create-style format: a summary, then "When …" behaviour lines with highlighted key
    words. No second tooltip style.
-9. **Taught in game.** Each mechanic has a JEI page or recipe category, and one guiding advancement that
-   fires when the player first meets it and says what to try next. Advancements guide; there is no quest
-   book, and nothing needs a wiki.
+9. **Taught in game.** Each mechanic is taught by its tooltip and one guiding advancement that fires when
+   the player first meets it and says what to try next. Advancements guide; there is no quest book, and
+   nothing needs a wiki or JEI.
 10. **Respect the world's settings.** Hostile effects scale with difficulty and stop on Peaceful.
     World-altering behaviour from mobs obeys `mobGriefing`. World-wide behaviour that a server owner
     controls is a gamerule or a server config, never a client config.
