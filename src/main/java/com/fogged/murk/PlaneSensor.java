@@ -8,12 +8,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 /**
- * Resolves the world-space height of a block for fog-plane tests, transparently handling Sable
- * sub-levels (ships / contraptions). For an ordinary world block this is just the block centre; for
- * a block riding a sub-level it is the centre mapped through the sub-level's physics pose.
- *
- * <p>All Sable types are kept behind {@link SableCompatibility} and only reached when Sable is loaded, so the
- * mod still runs without it (same isolation pattern as the foam map).
+ * A block's world height for plane tests: its centre, or for a block on a Sable sub-level its centre through
+ * the pose (behind SableCompatibility).
  */
 public final class PlaneSensor {
     private static final boolean SABLE = ModList.get().isLoaded("sable");

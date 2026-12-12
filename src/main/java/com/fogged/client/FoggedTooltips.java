@@ -14,13 +14,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * Client-side tooltip additions, all in the same Create-style format via {@link FoggedTooltip}:
- * <ul>
- *   <li>Create's nozzle — appends the "apply a wool block" conversion note under Create's own
- *       Shift description (Create supplies its own prompt, so we add none).</li>
- *   <li>Our fog detector — a full Fogged section with its own "Hold [Shift]" prompt.</li>
- * </ul>
- * Matched by registry id / item, so the nozzle entry simply never fires when Create is absent.
+ * Tooltip additions in FoggedTooltip's format: the wool conversion note under Create's nozzle (matched by id,
+ * so silent without Create) and the fog detector's section.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class FoggedTooltips {

@@ -14,19 +14,9 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 
 /**
- * A structure that generates nothing, standing in for the karst towers so vanilla's {@code /locate}
- * can find them.
- *
- * <p>{@code /locate} searches structures, biomes and points of interest -- never worldgen features --
- * so the towers, being a feature, are invisible to it and to structure tags. Rather than rebuild them
- * as a real structure, this marks where they already are: it reports a generation point only for a
- * chunk that {@link KarstPillarsFeature} will actually raise a tower in or beside, and contributes one
- * piece that places no blocks. The towers keep being built by the feature exactly as before.
- *
- * <p>The two agree because both ask the same question of the same pure function of the world seed --
- * so a marker cannot drift onto empty ground, and cannot be left behind when a group moves after a
- * config change. {@code /fogged locate pillars} answers the same question directly and needs no
- * structure at all; this exists so the vanilla command and structure tags work too.
+ * A structure that builds nothing, marking the chunks KarstPillarsFeature raises towers in, so vanilla
+ * /locate and structure tags find them. Both ask the same pure function of the seed, so a marker can't drift
+ * off its tower.
  */
 public class KarstMarkerStructure extends Structure {
 

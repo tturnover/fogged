@@ -16,14 +16,9 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
-// Keeps the murk under the fog hostile to anything that does not belong there. Mobs whose type is not
-// in Config.ALLOWED_MOBS cannot spawn on the fogged side (outside nozzle-filter breathing spheres,
-// unless Config.MOB_SPAWNS_IN_SPHERES is off), and any that get there (wandered in, summoned,
-// allow-list edited) suffocate: after a delay they take damage every second until they leave or die.
-// While suffocating they run for air -- see FogEscapeGoal, attached to every pathfinding mob here.
-//
-// Players are never touched here -- their breathing is handled by BreathHandler. Allowed mobs are left
-// entirely alone. Everything runs server-side only (spawns and the authoritative entity tick).
+// Mobs not in ALLOWED_MOBS can't spawn on the fogged side (outside spheres, per MOB_SPAWNS_IN_SPHERES) and
+// any that get there suffocate after a delay, running for air (FogEscapeGoal). Players are BreathHandler's;
+// server side only.
 @EventBusSubscriber(modid = Fogged.MODID)
 public class MobSuppressor {
 

@@ -4,13 +4,9 @@
 // pixel nothing was drawn to reads as: 0 in reverse Z, 1 forward),
 // LodInvViewProj (camera-relative, built from DH's own matrices) and FoamWidth.
 
-// LODs carry no block data, so the foam out there is not a ring around anything: it is how shallow the
-// LOD terrain lies beneath this point of the surface. A shore is where that goes to nothing. The gap is
-// vertical, so it holds still as the view angle changes, where the distance along the ray would not.
-//
-// The band is wider than the near ring, or a ring a block or two wide falls between pixels within a
-// few hundred blocks and the shoreline flickers. It grows with distance, and stops growing at
-// LOD_FOAM_MAX_EXTRA so that flat ground lying just under the surface does not all turn to foam.
+// LODs carry no blocks, so far foam is how shallow the LOD terrain lies under the surface, measured
+// vertically so it holds still as the view turns. The band widens with distance so shores don't flicker, up
+// to LOD_FOAM_MAX_EXTRA so flat shallows don't all foam.
 const float LOD_FOAM_HEIGHT = 2.0;       // blocks of depth the band covers near by, per FoamWidth
 const float LOD_FOAM_PER_DISTANCE = 0.002;
 const float LOD_FOAM_MAX_EXTRA = 3.0;

@@ -30,12 +30,9 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
 /**
- * The kinetic air compressor: an {@link AirCompressorBlock} driven by a Create shaft instead of fed FE.
- * Same casing, intake and room. Not crafted -- an air compressor becomes one when a wrench is used on
- * one of its sides ({@link #fitShaft}): that side gets a socket with a shaft end to connect to. One
- * socket to a compressor. The wrench on the
- * socket takes it back out, and it is a plain air compressor again. Its stress on the network grows with the room it holds
- * (see {@link KineticAirCompressorBlockEntity}). Only registered with Create installed.
+ * The kinetic air compressor: an air compressor whose side got a shaft socket from a wrench (fitShaft),
+ * driven by rotation instead of FE; the wrench takes it back out. Its stress grows with the room it holds;
+ * only with Create.
  */
 public final class KineticAirCompressorBlock extends KineticBlock implements IBE<KineticAirCompressorBlockEntity>, CompressorBlock {
 

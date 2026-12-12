@@ -12,21 +12,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where the murk is: the one place every rule and every renderer asks. Both sides.
- *
- * <p>The murk fills everything below its surface. The surface stands at one height across the world
- * (the <em>open</em> surface, rising and falling with the schedule), except over the columns of a
- * {@link MurkZone}, where it is lowered to the zone's floor or taken away altogether. Air bodies under
- * the murk -- rooms, pockets, filter spheres -- are holes in it, asked of {@link Shelter}.
- *
- * <p>Two kinds of question, kept apart:
- * <ul>
- * <li>The rules -- breathing, mobs, items, blocks, machines -- ask {@link #inMurk}, {@link #breathing}
- * and {@link #works}: under the surface here and in no shelter. One line for all of them, so a mob, a
- * player and a dropped stack at the same spot always agree.</li>
- * <li>The view asks {@link #foggedView}: which side of the plane a camera or a particle is on, moved by
- * the visual fogStartRaise. Nothing the murk does to the world follows it.</li>
- * </ul>
+ * Where the murk is, the one place every rule and renderer asks: under the open surface except over a
+ * MurkZone's columns, with air bodies as holes (Shelter). Rules ask inMurk, breathing and works so all agree;
+ * the view asks foggedView, moved by fogStartRaise.
  */
 public final class MurkField {
     /** Where the drawn fog starts over the surface, in blocks: a little above it, so the plane is never seen from under the fog's start. */

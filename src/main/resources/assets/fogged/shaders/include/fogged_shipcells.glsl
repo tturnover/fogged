@@ -1,8 +1,6 @@
-// Every block of air in the sealed rooms on Sable ships about the camera (ShipRooms), a bit a block in
-// each room's square of Sampler7: two texels of 32 blocks a column, 8 to a channel, red lowest. Exact
-// where fogged_ships.glsl's lowest-to-highest range per column is not, and asked in the world's own
-// up and down however the ship lies. Needs Sampler7 declared by the includer; include after
-// fogged_ships.glsl.
+// Every block of air in ship rooms about the camera, a bit per block in each room's square of Sampler7 (two
+// texels of 32 blocks a column), exact where fogged_ships.glsl's per-column range is not. The includer
+// declares Sampler7 and includes fogged_ships.glsl first.
 
 // Bit k (0..31) of a texel holding 32 bits, 8 to a channel, red lowest.
 bool fogged_bit(vec4 t, int k) {

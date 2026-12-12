@@ -13,16 +13,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Sauropod-scale rig test: four pillar legs about four blocks to the hip, a long neck and tail, and a
- * slow walk that always keeps three feet down. It exists to see the ground fit at a big creature's
- * scale (summon it with {@code /summon fogged:trudger}) and has no natural spawns.
- *
- * <p>Its pillars end at the hip inside a 44 px body, which hides a slide of 32 px up and 12 px down. Its
- * model's reach bones say exactly that, and the 32 px up makes its step height 2 blocks (see
- * {@code RigGameplay}); the value here is only the fallback for a model without them.
- *
- * <p>The hitbox covers the body only; neck and tail reach well past it, so the culling box is widened
- * to keep them drawn when the body itself is off screen.
+ * Sauropod-scale rig test, keeping three feet down; no natural spawns. Its reach bones give a 2-block step
+ * (this value is only a fallback), and the culling box is widened for its neck and tail.
  */
 public class Trudger extends RiggedMob {
 

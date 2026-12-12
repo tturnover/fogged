@@ -23,14 +23,9 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 /**
- * Draws {@link MurkZone}s in the world, for builders (creative and op only). The zone being drawn is kept
- * on the wand ({@link ZoneDraft}) and shown while it is held (ZoneWandPreview).
- * <ul>
- *   <li>Use on a block: add it as a point. One point makes a circle, more a spline through them.</li>
- *   <li>Sneak + use on a block: make the zone. With no points, remove the saved zone over that block.</li>
- *   <li>Use in the air: next radius. Sneak + use in the air: clear the murk away, or hold it down to the
- *       lowest block clicked.</li>
- * </ul>
+ * Draws MurkZones for builders (creative and op), the draft kept on the wand and previewed while held. Use on
+ * a block adds a point (one a circle, more a spline), sneak-use makes or removes a zone; use in air cycles
+ * radius, sneak-use in air toggles the floor.
  */
 public class ZoneWandItem extends Item {
 

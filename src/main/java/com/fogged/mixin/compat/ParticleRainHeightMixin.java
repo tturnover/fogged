@@ -9,20 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Tells Particle Rain that the murk's surface is the ground.
- *
- * <p>Everything it does with weather is worked out from one number: the height of the surface in a
- * column. Where rain and mist are spawned, whether a spot counts as having sky above it, where the
- * weather sounds come from -- all of it asks this. The separation plane is not made of blocks, so that
- * number goes straight past it to the sea floor, and the rain follows.
- *
- * <p>Raising the answer to the plane is a smaller and far more faithful fix than deleting the
- * particles afterwards: rain is never spawned under the murk in the first place, rather than being
- * spawned and taken away again a tick later. The removal in {@link ParticleRainWeatherMixin} stays as
- * the backstop for anything that drifts down past it.
- *
- * <p>Lives in {@code fogged.particlerain.mixins.json}, which is not required: with Particle Rain
- * absent the target class is never loaded and this never applies.
+ * Particle Rain's column height stops at the murk's surface, so its rain, mist and sounds treat the surface
+ * as ground instead of spawning down to the sea floor. ParticleRainWeatherMixin removes anything that still
+ * drifts under.
  */
 @Mixin(targets = "pigcart.particlerain.ParticleSpawner", remap = false)
 public class ParticleRainHeightMixin {

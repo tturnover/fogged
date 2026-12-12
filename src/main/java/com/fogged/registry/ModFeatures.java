@@ -11,12 +11,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Worldgen features. {@code karst_pillars} raises groups of stone towers from bedrock to around the
- * murk's high-water mark; see {@link KarstPillarsFeature}.
- *
- * <p>The feature takes no configuration of its own -- it reads {@code Config} instead -- so the
- * datapack side is a single fixed configured/placed feature pair under
- * {@code data/fogged/worldgen}, added to the overworld by a NeoForge biome modifier.
+ * Worldgen features: karst_pillars raises tower groups from bedrock to about the murk's high-water mark. It
+ * reads Config, so its data is one fixed configured and placed pair added by a biome modifier.
  */
 public final class ModFeatures {
     public static final DeferredRegister<Feature<?>> FEATURES =

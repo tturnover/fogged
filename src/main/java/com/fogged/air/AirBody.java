@@ -6,8 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 
 /**
- * One body of air under the murk: a room an air compressor pumps, or air the rising murk trapped on
- * its own. Its space, its line and its lip; {@link AirPockets} finds, keeps and ticks them. Server
+ * One body of air under the murk, pumped or trapped: its space, line and lip, kept by AirPockets. Server
  * thread only.
  */
 public final class AirBody {

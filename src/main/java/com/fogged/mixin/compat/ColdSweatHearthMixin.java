@@ -10,21 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * Smothers a Cold Sweat hearth the murk holds: its tick does not run, so it neither warms anything
- * nor burns anything, and keeps every bit of fuel it had for when the surface lifts and the tick
- * resumes -- the hearth's own state sync then lights it again on its own.
- *
- * <p>Smothered rather than drained on purpose. A hearth's fuel is a number, not an item, and the
- * first version of this zeroed it: then whatever coal was put in was turned into that number by the
- * hearth's own tick and zeroed again at the next sweep, and the coal was simply gone, with nothing
- * to show for it. Holding the tick instead leaves the number alone, and coal put in while smothered
- * goes into the tank as it normally would, to burn once the murk has gone.
- *
- * <p>The boiler and the icebox extend the hearth; the boiler has a tick of its own that this does not
- * see (see ColdSweatBoilerMixin), and the icebox is not a listed device, so nothing here touches it.
- *
- * <p>Lives in {@code fogged.coldsweat.mixins.json}, which is not required: with the mod absent the
- * target class is never loaded and this never applies.
+ * Holds a Cold Sweat hearth's tick while the murk holds it, so it neither warms nor burns and keeps its fuel
+ * to relight when the surface lifts. Zeroing its fuel number instead ate any coal put in; the boiler's own
+ * tick is ColdSweatBoilerMixin's.
  */
 @Mixin(targets = "com.momosoftworks.coldsweat.common.blockentity.HearthBlockEntity", remap = false)
 public abstract class ColdSweatHearthMixin {

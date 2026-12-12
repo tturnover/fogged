@@ -19,12 +19,8 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
- * The fog walker's filter readout, in the place and style of Create's backtank air: the suit, and the
- * time its filter has left before it clogs at the depth the wearer breathes at, flashing red
- * in its last minute. Shown while it is cleaning the murk for them, and wherever they are once it is clogged.
- * Under water in the murk it stays up with its time held and greyed, and a struck-through drop over the
- * suit: the filter cleans air and there is none, so the vanilla air bar is what counts down there.
- * A GUI layer just above the air bar, so chat and screens stack over it as they do over the hotbar.
+ * The fog walker's filter readout in Create's backtank style: time left before it clogs at the current depth,
+ * red in its last minute, greyed and held under water, where the air bar counts. Drawn just over the air bar.
  */
 public final class FogWalkerHud {
 

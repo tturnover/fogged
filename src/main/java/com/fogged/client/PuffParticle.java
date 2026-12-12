@@ -9,14 +9,8 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.ColorParticleOption;
 
 /**
- * Client-side render for the {@code fogged:puff} particle: a colour-tintable copy of vanilla's
- * {@code POOF} ({@link net.minecraft.client.particle.ExplodeParticle}). Same no-gravity drifting puff
- * that cycles the {@code generic_*} sprites over its life, but its RGB comes from the spawned
- * {@link ColorParticleOption}, so the nozzle filter can emit white above the fog plane and foam-colour
- * below with identical behaviour.
- *
- * <p>Only referenced from the client provider registration (see {@code FoggedClient}); never loaded on
- * a dedicated server.
+ * fogged:puff, a tintable copy of vanilla's POOF, so the nozzle filter puffs white above the plane and foam-
+ * coloured below. Client only.
  */
 public final class PuffParticle extends TextureSheetParticle {
     private final SpriteSet sprites;

@@ -85,10 +85,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
         itemModels().withExistingParent(name, mcLoc("item/generated")).texture("layer0", modLoc("item/" + name));
     }
 
-    // One model per dye colour, each a child of our fogged:block/nozzle_filter (which itself parents
-    // Create's nozzle model) that swaps the mesh texture var #3 to that wool. Rotated by FACING with the
-    // same X/Y rotations Create's nozzle blockstate uses (authored facing UP). The COLOR state picks the
-    // colour, so a filter made from red wool renders with red wool in Create's mesh and so on.
+    // One model per dye colour, each a child of nozzle_filter (itself Create's nozzle) with the mesh texture
+    // set to that wool, rotated by FACING as Create's nozzle is.
     private void nozzleFilter() {
         var builder = getVariantBuilder(ModBlocks.NOZZLE_FILTER.get());
         for (DyeColor color : DyeColor.values()) {

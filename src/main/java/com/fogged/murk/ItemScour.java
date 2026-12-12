@@ -14,18 +14,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
- * The murk works on dropped items as well as on placed blocks: a stack lying on the fogged side turns
- * into whatever its block form would turn into, by the same rules and at the same depths (see
- * {@link ScourRules}). Copper thrown down there oxidises where copper built down there does; moss
- * dropped fifty blocks under the surface goes the way the moss floor does.
- *
- * <p>One list drives this and the placed-block scour alike (see {@link ScourRules}): an entry whose
- * left side names an item converts stacks of it, and since most block ids are item ids too, a rule
- * written for a block keeps its dropped form in step with the world it is lying in. An entry may also
- * take several of a thing to make something -- "4 diamond=2 dirt" -- and a remainder too small to
- * convert stays what it was.
- *
- * <p>Server-side only, gated by {@link Config#ENABLE_WORLD_CHANGES} along with the rest of the scour.
+ * Dropped items turn as their block form would, by the same ScourRules and depths, so copper thrown down
+ * oxidises like copper built there. A rule may take several of a thing ("4 diamond=2 dirt"), leaving a too-
+ * small remainder as it was.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class ItemScour {

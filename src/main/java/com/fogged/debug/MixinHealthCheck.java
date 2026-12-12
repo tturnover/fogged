@@ -12,16 +12,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Best-effort diagnostic, not a guarantee: checks whether each of fogged's {@code require = 0} mixin
- * injectors ({@link HookFlags}) has actually run -- {@link LevelRendererMixin}'s a short while after
- * joining a world, the ones that run only in the rain once it has rained a while. A mod that restructures
- * a hooked method degrades the hook silently instead of crashing mod load; this surfaces that once, for
- * players and pack maintainers to notice, rather than leaving it invisible.
- *
- * <p>This CANNOT distinguish "the mixin failed to apply" from "the hook exists but genuinely wasn't
- * reached in the check window" -- e.g. the clouds flag can stay unfired simply because the player's own
- * Clouds option is Off, not because of a renderer conflict. Treat the warning as "worth investigating",
- * never as proof of an actual incompatibility.
+ * Warns once if a require=0 injector hasn't run some time into play, so a renderer conflict that silently
+ * degraded a hook gets noticed. It can't tell a failed mixin from an unreached hook (clouds switched off), so
+ * it means worth investigating.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MixinHealthCheck {

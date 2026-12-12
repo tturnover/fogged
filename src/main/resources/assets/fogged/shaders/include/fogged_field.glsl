@@ -4,10 +4,8 @@
 // evaluating them where it does not reach (fog_vapor.fsh, fog_plane.fsh, fogged_iris.glsl). Import
 // after fogged_noise.glsl, with NOISE_PERIOD_BLOCKS declared: both fields tile at that period in q.
 
-// The vapour's terrace / wisp field: two value-noise layers, the second at twice the frequency (a
-// whole-number multiple, so it tiles too). wispScale is chosen so NOISE_PERIOD_BLOCKS * wispScale is
-// an integer and the lattice wraps exactly with the anchor. Animates by advancing the noise's time
-// axis, forward only, so it boils in place without sliding.
+// The vapour's terrace field: two value-noise layers, the second at twice the frequency so it tiles with the
+// anchor, boiling in place by advancing time forward only.
 const float FOGGED_VAPOR_TIME_RATE = 0.1; // noise time-axis advance per second (~one reshuffle per 10 s)
 
 float fogged_vaporField(vec2 q, float time, float wispScale) {

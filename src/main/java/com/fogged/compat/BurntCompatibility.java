@@ -13,14 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 
 /**
- * Burnt (better vanilla fire): its flames and everything it has smoldering or blazing go out under
- * the murk, through the mod's own extinguish -- the one its rain and fire extinguisher use -- so a
- * burning log ends as the charred one it would have anyway, not as something this mod guessed at.
- * Burnt Additions' soul fire the same, through its own.
- *
- * <p>Burnt stays optional: its classes are named only in {@link BurntProcedures}, called only with the
- * mod loaded. Without it, or once a procedure has failed, the loose flames are simply removed and the
- * rest is left alone.
+ * Burnt's flames and smouldering blocks go out under the murk through Burnt's own extinguish, so a log chars
+ * as Burnt would have it. Burnt's classes are named only in BurntProcedures; without it the loose flames are
+ * just removed.
  */
 public final class BurntCompatibility {
     private BurntCompatibility() {}

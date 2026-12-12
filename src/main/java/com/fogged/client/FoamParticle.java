@@ -17,29 +17,9 @@ import net.minecraft.core.particles.ColorParticleOption;
 import net.neoforged.fml.ModList;
 
 /**
- * Client-side render for the {@code fogged:foam} particle: vanilla's cosy campfire smoke
- * ({@link net.minecraft.client.particle.CampfireSmokeParticle}) in shape and motion -- triple scale,
- * a slow wander, a fade at the end -- and the ballistics of Particular's waterfall spray (see the
- * constants below), tinted from the spawned {@link ColorParticleOption} so it carries the foam colour.
- *
- * <p>Its {@code foam_0..11} sprites are vanilla's campfire smoke frames, desaturated and with the
- * set's brightest pixel normalised to white (they run 102-136 luma originally, 191-254 after). The
- * shape is entirely in the alpha channel -- every drawn pixel is fully opaque -- so this keeps the
- * round, lumpy cloud and its internal shading exactly, and only lifts the grey a tint would otherwise
- * multiply into soot. Neither vanilla set works untouched: {@code big_smoke_*} is the right shape but
- * too dark to tint, and the explosion set's {@code generic_*} is bright but is not a cloud at all --
- * scattered single pixels that read as spray specks however large the quad. Cycled over the
- * particle's life, so the puff swells and thins as campfire smoke does.
- *
- * <p>Vanilla's campfire smoke is a {@code SimpleParticleType} with nowhere to put a colour, which is
- * why this type exists at all.
- *
- * <p>Distinct from {@code fogged:puff} (see {@link PuffParticle}), which stays a tintable POOF for
- * the nozzle filter: this is bigger, slower and much longer-lived, which suits foam lying on the
- * surface but would be wrong for a filter's breath.
- *
- * <p>Only referenced from the client provider registration (see {@code FoggedClient}); never loaded
- * on a dedicated server.
+ * fogged:foam: campfire smoke's shape and motion at triple scale with waterfall-spray ballistics, tinted to
+ * the foam colour. Its sprites are campfire smoke desaturated and brightened, so a tint doesn't turn it to
+ * soot.
  */
 public final class FoamParticle extends TextureSheetParticle {
 

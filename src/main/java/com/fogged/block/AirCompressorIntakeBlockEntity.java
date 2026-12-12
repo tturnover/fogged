@@ -15,9 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The intake's block entity: the filter fitted in it, kept whole so it comes back out as the same item.
- * Synced, so Create's goggles can name it. With Create installed it is the goggled kind
- * (com.fogged.create).
+ * The intake's fitted filter, kept whole so it comes back as the same item, and synced for Create's goggles
+ * (the goggled kind with Create, com.fogged.create).
  */
 public class AirCompressorIntakeBlockEntity extends BlockEntity {
 

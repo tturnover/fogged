@@ -15,14 +15,9 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.fml.ModList;
 
 /**
- * Soft (no compile-time dependency) integration with Create's Encased Fan, read by name at runtime for
- * the nozzle filter. If Create is absent, or its internals change, every call here degrades harmlessly
- * (an empty fan state) rather than throwing. Runs on the server: it must name no client class -- the
- * backtank HUD that once lived here is in {@link CreateAirHud}.
- *
- * <p>Fan: an Encased Fan is a {@code KineticBlockEntity} ({@code getSpeed()} -> signed RPM) and an
- * {@code IAirCurrentSource} ({@code getAirFlowDirection()} -> which way it moves air). We read both:
- * the speed magnitude drives the breathing radius, and the flow direction tells suck from blow.
+ * Soft integration with Create's Encased Fan, read by name for the nozzle filter: its speed sets the radius
+ * and its flow direction tells suck from blow. Degrades to an empty state if Create is absent or changes;
+ * names no client class, as it runs on the server.
  */
 public final class CreateCompatibility {
 

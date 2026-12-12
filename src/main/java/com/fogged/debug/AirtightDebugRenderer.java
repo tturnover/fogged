@@ -35,14 +35,9 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Draws what {@link AirtightDebug} sends: each room's skin -- every face where a room cell meets
- * something that is not room -- tinted by the compressor's state, and the leak path as a red line from
- * the outlet to the hole with a box round the hole itself. Drawn through walls and over the murk, so a
- * room can be read from outside it and the way to a leak followed from anywhere.
- *
- * <p>The skin is built once per snapshot (they come at most every few ticks), not once per frame,
- * relative to the room's compressor. A room riding a Sable sub-level keeps its cells at plot
- * coordinates; it is drawn through the ship's pose each frame, so it rides along with it.
+ * Draws AirtightDebug's snapshots through walls: each room's skin tinted by compressor state and the leak
+ * path in red to a boxed hole. The skin is built once per snapshot; ship rooms are drawn through the ship's
+ * pose each frame.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class AirtightDebugRenderer {

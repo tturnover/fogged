@@ -20,9 +20,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Specks adrift in the murk around the camera while it is on the murk side, so being under reads as being
- * inside something. Cast round the camera, as the murk is a volume; specks inside blocks are dropped, not
- * moved. Client only, decorative.
+ * Specks adrift around the camera while it is on the murk side, so being under reads as being inside
+ * something. Specks inside blocks are dropped, not moved; client only.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MurkMotes {

@@ -19,10 +19,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /**
- * The murk's surface where it meets room air from below (a moonpool's lip, a room's held line, a shaft being
- * pumped), as bottom faces of room-air blocks, and each pocket's surface at its air line. WaterlineMap knows
- * nothing at these heights, so each face carries which neighbours aren't surface and the shader rings those
- * edges. Client only.
+ * The murk's surface under room air (a moonpool's lip, a held line, a shaft being pumped) as room-air blocks'
+ * bottom faces, and each pocket's at its air line. WaterlineMap doesn't reach these heights, so each face
+ * carries its non-surface neighbours for the shader to ring.
  */
 public final class RoomSurfaces {
 

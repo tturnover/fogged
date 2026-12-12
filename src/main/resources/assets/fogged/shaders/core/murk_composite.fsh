@@ -1,22 +1,9 @@
 #version 150
 
-// The murk as a screen-space pass over the finished frame (see MurkComposite): every pixel is fogged
-// by how much of the line of sight to it runs through the murk, which is the half-space on the
-// fogged side of the boundary. Reading the scene depth back is what lets this see the murk from
-// OUTSIDE it: the fog uniforms only ever describe the camera's own surroundings, so nothing they
-// drive can fog the world glimpsed down through a hole in the surface -- which used to show clear
-// to the sea floor.
-//
-// Under an Iris shader pack this pass is also the whole of the murk fog: a pack computes its own
-// fog and never reads the vanilla uniforms the murk takes over (FogModifier).
-//
-// Sampler0 is a copy of the main render target's depth with the whole frame in it (SceneDepth.SCENE,
-// retaken at the end) -- under Iris that is also the pack's depthtex0, so it holds everything the
-// pack drew, hand included. Sampler1 is the copy from before the plane and the water (SceneDepth.OPAQUE),
-// under a pack only: from inside the murk the world behind a pixel of water is fogged by its own
-// distance, as the vanilla fog fogs it fragment by fragment before the water blends over it, where a
-// pack fogs it its own way. Copies, because main is what this pass draws into. Named Sampler0/1 for
-// the reason depth_copy.fsh gives.
+// The murk as a screen-space pass (MurkComposite): each pixel is fogged by how much of its line of sight runs
+// through the murk, which lets the world seen down through a hole be fogged, and under Iris it is the whole
+// murk fog. Sampler0 is the finished frame's depth (SceneDepth.SCENE), Sampler1 the pre-plane copy
+// (SceneDepth.OPAQUE) under a pack only, so the world behind water is fogged by its own distance.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
@@ -124,25 +111,9 @@ bool loadPeel() {
     return true;
 }
 
-// Whether this pixel is the murk surface itself rather than something else that happens to reach its
-// height. Matching the height alone is not enough: the surface sits at a fractional Y, so no block's
-// TOP shares it -- but a block's SIDE runs through every height between its own, so the sides of
-// everything the boundary cuts through had a row of pixels passing the test, and got painted with the
-// surface's fog: a murk-coloured line drawn across every column where it meets the plane.
-//
-// The pre-plane depth copy settles it as a fact rather than a guess. Sampler1 is the frame as it stood
-// BEFORE the plane was drawn (SceneDepth.OPAQUE), so a pixel is the plane exactly when the finished
-// frame is nearer than that copy: the column's side face sits at the same depth in both and is not the
-// plane, while the plane is in front of whatever the copy holds. The height band stays, and is what
-// keeps the water -- also drawn after the copy -- from being taken for the surface.
-//
-// An earlier version asked instead whether the surface under the pixel was flat, by comparing the
-// screen-space gradients of rel.y and rel.xz. That drew a shape of its own: |dFdx| + |dFdy| summed
-// over x and z is an L1 norm, and its level set is a square turned 45 degrees -- with rel.y rebuilt
-// from quantised depth, the gradient grows with distance until the test flips, and it flipped at a
-// different distance along the world axes than along the diagonals. The result was a diamond edge
-// standing around the camera. Derivatives of a value read back from a depth buffer -- one the plane
-// itself dithers into -- have no bound worth relying on here.
+// Whether this pixel is the murk surface: it is when the finished frame is nearer than the pre-plane copy
+// (Sampler1), as a side face cut by the plane sits at the same depth in both. The height band stays to keep
+// water, also drawn after the copy, from counting.
 bool onPlaneSurface(vec3 rel, float dist, float depth, float behind) {
     return depth < 1.0
         && abs(rel.y - PlaneY) < 0.05 + dist * 0.004
@@ -203,17 +174,9 @@ Murk solidMurk(Murk k, vec3 dir, float s0, float s1) {
     return k;
 }
 
-// The volumetric murk over this pixel: its colour, and how much of it there is (alpha). The stretch of
-// the line of sight on the murk's side of the surface is taken front to back, each bit of murk adding
-// its share of the fog in its own light. Where it runs through clear air -- the boxes the rooms, ships
-// and spheres lie in -- it is marched, half a block at a time to begin with, and a step in air adds
-// nothing; the rest is all murk and is summed in a few samples.
-//
-// The surface itself is taken like anything else, with no test for which pixels are it: seen from the
-// clear side the line of sight to it never reaches the murk, and from inside it is fogged by the murk
-// in front of it. A test by height, as onPlaneSurface makes, comes apart far off, where the depth
-// buffer no longer holds the surface's height to within its tolerance -- and the view bobbing as one
-// walks tipped whole rows of the far surface in and out of it every frame, flashing them bright.
+// The volumetric murk over this pixel, colour and alpha: the line of sight's murk side, marched half a block
+// at a time through boxes of clear air and summed in a few samples elsewhere. The surface gets no special
+// test, as height tests fail far off where depth can't hold it.
 vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
     float h0 = (0.0 - PlaneY);
     float h1 = (rel.y - PlaneY);
@@ -428,20 +391,9 @@ void main() {
     float dim = 0.0;
     if (depth < 1.0) {
         dim = Darkness * smoothstep(0.0, DARKNESS_RAMP_BLOCKS, (PlaneY - rel.y));
-        // Fade the shadow out with whatever fog has already taken the pixel. A shadow falls on the
-        // world; once the fog has closed over a pixel there is no world left on it to shade, only
-        // murk -- and murk casts none on itself.
-        //
-        // This matters where the pass adds no fog of its own because the vanilla fog uniforms are
-        // doing it (inside the murk, no shader pack): there fog is 0 here, so nothing else scaled the
-        // dim, and the far terrain -- already fogged to exactly the background colour, invisible --
-        // came back darkened by it. Against the cleared sky behind, which is at depth 1 and takes no
-        // dim at all, that drew the terrain's outline as a darker band: a silhouette along the horizon
-        // where there is meant to be nothing but flat murk.
-        //
-        // The vanilla fog's own curve, reproduced: it is smoothstep(start, end, distance) over the
-        // same MurkRange, and since FogModifier pins the shape to SPHERE its distance is length(rel),
-        // which is dist. So this cancels the dim exactly where the fog reaches full.
+        // Fades the shadow with fog already on the pixel, as fogged-out terrain has nothing left to shade;
+        // otherwise a dark silhouette showed along the horizon. It reproduces vanilla's smoothstep over
+        // MurkRange, as FogModifier pins a SPHERE.
         float already = (CameraInside > 0.5 && FogInside < 0.5)
             ? smoothstep(MurkRange.x, MurkRange.y, dist)
             : fog;

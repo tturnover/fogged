@@ -13,13 +13,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Wide-jawed pack hunter, here as a test of the rig's whole range: every movement animation plus the
- * actions from its sketch ({@code attack}, {@code sleep}, {@code angry}, {@code alert}, {@code howl}).
- * Summon it with {@code /summon fogged:snap_dog} and drive it with {@code /fogged animTest}. It wanders
- * and has no natural spawns, and it doesn't hunt or bite yet.
- *
- * <p>Its reach bones give it a half-block step, so it jumps up full blocks. On a slope the body leans with the feet and the head
- * stays level ({@code body_tilt}, {@code head_level}).
+ * Pack hunter testing the rig's range: every movement plus attack, sleep, angry, alert and howl, driven by
+ * /fogged animTest, with no spawns or bite yet. Half-block step, so it jumps full blocks; body leans on
+ * slopes, head stays level.
  */
 public class SnapDog extends RiggedMob {
 

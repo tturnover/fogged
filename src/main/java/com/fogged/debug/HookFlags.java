@@ -1,13 +1,9 @@
 package com.fogged.debug;
 
 /**
- * Whether each of fogged's {@code require = 0} mixin injectors has run this session: set by the injector
- * the moment it runs, whatever it then does, and read by {@link MixinHealthCheck} and the debug overlay.
- *
- * <p>The flags live here, not on the mixins: Mixin merges a mixin's members into its target class and
- * rejects any new non-private static field there. And not on {@link MixinHealthCheck}, which is client
- * only, while the Advanced Weather injectors run on a dedicated server too. Nothing here names a class
- * of either side.
+ * Whether each require=0 injector has run this session, read by MixinHealthCheck and the debug overlay. Here
+ * because mixins can't add static fields to their targets and MixinHealthCheck is client only, while the
+ * Advanced Weather injectors also run on a server.
  */
 public final class HookFlags {
     private HookFlags() {

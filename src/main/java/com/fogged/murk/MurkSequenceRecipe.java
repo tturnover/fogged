@@ -23,38 +23,10 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 
 /**
- * A murk conversion of several blocks at once, decided by how they stand together rather than by what
- * each is alone: a crop on farmland, a lantern hanging under a chain, a door beside its frame.
- *
- * <pre>{@code
- * data/<namespace>/recipe/<name>.json
- * {
- *   "type": "fogged:murk_sequence",
- *   "pattern": [
- *     { "from": "minecraft:farmland",  "to": "minecraft:dead_brain_coral_block" },
- *     { "from": "#minecraft:crops",    "to": "minecraft:dead_brain_coral" }
- *   ],
- *   "depth": 0,
- *   "rotate": false,
- *   "silent": false
- * }
- * }</pre>
- *
- * <p>Each part of the {@code pattern} is one block: {@code from} is what has to stand there (ids,
- * {@code #tags} and {@code *} globs, one or a list), {@code to} what it becomes -- a block in its place,
- * or a non-block item it breaks into. A part with no {@code to} is a <i>condition</i>: it has to be
- * there for the rest to turn, and is left as it is. Parts sit at an {@code offset} [x, y, z] from the
- * first; one that gives none sits straight on top of the part before it, so a column is written as a
- * plain list from the bottom up. {@code rotate} lets a pattern with sideways offsets match facing any of
- * the four ways. {@code depth} and {@code silent} are the single conversion's.
- *
- * <p>The whole pattern turns at once, or not at all, and before any single-block rule gets a word in:
- * otherwise the crop would wilt on its own first and there would be no sequence left to find. The
- * {@code transforms} config list takes the same thing for a column, written with '+':
- * {@code farmland+#crops=dead_brain_coral_block+dead_brain_coral} (see {@link Config#parseSequence}).
- *
- * <p>As with {@link MurkTransformRecipe}, nothing here is craftable; the recipe is only how the rule
- * reloads, reaches clients and reaches JEI.
+ * A murk conversion of blocks standing together (a crop on farmland), turned all at once before single-block
+ * rules: pattern parts have from, an optional to (none makes a condition) and an offset, defaulting to on top
+ * of the last. rotate allows any facing; the transforms list writes a column with '+' (Config.parseSequence),
+ * and nothing is craftable.
  */
 public record MurkSequenceRecipe(List<Part> pattern, int depth, boolean rotate, boolean silent)
         implements Recipe<RecipeInput> {

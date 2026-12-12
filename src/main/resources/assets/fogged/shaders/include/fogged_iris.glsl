@@ -1,15 +1,7 @@
-// Fragment code spliced into a shader pack's gbuffers program by IrisShaderPatcher, so the murk can be
-// drawn THROUGH the pack (lit, shadowed and fogged by it) while keeping its own shape. Not a core
-// shader: no #version, no #moj_import. The patcher pastes fogged_dither.glsl, fogged_noise.glsl and
-// fogged_field.glsl ahead of this (with NOISE_PERIOD_BLOCKS declared), and declares viewWidth / viewHeight / gbufferProjection / gbufferProjectionInverse /
-// gbufferModelViewInverse when the pack has not (Iris fills any of its uniforms a program declares).
-//
-// The pack's program owns the colour: the plane's foam arrives as the texture it samples (see
-// WaterlineMap's foam colour map) and the vapour's tint as the vertex colour. Everything this mod
-// otherwise does to a fragment's ALPHA -- the rim fade, the entity dissolve discs, the near-camera
-// dither, the vapour's noise terraces and its distance fade -- is folded into one visibility here
-// and applied as a Bayer discard, the only thing this code can do to a fragment without knowing how
-// the pack writes its outputs. Every name is prefixed to stay clear of the pack's own.
+// Fragment code IrisShaderPatcher splices into a pack's gbuffers program, so the murk draws through the pack
+// while keeping its shape; the patcher pastes the dither, noise and field includes first and declares any
+// missing Iris uniforms. The pack owns the colour, and everything fogged does to alpha folds into one
+// visibility applied as a Bayer discard.
 
 uniform int fogged_Mode;              // 0 = not this mod's draw (the default for every other draw), 1 = plane, 2 = vapour
 uniform float fogged_PixelSize;       // screen pixels per dither cell (Config.ditherPixelSize)
@@ -35,10 +27,7 @@ uniform int fogged_ShipCount;
 uniform vec4 fogged_ShipMats[16];     // a matrix each, column by column (see fogged_ships.glsl)
 uniform vec4 fogged_NoiseInfo;        // its anchored XZ origin, edge length in texels (0 = none this frame), cells per block
 
-// Camera-relative world position of this fragment, rebuilt from its depth. The pack's own varyings
-// are unknowable, and a reconstruction needs nothing from the vertex stage, so it survives packs with
-// geometry or tessellation stages too. Depth precision only starts to matter hundreds of blocks out,
-// where everything here has already faded.
+// Camera-relative position rebuilt from depth, needing nothing from the pack's unknowable vertex stage.
 vec3 fogged_relPos() {
     vec3 ndc = vec3(gl_FragCoord.xy / vec2(viewWidth, viewHeight), gl_FragCoord.z) * 2.0 - 1.0;
     vec4 view = gbufferProjectionInverse * vec4(ndc, 1.0);
@@ -72,12 +61,8 @@ float fogged_softOcclusion() {
 const float FOGGED_FOAM_FADE_START = 0.60;
 const float FOGGED_FOAM_FADE_MARGIN = 1.0;
 
-// How far into the map this point is, 1 well inside and 0 from the last radius that is certainly on
-// the map outwards. The map is a square around the camera while the plane runs to the render distance,
-// so anything that stops at the rim draws the rim -- and under a pack the plane is seamed on exactly
-// that outline (FogPlaneRenderer.drawThroughPack). Stopping on the square's inscribed circle instead,
-// less a block for the whole-block re-anchoring, means the map's contribution is already zero wherever
-// the rim can be sampled: both sides of the seam then hold the same bare plane colour.
+// How far into the map this point is, 1 inside and 0 at the map's inscribed circle less a block, so the map
+// adds nothing where the square's rim (the pack path's seam) can be sampled.
 float fogged_mapReach(float radius, float halfSize) {
     float fadeTo = max(1.0, halfSize - FOGGED_FOAM_FADE_MARGIN);
     float fadeFrom = min(FOGGED_FOAM_FADE_START * halfSize, fadeTo - 1.0);

@@ -13,9 +13,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Every height the murk's surface stands at over a column, as one system: the open surface, well floors and
- * room and pocket surfaces, so foam, soft edges and spray behave the same on each. Every surface but the open
- * one is drawn LIFT over its height, off the block-face planes. Client render thread.
+ * Every height the murk's surface stands at over a column (open surface, well floors, room and pocket
+ * surfaces), so foam, soft edges and spray behave alike on each. All but the open one are drawn LIFT over
+ * their height, off block faces.
  */
 public final class MurkSurfaces {
 

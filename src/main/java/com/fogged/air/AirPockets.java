@@ -44,10 +44,9 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
- * Every body of air under the murk, trapped by the rising murk or pumped by compressors, under one set of
- * rules: air sits over the murk up to its line, goes out only through a hole (slowly, down to the hole), and
- * is squeezed by depth one way only. Trapped air is looked for only where the surface just rose; ships'
- * bodies live in their plots. Server side; Shelter asks here.
+ * Every body of air under the murk, trapped or pumped, under one rule set: air sits over the murk up to its
+ * line, leaves only through holes, and is squeezed by depth one way only. Server side; Shelter asks here, and
+ * trapped air is looked for only where the surface just rose.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirPockets {

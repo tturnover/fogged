@@ -1,10 +1,7 @@
-// The clear air the volumetric murk is marched around (murk_composite.fsh): sealed rooms' air in the
-// world (MurkAirMask), on Sable ships (ShipRooms), nozzle filters' breathing spheres, and the columns
-// the murk's top is cut down in (fogged_columns.glsl, included before this); and, coarser, what of
-// those the exact paths leave out (FarAir: Sampler11, FarAir[12]). Needs, declared
-// by the includer: Sampler3 and AirInfo (the world's rooms), PocketCount and Pockets (the air pockets'
-// lines), SphereCount and Spheres, WorldTexel (see fogged_airSphere), and peelIn and peelOut (the ship
-// rooms' stretch of this line of sight, from ShipPeel). Include after fogged_shipcells.glsl (the ships') and fogged_dither.glsl.
+// The clear air the volumetric murk is marched around: rooms in the world (MurkAirMask) and on ships
+// (ShipRooms), filter spheres, cut columns, and coarser what the exact paths leave out (FarAir). The includer
+// declares Sampler3, AirInfo, PocketCount, Pockets, SphereCount, Spheres, WorldTexel, peelIn and peelOut, and
+// includes fogged_shipcells.glsl and fogged_dither.glsl first.
 
 
 // A camera-relative point under an air pocket's line in the layer it runs through: the mask marks the

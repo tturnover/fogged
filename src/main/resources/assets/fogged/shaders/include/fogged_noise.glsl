@@ -19,9 +19,8 @@ float fogged_vnoise3(vec3 p, float per) {
     return mix(a, b, f.z);
 }
 
-// Fractal noise: stack octaves at doubling frequency; each octave wraps at twice the period of the last
-// so the whole sum stays periodic. The time axis scales up per octave so large blobs drift slowly while
-// fine detail churns faster. `per` is the base spatial period in the passed p-coordinate space.
+// Fractal noise with each octave wrapping at twice the last's period, so the sum stays periodic; time scales
+// per octave so blobs drift and detail churns. per is the base period in p's units.
 float fogged_fbm3(vec2 p, float t, float per) {
     float v = 0.0;
     float amp = 0.5;

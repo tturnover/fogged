@@ -66,10 +66,8 @@ public final class SableClientCompat {
         if (sub == null) {
             return null;
         }
-        // The pose the ship was drawn with this frame. Not renderPose(partialTick): that one is cached on
-        // the ship and recomputed whenever asked with another partial tick, so asking it with ours both
-        // put the murk's cut a step off the ship's hull and moved the hull Sable then drew. Our partial
-        // only comes in where Sable has not drawn the ship yet this frame.
+        // The pose Sable drew the ship with this frame; asking renderPose with our partial tick moved both
+        // the cut and the hull. Our partial is used only where Sable hasn't drawn the ship yet.
         var pose = sub instanceof ClientSubLevel client ? renderedPose(client, partialTick) : sub.logicalPose();
         // Properties found again from the numbers: JOML keeps the "pure rotation" flag rotate() set, and
         // Sable's orientation is a hair off unit length, so invert() took the transpose -- a mistake

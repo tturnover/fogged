@@ -1,11 +1,6 @@
-// Ordered (Bayer) screen-door dither, shared by fog_plane.fsh and the code injected into a shader
-// pack's programs (see IrisShaderPatcher). Pure functions of their parameters -- no uniforms -- so this
-// can be imported anywhere, and can be pasted into a foreign shader without clashing with it.
-//
-// This is the dither Block Dithering uses for blocks near the camera: a 4x4 Bayer matrix compared
-// against a visibility in 0..1 decides per screen pixel whether the fragment survives, so partial
-// coverage comes out as a stable pixel pattern instead of alpha. Unlike alpha it needs no sorting and
-// leaves depth writes alone, which is what lets it work inside a shader pack's own gbuffer pass.
+// Ordered 4x4 Bayer screen-door dither for fog_plane.fsh and the code spliced into a pack's programs: pure
+// functions, so it pastes anywhere. Unlike alpha it needs no sorting and leaves depth writes alone, which
+// lets it work inside a pack's gbuffer pass.
 
 const mat4 FOGGED_BAYER = mat4(
      1.0 / 17.0,  9.0 / 17.0,  3.0 / 17.0, 11.0 / 17.0,

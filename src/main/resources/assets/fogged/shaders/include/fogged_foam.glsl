@@ -1,14 +1,9 @@
-// Shared waterline-map sampling for fog_plane.fsh and fog_vapor.fsh. Import AFTER the includer has
-// declared the uniforms it reads: Sampler0 (the waterline map), WaterlineOrigin, WaterlineSize,
-// WaterlineMaxDist, FoamPixelsPerBlock and FoamWidth.
-//
-// Shared so the two layers cannot drift apart: the vapour thins where the foam is strong, and it can
-// only line up with the ring the surface draws if both read the map the same way -- same pixel snap,
-// same texel-centre offset, same two-ring strengths.
+// Waterline-map sampling shared by fog_plane.fsh and fog_vapor.fsh, after the includer declares Sampler0,
+// WaterlineOrigin, WaterlineSize, WaterlineMaxDist, FoamPixelsPerBlock and FoamWidth. Shared so the vapour
+// thins exactly where the surface's foam ring is.
 
-// Two independent foam rings combined by max. Each ring's strength scales BOTH its band width
-// (FoamWidth * strength) and its intensity, so a plant (0.5) reads half as wide and half as strong as
-// a solid or entity (1.0). They form separately so neither overrides the other.
+// Two foam rings combined by max; a ring's strength scales both its width and intensity, so a plant (0.5) is
+// half a solid's.
 const float FOGGED_SOLID_STRENGTH = 1.0;
 const float FOGGED_PLANT_STRENGTH = 0.5;
 
@@ -18,12 +13,8 @@ const float FOGGED_PLANT_STRENGTH = 0.5;
 const float FOGGED_FOAM_FADE_START = 0.60;
 const float FOGGED_FOAM_FADE_MARGIN = 1.0;
 
-// How far into the map this point is, 1 well inside and 0 from the last radius that is certainly on
-// the map outwards. The map is a square around the camera while the plane runs to the render distance,
-// so anything that stops at the rim draws the rim -- and under a pack the plane is seamed on exactly
-// that outline (FogPlaneRenderer.drawThroughPack). Stopping on the square's inscribed circle instead,
-// less a block for the whole-block re-anchoring, means the map's contribution is already zero wherever
-// the rim can be sampled: both sides of the seam then hold the same bare plane colour.
+// How far into the map this point is, 1 inside and 0 at the map's inscribed circle less a block, so the map
+// adds nothing where the square's rim (the pack path's seam) can be sampled.
 float fogged_mapReach(float radius, float halfSize) {
     float fadeTo = max(1.0, halfSize - FOGGED_FOAM_FADE_MARGIN);
     float fadeFrom = min(FOGGED_FOAM_FADE_START * halfSize, fadeTo - 1.0);
@@ -37,16 +28,9 @@ vec2 fogged_pixelSnap(vec2 worldXZ) {
     return floor(worldXZ * FoamPixelsPerBlock) / FoamPixelsPerBlock;
 }
 
-// Raw map sample at this world position: R = distance to the nearest solid block or entity CROSSING
-// the surface, G = distance to the nearest plant, B = distance to the nearest solid or entity that
-// only sits near the surface (the foam band). Off the map it reads "nothing near", and it is eased
-// to that answer on the circle fogged_mapReach describes, so the rim is never where it changes.
-//
-// B is kept apart from R for the dissolve's sake: the foam rings whichever is nearer, but the plane
-// only dissolves against things that actually stand through it (fogged_nearCrossing reads R alone).
-// With both in one channel, a block half a block under the surface opened the plane above it.
-//
-// Sampled at the texel centre (+0.5) so NEAREST does not bias the whole ring a cell in -X/-Z.
+// Raw map sample: R the distance to a solid or entity crossing the surface, G to a plant, B to a solid just
+// near it; eased to "nothing near" off the map. B is apart from R so the plane dissolves only round what
+// stands through it; sampled at texel centres so NEAREST doesn't shift the ring.
 vec3 fogged_waterline(vec2 worldXZ) {
     vec2 pworld = fogged_pixelSnap(worldXZ);
     vec2 luv = (pworld - WaterlineOrigin) / WaterlineSize + 0.5 / (WaterlineSize * FoamPixelsPerBlock);
@@ -85,10 +69,8 @@ float fogged_foamEdge(vec3 wl) {
     return max(solidEdge, plantEdge);
 }
 
-// The foam's ring wavering along the edge it follows, as a wake's foam does: the distances it is drawn
-// from (R, B) pushed in and out by a few slow waves running along the surface, on its pixel grid, so
-// the ring's outline rolls and never lies still or straight. p: where on the surface, on its own grid
-// (the world's, or a ship's); time: seconds. The dissolve keeps the true distance (fogged_nearCrossing).
+// The foam ring's edge wavers along the surface on its pixel grid, as a wake's does; the dissolve keeps the
+// true distance.
 const float FOGGED_FOAM_WAVE = 0.35; // blocks the ring's edge moves in and out
 
 vec3 fogged_foamWave(vec3 wl, vec2 p, float time) {
@@ -100,12 +82,9 @@ vec3 fogged_foamWave(vec3 wl, vec2 p, float time) {
     return vec3(max(wl.r + shift, 0.0), wl.g, max(wl.b + shift, 0.0));
 }
 
-// How close this point is to something that actually CROSSES the surface (1 at it, 0 beyond reach),
-// from the same map: only the row at the boundary is seeded, so what merely lies beneath the surface
-// does not register. The soft occlusion is gated by this so it softens the silhouette of a crossing
-// block or entity without letting everything a few blocks under the surface show through as a ghost.
-// Solids and entities only (R): a plant at the boundary is a blade or two in the surface, and the
-// dissolve around each came out as a sprinkling of dark specks across the whole plane.
+// How close this point is to something crossing the surface (1 at it), solids and entities only, gating the
+// soft occlusion so what lies under the surface doesn't ghost through. Plants are left out, as their
+// dissolves speckled the plane.
 float fogged_nearCrossing(vec3 wl) {
     float d = wl.r * WaterlineMaxDist;
     return 1.0 - smoothstep(0.75, 2.0, d);

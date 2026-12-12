@@ -32,11 +32,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * Debug view of the air bodies: {@code /fogged airtight} toggles it for the player who runs it. Bodies
- * live only on the server ({@link AirPockets}), so while it is on the server sends that player a
- * {@link Snapshot} of every body near them -- the cells its air reaches, whether it is full or going,
- * and the way out of one that is -- whenever any of it changes, and the client draws them
- * ({@code AirtightDebugRenderer}). Only the players who asked are sent anything.
+ * /fogged airtight toggles a view of the air bodies for the player who runs it: while on, the server sends
+ * them a Snapshot of nearby bodies, their state and leak path, whenever any change.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirtightDebug {

@@ -13,21 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Stops Particle Rain's weather at the separation plane, the way vanilla's own weather already stops
- * there.
- *
- * <p>Vanilla needs no help: {@code LevelRendererMixin} drops the whole snow-and-rain pass on the
- * fogged side, and from above the plane writes depth and simply hides what falls behind it. Particle
- * Rain does not render rain as that pass at all -- it spawns real particles that fall under their own
- * gravity, in the particle pass -- so neither of those applies, and its rain sails straight down
- * through the murk surface to the sea floor.
- *
- * <p>This removes such a particle the moment it crosses onto the murk side, so rain, snow, mist and
- * spray all stop dead at the plane. Every one of Particle Rain's weather particles extends the class
- * targeted here, so one hook covers the lot.
- *
- * <p>Lives in {@code fogged.particlerain.mixins.json}, which is not required: with Particle Rain
- * absent the target class is never loaded and this never applies.
+ * Removes any Particle Rain weather particle the moment it crosses onto the murk side, as they are real
+ * falling particles that vanilla's weather skip doesn't reach. All its weather particles extend this class.
  */
 @Mixin(targets = "pigcart.particlerain.particle.WeatherParticle", remap = false)
 public abstract class ParticleRainWeatherMixin extends Particle {

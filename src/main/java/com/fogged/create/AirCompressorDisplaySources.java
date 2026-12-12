@@ -22,9 +22,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * What a Create Display Link reads off an air compressor or an air intake. Each source gives one bare
- * value -- a number, a percent or a progress bar -- the way Create's own do, and the player labels it in
- * the link. Pick one in the link's source list.
+ * What a Create Display Link reads off a compressor or intake: one bare value each (number, percent or bar),
+ * labelled by the player.
  */
 public final class AirCompressorDisplaySources {
 

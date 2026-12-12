@@ -21,12 +21,9 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Holds a well of air open in the murk, as vanilla's light block lights the space it is put in: an
- * upright cylinder about its block column, from the depth marker under it ({@link FogDepthBlock}) --
- * or the bottom of the world -- up through the surface. The murk is pushed out of it, so the surface
- * steps down into it and stands round its sides, and it can be breathed in.
- *
- * <p>Clicked while holding one, its radius goes round {@link #RADII}, as a light block's level does.
+ * Holds a well of air open in the murk like a light block: an upright cylinder about its column from the
+ * depth marker (or world bottom) up through the surface, which steps down into it. Clicked with one in hand,
+ * its radius cycles RADII.
  */
 public final class FogClearingBlock extends MarkerBlock implements EntityBlock {
 

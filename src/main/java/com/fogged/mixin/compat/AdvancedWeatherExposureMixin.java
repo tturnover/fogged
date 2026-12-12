@@ -13,14 +13,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * The server side of Advanced Weather that asks the sky itself rather than
- * {@code PlayerChecks.isShielded} (see {@link AdvancedWeatherShelterMixin}): hail breaking blocks and
- * hitting mobs, the sandstorm's effects on a player, and lightning picking a player or a kite. Each
- * asks {@code canSeeSky}, or for hail on mobs the top of the heightmap, and both see straight through
- * the murk to the sea floor. Here the murk's top is the sky's floor: nothing under it is out in the
- * weather.
- *
- * <p>Not required, like the rest of {@code fogged.advancedweather.mixins.json}.
+ * Advanced Weather's checks that ask the sky directly (hail, sandstorm effects, lightning targets) treat the
+ * murk's top as the sky's floor, as canSeeSky and the heightmap see through it. Not required, like the rest
+ * of its mixin file.
  */
 @Mixin(targets = {
         "net.antopfr.advancedweather.server.event.HailDamageEvent",

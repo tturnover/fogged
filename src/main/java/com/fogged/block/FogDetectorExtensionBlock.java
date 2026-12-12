@@ -18,15 +18,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Stackable extension segment of a fog detector tower. Not obtainable as an item — it is created by
- * right-clicking a {@link FogDetectorBlock} (or an extension above it) with a {@code fog_detector}
- * item, and it drops a {@code fog_detector} when broken (see the block loot).
- *
- * <ul>
- *   <li>Survives only while supported from below by a detector or another extension; otherwise pops
- *       off and drops — so breaking the base cascades the whole column down.</li>
- *   <li>Facing/vertical orientation is copied from the segment below it when placed.</li>
- * </ul>
+ * A stacked fog detector segment, made by clicking a detector with one and dropping one when broken; it
+ * copies the segment below's orientation and pops off when unsupported, so breaking the base drops the
+ * column.
  */
 public class FogDetectorExtensionBlock extends FogDetectorBlock {
     public static final MapCodec<FogDetectorExtensionBlock> CODEC = simpleCodec(FogDetectorExtensionBlock::new);

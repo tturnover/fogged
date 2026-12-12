@@ -16,10 +16,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A block that works as vanilla's light block does: not drawn, nothing to stand on or bump into, and
- * the air passes through it -- until a player holds one of these blocks, when it can be clicked and its
- * marker shows where it is. Other blocks replace it as they would air. The fog clearer and the depth
- * marker under it ({@link FogClearingBlock}, {@link FogDepthBlock}).
+ * A block like vanilla's light block: undrawn, no collision, air passes through, clickable and marked only
+ * while a player holds one. Base of the fog clearer and depth marker.
  */
 public class MarkerBlock extends Block {
 

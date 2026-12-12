@@ -10,12 +10,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// Cuts the redstone input of the devices the murk has drowned (see FogSnuff), so a redstone-fed one
-// stays off instead of firing back up the moment its block entity next looks at the wire. Only the two
-// "what is reaching this block" queries are intercepted, and only for a listed device on the murk side:
-// the wire keeps its power and the device's own settings are untouched.
-//
-// SignalGetter holds these as interface defaults, so this mixes into the interface rather than Level.
+// Cuts redstone input to devices the murk drowned (FogSnuff), so they don't relight off the wire; the wire
+// keeps its power. SignalGetter holds the queries as interface defaults, so this mixes into the interface.
 @Mixin(SignalGetter.class)
 public interface SignalGetterMixin {
 

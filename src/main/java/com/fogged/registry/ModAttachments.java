@@ -31,10 +31,8 @@ public final class ModAttachments {
                     .build());
 
     /**
-     * On a chunk: the murk's top layer ({@code MurkField.openTopBlock}) as it stood when the chunk was last
-     * searched for air the rising surface traps (AirPockets), or {@code Integer.MIN_VALUE} for a chunk
-     * never searched. A surface that rose while the chunk was away is caught up on when it is next
-     * near a player. Saved with the chunk.
+     * On a chunk: the murk's top layer when it was last searched for trapped air, MIN_VALUE if never, so a
+     * rise while it was away is caught up when a player comes near. Saved with the chunk.
      */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> POCKET_TOP =
             ATTACHMENTS.register("pocket_top", () -> AttachmentType.builder(() -> Integer.MIN_VALUE)

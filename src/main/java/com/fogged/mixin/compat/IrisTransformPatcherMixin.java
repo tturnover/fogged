@@ -14,26 +14,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import net.irisshaders.iris.pipeline.transform.PatchShaderType;
 
 /**
- * Hands the pack's fragment source for the programs this mod draws through to IrisShaderPatcher, as
- * Iris' transform finishes with it and before ShaderCreator compiles it. The patcher test-compiles
- * what it made before it is handed on, and the original goes through untouched when that fails, so a
- * pack this cannot handle keeps loading -- Iris compiles the map's contents later, where a failure
- * would sink the whole pack.
- *
- * <p>On {@code patchVanilla} itself rather than on its call site inside {@code ShaderCreator.create},
- * which is where this used to sit. Naming a call site means naming the callee's full descriptor --
- * eleven parameter types written out as a string -- and any one of them changing between Iris builds
- * silently stops the injector matching. Here the only thing named is the method, and {@code @Local}
- * picks the program name out of the arguments by being the first String among them, so the other ten
- * can come and go. {@code patchVanilla} is Iris' entry point for its vanilla-shader replacements and
- * nothing else calls it, so the reach is exactly what it was (the pack's Sodium and composite
- * programs go through patchSodium / patchComposite, which this leaves alone).
- *
- * <p>A fresh map is returned because the transform keeps an LRU cache of these and may hand back the
- * entry itself; writing into it would patch the cached copy for every later caller.
- *
- * <p>Lives in {@code fogged.iris.mixins.json}, which is not required: with Iris absent the target
- * class is never loaded and this never applies.
+ * Hands IrisShaderPatcher the fragment source of the programs fogged draws through, on patchVanilla itself so
+ * only the method is named and @Local finds the program name; a failed test-compile passes the original on. A
+ * fresh map is returned, as the transform's LRU cache may hand back its own entry.
  */
 @Mixin(targets = "net.irisshaders.iris.pipeline.transform.TransformPatcher", remap = false)
 public abstract class IrisTransformPatcherMixin {

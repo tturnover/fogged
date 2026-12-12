@@ -14,13 +14,8 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 /**
- * The one piece of {@link KarstMarkerStructure}, and it builds nothing.
- *
- * <p>It exists because a structure start with no pieces is discarded as invalid before {@code /locate}
- * ever sees it, so a marker needs at least one piece to be findable. The towers themselves are raised
- * by {@link KarstPillarsFeature} during ordinary feature generation, which is why there is nothing for
- * this to do -- {@link #postProcess} is deliberately empty, and must stay that way, or the towers would
- * be built twice.
+ * The one piece of KarstMarkerStructure, which builds nothing: a start with no pieces is discarded before
+ * /locate sees it. postProcess must stay empty, or the towers are built twice.
  */
 public class KarstMarkerPiece extends StructurePiece {
 

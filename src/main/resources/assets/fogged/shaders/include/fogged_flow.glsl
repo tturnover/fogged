@@ -1,19 +1,7 @@
-// The fog pouring down over a step in the murk's surface: on the standing side of the surface
-// (fog_plane.fsh) and on the mist's sheets standing off it (fog_vapor.fsh), as liquid nitrogen's fog
-// runs down over a pot's rim. Pure function of its parameters, so it can be imported anywhere.
-//
-// Drawn the way pixel art draws a waterfall, on the surface's own pixel grid:
-// - columns of tone running unbroken from the top edge to the foot, of uneven widths -- a two-octave
-//   noise across the side, cut into lit, dim and bare columns;
-// - the columns leaning as they fall, a few pixels at most, neighbours together (the lean is a slow
-//   noise across the side too), so each leaves the top on one pixel and lands at the foot on another;
-// - highlight streaks of uneven length and spacing sliding down every column, each column at its own
-//   speed, so it pours and never repeats in step.
-//
-// q: across the side and up it, in world blocks; down: how far down the side, 0 at its top edge and 1
-// at its foot; ppb: the surface's pixels per block; time: seconds.
-// Returns 0 on a bare column, FOGGED_FLOW_DIM on a dim one or a streak passing a bare one, and up to
-// 1 on a lit column, brightest where a streak passes.
+// Fog pouring down over a step in the surface, drawn like a pixel-art waterfall: uneven columns of tone that
+// lean as they fall, with streaks sliding down each at its own speed. q is across and up the side in blocks,
+// down is 0 at the top to 1 at the foot, ppb pixels per block; returns 0 bare, FOGGED_FLOW_DIM dim, up to 1
+// lit.
 
 const float FOGGED_FLOW_LEAN = 3.0;        // the most pixels a column lands aside of where it left the top
 const float FOGGED_FLOW_LEAN_SCALE = 9.0;  // pixels across over which the lean changes

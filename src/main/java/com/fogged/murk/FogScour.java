@@ -47,9 +47,8 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
  * The under-fog scour: below the surface the murk snuffs fire, freezes lava, drowns torches and unmakes
- * farmland, its plants and ground set by config and datapacks (ScourRules first). Terrain is scoured as it is
- * sent; anything that appears later steams for WORLD_CHANGE_DELAY, then turns. Server side, behind
- * ENABLE_WORLD_CHANGES.
+ * farmland, plants and ground by config and datapacks. Terrain is scoured as sent, and later arrivals steam
+ * for WORLD_CHANGE_DELAY before turning.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class FogScour {

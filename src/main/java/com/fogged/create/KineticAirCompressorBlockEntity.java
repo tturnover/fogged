@@ -15,13 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The kinetic air compressor's block entity: an {@link AirCompressorCore} driven by rotation.
- *
- * <p>One shaft drives the whole unit this block is in (FE blocks of it included): fully at Create's
- * medium speed or faster, not at all slower -- {@link KineticAirCompressorBlock} asks for that speed, so
- * Create's goggles show it. An overstressed network turns it not at all. Its load sits on this block, in
- * SU and the same at any speed: {@link Config#KINETIC_STRESS} while it pumps, and nothing once its room
- * is full -- holding air costs nothing.
+ * An AirCompressorCore driven by one shaft for the whole unit: fully at medium speed or faster, not at all
+ * slower or overstressed. KINETIC_STRESS SU at any speed while pumping, nothing once full.
  */
 public final class KineticAirCompressorBlockEntity extends KineticBlockEntity implements CompressorHost {
 

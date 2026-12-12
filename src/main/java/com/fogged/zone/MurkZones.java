@@ -33,18 +33,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * Every {@link MurkZone} in every dimension, on each side. Two kinds:
- * <ul>
- *   <li><b>saved</b> zones, kept with the world (worldgen, the zone tools, {@code /fogged zone}) and sent
- *       to every player in the dimension;</li>
- *   <li><b>owned</b> zones, held open by a block while it stands ({@code fog_clearing}). The block ticks on
- *       both sides, so each side publishes its own and nothing is sent.</li>
- * </ul>
- * Each side keeps its own maps, as {@code BreatheSpheres} does: inside an integrated server the two sides
- * share a JVM, and one map would let them overwrite each other.
- *
- * <p>Reads are lock-free: every change rebuilds an immutable index of the zones by 64-block cell, and
- * readers take whichever index is current.
+ * Every MurkZone in every dimension on each side: saved zones kept with the world and sent to players, and
+ * owned zones held by a fog_clearing block, published by each side itself. Each side has its own maps (inside
+ * an integrated server they'd overwrite each other); reads go lock-free through an immutable index rebuilt on
+ * change.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class MurkZones {

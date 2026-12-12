@@ -21,16 +21,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * {@code /fogged zone ...}: make, list and remove the saved {@link MurkZone}s of the dimension you are in.
- * Every shape takes an optional floor at the end; without one the zone clears the murk away entirely.
- * <ul>
- *   <li>{@code circle <radius> [floor]} -- about the block column you stand in;</li>
- *   <li>{@code box <from> <to> [floor]} -- the columns between two corners;</li>
- *   <li>{@code point} -- add the column you stand in to your spline; {@code spline <radius> [floor]} makes
- *       it, {@code points clear} starts again;</li>
- *   <li>{@code list}, {@code remove <id>};</li>
- *   <li>{@code locate} -- the nearest of the world's own clearings ({@link Clearings}).</li>
- * </ul>
+ * /fogged zone: circle, box and spline (from points), each with an optional floor, plus list, remove and
+ * locate (the nearest clearing). Without a floor a zone clears the murk entirely.
  */
 public final class ZoneCommand {
 

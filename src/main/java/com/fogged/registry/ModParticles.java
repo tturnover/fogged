@@ -16,13 +16,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Custom particles. {@code puff} is a colour-tintable clone of vanilla's {@code POOF} (it reuses the
- * same {@code generic_*} sprites, see {@code assets/fogged/particles/puff.json}): the nozzle filter
- * emits it white above the fog plane and foam-coloured below, so the two look and behave identically
- * except for colour -- which a plain {@code POOF} could not do, as it carries no colour.
- *
- * <p>{@code foam} is the same idea applied to vanilla's cosy campfire smoke, for the waterline spray
- * (see {@code assets/fogged/particles/foam.json} and {@code FoamParticle}).
+ * puff, a tintable POOF for the nozzle filter (white above the plane, foam-coloured below), and foam, the
+ * same idea on campfire smoke for the waterline spray.
  */
 public final class ModParticles {
     public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES =

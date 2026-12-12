@@ -31,17 +31,9 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * {@code /fogged animTest}: one mob at a time circles the player, set up from chat. Picking a mob lets
- * go of any other circling one, then chat shows buttons for it, each a command that changes the mob and
- * shows the buttons again. Nothing is kept here: the mob's circle tag ({@link CirclePlayerGoal}) is the
- * state, so it survives a restart and the summon-with-a-tag way of doing it stays in step.
- *
- * <pre>
- * /fogged animTest                 the mob you look at, or the circling one, or the nearest
- * /fogged animTest select &lt;mob&gt;
- * /fogged animTest left|right|face|walk|run|jump|stay|stop
- * /fogged animTest action &lt;name&gt;   plays it; again clears it
- * </pre>
+ * /fogged animTest sets up one circling mob from chat buttons, each a command that changes it and shows them
+ * again. The mob's circle tag is the state, so it survives restarts: animTest [select
+ * <mob>|left|right|face|walk|run|jump|stay|stop|action <name>].
  */
 public final class AnimTestControl {
 

@@ -17,16 +17,9 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.level.Level;
 
 /**
- * A mob drawn by the rig, whose model also decides how it moves (see {@link RigGameplay}): its step height
- * comes from its legs' reach bones, and its turning speed from {@code max_turn} in its tuning file.
- *
- * <p>Turning is capped on the body and on the yaw every goal and the move control set, so a big creature
- * swings round slowly wherever the turn comes from: walking a path, circling, or standing. While walking
- * it also slows down until it faces where it is going, so a slow turner makes a wide, tidy arc rather
- * than orbiting the point it is trying to reach. The rig sees the slow turn and plays its turn animation.
- *
- * <p>It can also be set to an action, any animation in its model that isn't a movement one: the rig
- * plays it over everything else until it is cleared. The action is sent to clients and saved with the mob.
+ * A mob drawn by the rig, whose model sets its step height (reach bones) and turn rate (max_turn), capped
+ * from every source so a big creature turns slowly and walks wide arcs. It can play an action animation over
+ * everything until cleared, synced and saved.
  */
 public abstract class RiggedMob extends PathfinderMob implements RigActor {
 

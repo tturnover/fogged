@@ -10,12 +10,8 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Single source of truth for every standalone item in the mod.
- *
- * <p>{@link BlockItem}s for blocks are registered automatically by {@link ModBlocks}; they live in
- * the same {@link #ITEMS} register so the data generators see them too. Declare a plain item with
- * one line via {@link #register} and the generators emit the item model (a simple
- * {@code item/generated} model) and lang entry for it.
+ * Every standalone item, each declared by one register call; block items come from ModBlocks into the same
+ * ITEMS, and datagen emits models and lang.
  */
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Fogged.MODID);

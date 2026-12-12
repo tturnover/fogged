@@ -39,20 +39,9 @@ import net.neoforged.neoforge.items.IItemHandler;
 import com.fogged.registry.ModTags;
 
 /**
- * The fire-burning <em>devices</em> half of the under-fog scour ({@link FogScour}): whatever
- * {@link Config#SNUFFED_DEVICES} lists is unlit, its burn timer zeroed and its fuel ejected. Taking the
- * fuel is the part that makes it stick -- a device left holding any just relights between sweeps.
- *
- * <p>Cold Sweat's own burners are in that tag too, as optional entries: with the mod absent they name
- * nothing, and with it there they are snuffed like any other device.
- *
- * <p>Only vanilla furnaces are touched through real types; everything else is reached by name through
- * reflection, so the mods owning them stay optional.
- *
- * <p>This breaks Power of Ten rule 8 (no reflection) on purpose, decided 2026-12-12: the list is a config
- * any pack can extend with any mod's device, and a device is snuffed by the burn-time and signal setters
- * it has, whatever mod it comes from. Naming each mod's classes instead would snuff only the mods fogged
- * knows. The reflection stays in {@link #zeroInt} and {@link #method}, cached per class.
+ * Snuffs SNUFFED_DEVICES under the murk: unlit, burn timer zeroed and fuel ejected, so it can't relight
+ * between sweeps. Breaks Power of Ten rule 8 on purpose (decided 2026-12-12): the list takes any mod's
+ * device, reached by name and cached per class in zeroInt and method.
  */
 public final class FogSnuff {
     private FogSnuff() {}

@@ -32,10 +32,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
- * Draws the parts of a worn fog walker the vanilla armor layer does not: the helmet (on the head, or hung
- * at the side when another helmet is worn), the canister on the chest, and the filter in it, in the
- * fitted block's own texture, going toward the murk's colour as it fills (as an intake's does). The
- * plain chestplate under them is the vanilla layer's, from the same texture. See {@link FogWalkerModels}.
+ * Draws what the vanilla armour layer doesn't: the helmet (on the head or hung at the side), the canister,
+ * and the filter tinted toward murk as it fills. See FogWalkerModels.
  */
 public class FogWalkerLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
 

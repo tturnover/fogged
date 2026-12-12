@@ -54,8 +54,8 @@ uniform int EntityHoleCount;    // number of active entity dissolve discs (0..MA
 // Packed 4 floats per entity: camera-relative centre X, Z, horizontal radius (blocks), vertical gap to
 // the plane (blocks; 0 while the hitbox straddles it). Sized MAX_ENTITY_HOLES * 4 (see the renderer).
 uniform float EntityHoles[128];
-// Distant Horizons (see fogged_lod.glsl). FarInner > 0 means this draw is the far pass: the same surface
-// drawn into DH's buffers from that distance out. LodStart is where LODs can begin.
+// Distant Horizons (fogged_lod.glsl): FarInner > 0 marks the far pass drawn into DH's buffers; LodStart is
+// where LODs begin.
 uniform float LodActive;
 uniform float LodStart;
 uniform float LodClearDepth;
@@ -74,12 +74,8 @@ in vec3 relPos;
 
 out vec4 fragColor;
 
-// --- shader-side 3D value noise (fogged_fbm3 etc., shared with fog_vapor.fsh -- see fogged_noise.glsl).
-// TILEABLE: the spatial lattice (xy) wraps at a world-space period so the field repeats seamlessly.
-// That period is made equal to the renderer's NOISE_ANCHOR, so when the anchor tile flips as the camera
-// moves the pattern is identical across the jump -- no seam at ANY distance. The z axis is time
-// (unwrapped), so it still boils forward in place. Octaves are NOT rotated here: a rotated lattice does
-// not tile on the world axes, so seamlessness requires dropping it. ---
+// Tileable 3D value noise (fogged_noise.glsl): the lattice wraps at NOISE_ANCHOR so the anchor's flips leave
+// no seam, z is unwrapped time, and octaves aren't rotated, which would break the tiling.
 const float NOISE_PERIOD_BLOCKS = 4096.0; // MUST equal FogPlaneRenderer.NOISE_ANCHOR for a seamless wrap -- see Config.java's mirrored-constants comment
 #moj_import <fogged:fogged_noise.glsl>
 #moj_import <fogged:fogged_field.glsl>
@@ -212,10 +208,8 @@ void main() {
     vec3 lodPos;
     bool lod = FarInner > 0.0 && fogged_lodAt(lodPos);
 
-    // No surface where a sealed room's air runs up through it: that column holds no murk. Whole block
-    // columns, so the cut keeps to the block grid. Nor in a ship room's air -- the open surface, and
-    // every surface under it too (a room's, a pocket's, a well's floor), since a ship can float down
-    // to any of them. Not a ship room's own surface (2): that is the air's line, drawn in it.
+    // No surface over room air running up through it, nor anywhere in a ship room's air (a ship can float
+    // down to any surface); a ship room's own surface (2) is that air's line.
     bool shipRoomSurface = LocalSurface > 1.5 && LocalSurface < 2.5;
     if (fogged_columnDepth(worldXZ) > 0.0 || !shipRoomSurface && (fogged_shipAirUnderSurface(relPos, relPos.y)
             || inShipPeel())) {
@@ -256,12 +250,9 @@ void main() {
             wl = vec3(localEdgeDist(f, int(vertexColor.a * 255.0 + 0.5)) / WaterlineMaxDist, 1.0, 1.0);
         }
         if (vertexColor.b < 0.5) {
-            // The foam map was taken at this surface's height over each column (WaterlineMap,
-            // MurkSurfaces): it rings what crosses it, and dithers the edge, as the open surface's.
-            // A ship room's is read at the middle of this pixel on the ship's grid, so the map's foam
-            // pixelates on the ship's blocks, turned with it. A well's floor (3) is on the world's grid,
-            // as the open surface: ShipLocal is not set for it, and holds whatever the last ship room
-            // left there -- or nothing, which put its foam on a grid that moved with the camera.
+            // The foam map was taken at this surface's height, so it rings and dithers as on the open
+            // surface; a ship room's is read on the ship's grid, a well floor's (3) on the world's, as
+            // ShipLocal isn't set for it.
             vec2 at = worldXZ;
             if (LocalSurface < 2.5) {
                 vec3 lp = (ShipLocal * vec4(relPos, 1.0)).xyz;
@@ -302,13 +293,9 @@ void main() {
     float lum = ceil(t * 2.0) / 4.0;
     lum *= FoamColor.a; // same foam strength the edge foam uses
     if (LocalSurface > 1.5 && vertexColor.b > 0.5) {
-        // A standing side of a ship room's surface, where it steps down (FogPlaneRenderer.shipSides):
-        // the fog pouring over the step (fogged_flow.glsl), its lines brightest at the top, where it
-        // comes over, and fading into the plane's colour down it. noiseXZ is across it and up it here
-        // (fog_plane.vsh); vertexColor.g how far down it, 0 at the top.
-        // Between the lines it shades from the plane above's pixel at its top edge to the plane below's
-        // at its foot, so it meets each without a seam: the spots, the same on both (they are read
-        // over the ground), and below the foam the plane at the foot rings its wall with, a pixel off it.
+        // A standing side where a ship room's surface steps down: the pour (fogged_flow.glsl), brightest at
+        // the top and fading down; vertexColor.g is how far down. Between lines it shades from the upper
+        // plane's pixel to the lower's, so it meets both seamlessly.
         float down = vertexColor.g;
         float spot = ceil(smoothstep(0.45, 0.70, fogged_fields(fogged_pixelSnap(localXZ), WispScale).g) * 2.0) / 4.0;
         float footEdge = fogged_foamEdge(vec3(0.5 / FoamPixelsPerBlock / WaterlineMaxDist, 1.0, 1.0));
@@ -317,10 +304,8 @@ void main() {
         // A well's side up to the open surface (alpha 1) meets it where it rings the hole: foam at the top too.
         float head = LocalSurface > 2.5 && vertexColor.a > 0.5 ? foot : spot;
         float between = mix(head, foot, down);
-        // A line leaves the top bright, where the fog comes over, and lands on the foot's own colour.
-        // A well's sides stand on the world's grid, and noiseXZ is across and up them. A ship's are turned
-        // with the ship: their lines go by its own grid -- where along its line the side starts and its
-        // row, over half the blue (ShipRooms.sideCode), and the place across and down it in red and green.
+        // A line leaves the top bright and lands on the foot's colour; a well's sides are on the world's
+        // grid, a ship's on its own (ShipRooms.sideCode packs the row and place).
         vec2 q = noiseXZ;
         if (LocalSurface < 2.5) {
             int code = int(vertexColor.b * 255.0 + 0.5) - 128;
@@ -340,8 +325,8 @@ void main() {
     // opaque, so a heavily darkened base showed as a dark disc around the player (no fog there).
     vec3 planarFog = color.rgb * 0.92;
 
-    // Foam: distance-to-edge gradient, stair-stepped into FOAM_STEPS chunky bands. Follows the
-    // contour of every block/entity. f = whichever is stronger, the edge foam or the surface spot.
+    // Foam stepped into FOAM_STEPS bands along every block's and entity's contour; f is the stronger of edge
+    // foam and surface spot.
     float foam = edge * edge * (3.0 - 2.0 * edge);
     foam = ceil(foam * FOAM_STEPS) / FOAM_STEPS;
     foam *= FoamColor.a;
@@ -362,18 +347,13 @@ void main() {
     // (the fragment is already that colour there) while the near footprint keeps the config alpha.
     outColor.a = max(outColor.a, fogA);
 
-    // Fade the far rim by the larger of the HORIZONTAL radius and the VERTICAL drop to the surface.
-    // Horizontal keeps the murk disc at full radius no matter the camera height (a pure 3D distance
-    // shrank it as the player climbed); the vertical term then fades the whole plane once the camera
-    // is farther above the surface than it can see. On the dry side the range starts past the last
-    // visible terrain, where the scene fog has already taken the plane to the backdrop colour.
-    // With LODs below there is no void to fade over and the surface carries on: only the radius counts.
+    // Fades the rim by the larger of horizontal radius and vertical drop, so the disc keeps its radius
+    // however high the camera climbs; on the dry side it starts where the scene fog already reached the
+    // backdrop. With LODs below only the radius counts.
     float fade = 1.0 - smoothstep(PlaneFadeStart, PlaneFadeEnd, max(length(relPos.xz), abs(relPos.y) * (1.0 - LodActive)));
 
-    // Entity dissolve discs: a soft hole opened around every entity near the plane, sized by its
-    // hitbox, so a crossing mob/player isn't hard-cut by the depth-writing plane -- it pokes through
-    // a soft hole instead. Each disc fades out radially past its hitbox radius and vertically as the
-    // entity separates from the plane (ENTITY_HOLE_HEIGHT). Constant loop bound for GLSL 150.
+    // A soft hole round each entity near the plane, sized by its hitbox and closing as it leaves the plane
+    // over ENTITY_HOLE_HEIGHT; constant loop bound for GLSL 150.
     const float ENTITY_HOLE_HEIGHT = 1.0; // vertical gap past the hitbox over which a disc closes
     float entityHole = 0.0;
     for (int i = 0; i < 32; i++) {
@@ -409,15 +389,8 @@ void main() {
         return;
     }
 
-    // Everything softened is a Bayer discard, never alpha, in this one depth-writing draw -- as the
-    // shader-pack path has it. A surviving pixel is solid and writes depth, so what is behind it
-    // stays hidden; a dropped one shows whatever is behind, and whatever is drawn later there. That
-    // is what makes a dissolve INTO water read right: the water pass comes after the plane, and
-    // against an alpha-softened plane that wrote no depth it simply painted itself over the fade
-    // and the foam, a bright pit where the surface should thin into it. Dithered, the plane's
-    // surviving pixels hide the water behind them and the dropped ones let it through, and the two
-    // interleave into the fade. Alpha was tried for the smoother ramp it gives over a wide terrain
-    // gradient; the pixel size is config (ditherPixelSize) for anyone who finds the grain too fine.
+    // Everything softened is a Bayer discard in this one depth-writing draw, never alpha, so water drawn
+    // after the plane interleaves with its fade instead of painting over it. ditherPixelSize sets the grain.
     if (opacity < fogged_bayer(gl_FragCoord.xy, DitherPixelSize)) {
         discard;
     }

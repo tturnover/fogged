@@ -21,33 +21,9 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 
 /**
- * One murk conversion as a datapack file, so that a mod or a pack can ship what the murk turns its
- * blocks into instead of asking a player to type it into the config:
- *
- * <pre>{@code
- * data/<namespace>/recipe/<name>.json
- * {
- *   "type": "fogged:murk_transform",
- *   "from": ["minecraft:copper_block", "#minecraft:copper_ores"],
- *   "count": 1,
- *   "to": "minecraft:oxidized_copper",
- *   "result_count": 1,
- *   "depth": 0,
- *   "silent": false
- * }
- * }</pre>
- *
- * <p>The fields are the config line's, under names a JSON file can carry: {@code from} takes ids,
- * {@code #tags} and {@code *} globs and may name several at once; {@code to} is one id, a block to put
- * in its place or a non-block item to break it into; {@code count} and {@code result_count} are about
- * dropped stacks; {@code depth} is how far under the surface it has to be; {@code silent} keeps it out
- * of JEI. {@link com.fogged.murk.ScourRules} reads it through {@link #toEntry()}, which writes the recipe
- * back out as that same config line -- one parser for both sources, so a datapack entry cannot behave
- * differently from a configured one.
- *
- * <p>Nothing here is craftable: the murk is not a workbench, and the recipe exists for what a recipe
- * carries (a datapack file that reloads, reaches every client and is read by JEI) rather than for what
- * it makes. So {@link #matches} is never true and the recipe never appears in the recipe book.
+ * One murk conversion as a datapack recipe with the config line's fields (from, count, to, result_count,
+ * depth, silent), read through toEntry as that same line, so the two can't differ. Never craftable; it is a
+ * recipe only to reload, reach clients and show in JEI.
  */
 public record MurkTransformRecipe(List<String> from, int count, String to, int resultCount,
                                   int depth, boolean silent) implements Recipe<RecipeInput> {

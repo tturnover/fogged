@@ -9,10 +9,8 @@ import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 /**
- * Emits {@code assets/fogged/models/item/<name>.json} for every standalone item. {@link BlockItem}s
- * are skipped here — their item model is produced by {@link ModBlockStateProvider} via
- * {@code simpleBlockWithItem}. Plain items get an {@code item/generated} model textured at
- * {@code assets/fogged/textures/item/<name>.png}.
+ * Item models for standalone items (item/generated from textures/item/<name>.png); block items get theirs
+ * from ModBlockStateProvider.
  */
 public class ModItemModelProvider extends ItemModelProvider {
     public ModItemModelProvider(PackOutput output, ExistingFileHelper exFileHelper) {

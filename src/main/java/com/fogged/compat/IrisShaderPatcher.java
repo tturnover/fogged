@@ -16,17 +16,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 
 /**
- * Splices this mod's fragment code into a shader pack's gbuffers program as Iris compiles it (called
- * from the ShaderCreator mixin), so the murk can be drawn through the pack -- see IrisCompatibility
- * for why, and fogged_iris.glsl for what goes in.
- *
- * <p>Only the two programs this mod draws with are touched: the pack's replacements for vanilla's
- * position_tex_color (the plane) and position_color (the vapour), by the names Iris gives them. The
- * source arriving here has already been through Iris' own transform, so it is plain modern GLSL with
- * exactly one {@code void main()}: the helpers go in front of it, the one call at the top of it.
- * The call is a no-op until a draw sets {@code fogged_Mode}, so every other draw through the same
- * program is untouched. A pack that never declared the Iris uniforms the code reconstructs positions
- * from gets them declared here; Iris fills whatever a program declares.
+ * Splices fogged_iris.glsl into a pack's replacements for position_tex_color and position_color as Iris
+ * compiles them, helpers before main and one call at its top. The call does nothing until a draw sets
+ * fogged_Mode; missing Iris uniforms get declared.
  */
 public final class IrisShaderPatcher {
 

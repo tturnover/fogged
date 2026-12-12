@@ -41,11 +41,8 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 
 /**
- * Shades a polluted filter set down as a block toward the grime colour, as worn as it is, the way a
- * filter in an intake is shaded (AirIntakeRenderer): the block is drawn again over itself, its own
- * model, lighting and shading, every texel multiplied toward the murk's colour. Pulled just in front
- * of the block by polygon offset, so the copy covers it at any distance without being any bigger.
- * Which blocks are filters and how worn comes from the server ({@link FilterPollution.PlacedTint}).
+ * Tints a placed polluted filter toward grime by its wear, by drawing the block again over itself pulled
+ * forward by polygon offset. Which blocks and how worn come from FilterPollution.PlacedTint.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class PlacedFilterRenderer {

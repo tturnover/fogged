@@ -1,12 +1,7 @@
-// The sealed rooms on Sable ships about the camera (ShipRooms): whether a camera-relative point lies in
-// one's air. Each room has a 64-block square of Sampler6, a texel per column of its ship's plot holding
-// the lowest (r) and highest (g) block of air in it, offset by one so 0 is "none"; and a matrix in
-// ShipMats taking a camera-relative point into that square, in the ship's own frame. Needs Sampler6,
-// ShipCount and ShipMats (float[64]) declared by the includer.
-//
-// The block just over a column's highest air counts as well: the air stops under the murk's surface,
-// while the surface itself runs through the block above.
-// A camera-relative point, in ship room i's square: blocks from the square's corner, in the ship's frame.
+// Whether a camera-relative point lies in a ship room's air: each room's 64-block square of Sampler6 holds
+// per column its lowest and highest air block (offset by one), and ShipMats takes a point into it. The block
+// over a column's highest air counts too, as the surface runs through it; the includer declares Sampler6,
+// ShipCount and ShipMats.
 vec3 fogged_shipPoint(int i, vec3 rel) {
     int b = i * 16;
     mat4 m = mat4(ShipMats[b], ShipMats[b + 1], ShipMats[b + 2], ShipMats[b + 3],

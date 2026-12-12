@@ -23,35 +23,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /**
- * Circles the nearest player, for a mob carrying a circle tag in its {@code Tags} list (set when
- * summoning, or with {@code /tag}). One tag says it all: {@code fogged.circle}, then {@code _l} or
- * {@code _r} for the direction, {@code _f} to face the player, {@code _run} to go at a run,
- * {@code _jump} to hop as it goes and {@code _stay} to stay in place. {@code /fogged animTest} sets all of
- * this from chat ({@link AnimTestControl}).
- *
- * <pre>
- * /summon fogged:plodder ~ ~ ~ {Tags:["fogged.circle_l_f"]}
- * </pre>
- *
- * <ul>
- * <li>Without {@code _f} it walks the circle facing where it goes. It steers rather than pathfinds,
- * turning at a limited rate along the circle and easing back onto it when it drifts, so it moves in one
- * smooth curve; only when the way ahead is blocked or unsafe does it pathfind a stretch round it.
- * <li>With {@code _f} it keeps its face on the player and steps sideways, closing in or backing off
- * to hold the distance.
- * <li>{@code _l} / {@code _r}: which way it goes, as the mob sees it while facing the player (right is
- * counter-clockwise seen from above). Without either, each mob picks one of its own and keeps it, and a
- * walker that can't get round something turns back the other way.
- * </ul>
- *
- * <p>While the player holds a stick, it stops circling and holds where it stands relative to them:
- * the player steps left, it steps left. A facing mob keeps looking at them meanwhile. Put the stick
- * away and it circles on from where it is.
- *
- * <p>The tags are saved with the mob. Every pathfinding mob gets the goal when it joins a level and it
- * only ever starts for a tagged one, so {@code /tag @e[...] add ...} switches a mob that is already out.
- * It sits at priority {@value #PRIORITY}: above wandering and idle looking, below the attack goals most
- * hostile mobs register, so a mob with a target still goes for it.
+ * Circles the nearest player for a mob tagged fogged.circle with _l/_r direction, _f facing, _run, _jump and
+ * _stay, steering a smooth curve and pathfinding only round blocks; a held stick makes it hold its place
+ * relative to the player. Every pathfinding mob gets it at PRIORITY, below attack goals, starting only when
+ * tagged, so /tag switches mobs already out.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class CirclePlayerGoal extends Goal {

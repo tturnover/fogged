@@ -12,11 +12,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * Test creature for the rig: four long legs and a box of a body that wanders about. It exists to show
- * the ground fit working (summon it with {@code /summon fogged:plodder}) and has no natural spawns.
- *
- * <p>Its step height is a whole block, and its rig takes that as the furthest a foot reaches up or down,
- * so it never steps onto something its legs couldn't.
+ * Rig test creature, four long legs and a box body, to show the ground fit; no natural spawns. Its step
+ * height is a block, the furthest its feet reach.
  */
 public class Plodder extends RiggedMob {
 

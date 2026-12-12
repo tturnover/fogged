@@ -9,9 +9,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The air intake's shape: four stepped boxes following its model, as Create steps its shapes. GENERATED
- * from the intake models (voxelized at a pixel, then each quarter of the height boxed) -- regenerate rather
- * than edit. The block it feeds (a compressor, a duct) seals the way through, not this.
+ * The intake's shape, four stepped boxes generated from its models: regenerate, don't edit. The block it
+ * feeds seals the way through.
  */
 public final class AirIntakeShapes {
 

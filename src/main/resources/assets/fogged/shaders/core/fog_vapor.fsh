@@ -45,8 +45,7 @@ uniform float PlaneFadeEnd;     // distance at which it is fully gone
 uniform mat4 ProjMat;           // reused to linearise depth for the soft-occlusion fade
 uniform vec2 ScreenSize;        // framebuffer size in pixels, to map gl_FragCoord into the depth sampler
 uniform float DepthValid;       // 0 if the scene-depth snapshot is unavailable/disabled this frame (see SceneDepth)
-// Distant Horizons. LodActive means the mist is measured by plain distance, which is where LODs begin.
-// FarFadeIn is set on the far pass only: the distances over which that copy of the mist fades in.
+// Distant Horizons: LodActive measures the mist by plain distance; FarFadeIn is set on the far pass only.
 uniform float LodActive;
 uniform vec2 FarFadeIn;
 
@@ -63,10 +62,8 @@ const float WISP_STEPS = 4.0; // alpha quantised into this many chunky bands
 // vapour never fades against the surface it rides on.
 #moj_import <fogged:fogged_occlusion.glsl>
 
-// --- world-space 3D value-noise fbm (fogged_fbm3 etc., shared with fog_plane.fsh -- see
-// fogged_noise.glsl). TILEABLE: the spatial lattice (xy) wraps at a world period equal to the
-// renderer's NOISE_ANCHOR, so the field is identical across the anchor tile flip -> no seam at any
-// distance. z is time (unwrapped); no octave rotation (a rotated lattice would not tile). ---
+// Tileable 3D value noise (fogged_noise.glsl): the lattice wraps at NOISE_ANCHOR so the anchor's flips leave
+// no seam, z is unwrapped time, and octaves aren't rotated, which would break the tiling.
 const float NOISE_PERIOD_BLOCKS = 4096.0; // MUST equal FogPlaneRenderer.NOISE_ANCHOR for a seamless wrap -- see Config.java's mirrored-constants comment
 #moj_import <fogged:fogged_noise.glsl>
 #moj_import <fogged:fogged_field.glsl>
@@ -177,10 +174,8 @@ void main() {
     }
     vec3 tint = VaporColor * ColorModulator.rgb;
 
-    // Pixel-snap the world position (== the plane's foam resolution); the pattern does NOT translate.
-    // It only reshapes in place (see fogged_vaporField), so it boils without sliding. This single
-    // field drives both the terrace coverage and the surface texture -- one texel fetch from the baked
-    // field (NoiseField) wherever it reaches, evaluated in place beyond.
+    // Snapped to the plane's foam pixels; the field reshapes in place, never translating, and one baked fetch
+    // drives both terrace coverage and texture.
     vec2 q = floor(gridXZ * PixelsPerBlock) / PixelsPerBlock;
     float nval = fogged_fields(q, WispScale).r;
 
@@ -189,15 +184,9 @@ void main() {
     // the equally-spaced planes nests them into noise-shaped steps at the pixel grid.
     float cov = smoothstep(stepThreshold, stepThreshold + 0.12, nval);
     if (vertexColor.g > 0.5 && vertexColor.g < 0.7) {
-        // A sheet standing off the side of a ship room's surface (FogVapor.roomSheets): the fog pouring
-        // down over the step, as the side itself draws it (fogged_flow.glsl), thicker at the top where
-        // it comes over and thinning down it. blockUV.y: how far down it, 0 at the top. Each sheet a
-        // little behind the one in front, so the lines do not stack into one.
-        // On the same lines as the side (worldXZ is across it and up it here), each sheet's a few
-        // pixels along from the one in front, so they do not stack into one.
-        // A well's sheet (0.65) on the world's grid; a ship's (0.6) on the ship's own, its place on it in
-        // the UV: its row times 64 and where along its line it is, then down from its block's top
-        // (FogVapor.roomSheets, ShipRooms.sideAlong).
+        // A sheet standing off a ship room's step: the pour as the side draws it, thinning down (blockUV.y),
+        // each sheet a few pixels along from the one in front so lines don't stack. A well's sheet (0.65) is
+        // on the world's grid, a ship's (0.6) on its own via the UV.
         float down = blockUV.y;
         vec2 at = gridXZ;
         if (vertexColor.g < 0.625) {
@@ -236,12 +225,8 @@ void main() {
         a *= smoothstep(FarFadeIn.x, FarFadeIn.y, length(relPos));
     }
 
-    // Thin out over foam. Mist and foam are both "the surface is disturbed here", and stacking them
-    // buries the foam's shape under a wash of grey exactly where it is most worth seeing -- against
-    // the blocks and entities breaking through. Read from the same map through the same helper the
-    // surface uses, so the two agree on where the ring is to the pixel.
-    // The map is taken at whichever surface stands over each column (MurkSurfaces), so every sheet lying
-    // over one thins and dissolves as the open surface's does; one standing off a side has no column.
+    // Thins over foam, so mist doesn't bury the ring where it matters most, read through the same helper the
+    // surface uses so they agree to the pixel. A sheet standing off a side has no column and is skipped.
     if (!(vertexColor.g > 0.5 && vertexColor.g < 0.7)) {
         // A ship room's lying sheet reads the map at the middle of its pixel on the ship's grid, and
         // waves the ring on that grid, as the plane under it does (fog_plane.fsh, LocalSurface 2) -- or

@@ -17,11 +17,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 /**
- * The world's own {@link MurkZone}s: rare craters and gorges where the murk stands lower or not at all
- * ({@link Config#CLEARINGS}). The world is cut into square cells of {@link Config#CLEARING_SPACING}; each
- * holds at most one clearing, kept inside it, decided by the world's seed and the cell alone. So a
- * clearing is there before anyone comes near, nothing about it is saved, and nothing is sent but one
- * number per dimension ({@link #salt}): a hash of the seed, so the seed itself never leaves the server.
+ * The world's own MurkZones, rare craters and gorges: one at most per CLEARING_SPACING cell, decided by seed
+ * and cell alone. Nothing is saved and only a hash of the seed (salt) is sent.
  */
 public final class Clearings {
 

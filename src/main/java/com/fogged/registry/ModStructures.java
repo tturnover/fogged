@@ -12,9 +12,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Structure types. The only one is {@code karst_marker}, which builds nothing -- it marks where
- * {@code KarstPillarsFeature} raises its towers so {@code /locate} can find them. See
- * {@link KarstMarkerStructure}.
+ * Structure types: only karst_marker, which builds nothing and marks the towers for /locate.
  */
 public final class ModStructures {
     public static final DeferredRegister<StructureType<?>> STRUCTURE_TYPES =

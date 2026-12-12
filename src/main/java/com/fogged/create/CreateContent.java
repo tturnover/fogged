@@ -26,12 +26,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * What Fogged adds with Create installed: the kinetic air compressor, made with a wrench on an air
- * compressor's side (see {@link KineticAirCompressorBlock#fitShaft}). Kept in registers of its own,
- * registered from {@link Fogged} only when Create is loaded, so without Create no class here is ever
- * loaded and nothing names Create's. The block has no item -- it only ever comes from a compressor --
- * and its blockstate, models and loot are hand-written under resources: data generation runs without
- * Create.
+ * Fogged's Create content, the kinetic air compressor, in its own registers registered only with Create
+ * loaded. Its blockstate, models and loot are hand-written, as datagen runs without Create.
  */
 public final class CreateContent {
 
