@@ -285,7 +285,7 @@
   "fogged.tooltip.filter.behaviour2": "Одразу виходить _чистим_. _Воду_ повертає назад.",
   "fogged.tooltip.filter.condition1": "Коли мокне у воді",
   "fogged.tooltip.filter.condition2": "Коли змішаний з водою (Create)",
-  "fogged.tooltip.filter.polluted": "Каламуті: %s/%s блоків",
+  "fogged.tooltip.filter.polluted": "Каламуті: %s/%s",
   "fogged.tooltip.filter.summary": "_Фільтр_, що тримає _каламуть_. Виперіть його, і він знову _очиститься_.",
   "fogged.tooltip.fog_detector.behaviour1": "Дає _сигнал редстоуну_, тим сильніший, що _глибше_ він стоїть.",
   "fogged.tooltip.fog_detector.behaviour2": "_Нарощує_ колону вище.",
