@@ -83,6 +83,7 @@ public final class IrisShaderPatcher {
     // Compile the source as a throwaway fragment shader and return the info log on failure, null on
     // success. On the render thread, as Iris' own compile is.
     private static String compileError(String source) {
+        assert source != null && !source.isEmpty() : "compile of no source";
         int shader = GlStateManager.glCreateShader(GL20.GL_FRAGMENT_SHADER);
         try {
             GlStateManager.glShaderSource(shader, java.util.List.of(source));

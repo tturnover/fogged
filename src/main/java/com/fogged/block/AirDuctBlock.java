@@ -224,6 +224,8 @@ public final class AirDuctBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        assert state != null : "shape of no state";
+        assert state.getBlock() == this : "a duct shape for another block";
         return OUTLINES.computeIfAbsent(state, s -> {
             VoxelShape shape = BORE;
             for (Direction d : Direction.values()) {
@@ -249,6 +251,8 @@ public final class AirDuctBlock extends Block {
      * direction; empty when start is no joined duct. Every duct walked goes into walked.
      */
     public static List<AirFill.Seed> ends(Level level, BlockPos start, Direction from, Set<BlockPos> walked) {
+        assert level != null && start != null && from != null : "duct walk without a start";
+        assert walked != null : "duct walk without a walked set";
         List<AirFill.Seed> out = new ArrayList<>();
         List<BlockPos> network = network(level, start, from);
         for (BlockPos at : network) {
@@ -272,6 +276,7 @@ public final class AirDuctBlock extends Block {
      * fewest, by the shortest way). Every duct cell walked is added to {@code walked}.
      */
     public static Map<BlockPos, Integer> intakes(Level level, BlockPos start, Direction from, Set<BlockPos> walked) {
+        assert level != null && start != null && from != null && walked != null : "duct walk without a start";
         Map<BlockPos, Integer> out = new java.util.LinkedHashMap<>();
         Map<BlockPos, Integer> depth = new HashMap<>();
         List<BlockPos> network = network(level, start, from, depth);

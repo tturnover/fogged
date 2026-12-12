@@ -81,6 +81,7 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
 
         @Override
         public int filter(int want) {
+            assert want >= 0 : "negative filter want";
             double each = Config.COMPRESSOR_FILTER_FE.get();
             if (each <= 0.0) {
                 return want;

@@ -203,6 +203,8 @@ public final class AirCompressorCore {
 
     /** Run from the host's server tick. */
     public void serverTick() {
+        assert level() instanceof ServerLevel : "server tick off the server";
+        assert host != null : "core without its block entity";
         ServerLevel level = (ServerLevel) level();
         Direction facing = facing();
         List<BlockPos> members = members();
@@ -255,6 +257,8 @@ public final class AirCompressorCore {
     // The room its air goes into: the one it last found, rechecked now and then (a door may have shut
     // between them), or measured afresh from its seeds when it has none.
     private AirBody currentBody(ServerLevel level, long t, boolean canPump) {
+        assert level != null : "body without a level";
+        assert bodyId >= 0 : "body id " + bodyId;
         AirBody body = bodyId == 0 ? null : AirPockets.byId(level, bodyId);
         if (body != null && t % RECHECK_INTERVAL == Math.floorMod(pos().asLong(), RECHECK_INTERVAL)) {
             body = null;
@@ -343,6 +347,8 @@ public final class AirCompressorCore {
     // Where this unit's air comes out: out of each outlet face -- or, where an air duct is set on it, out
     // of the duct network's open ends instead (AirDuctBlock.ends), the ducts walked going to `ducts`.
     private List<AirFill.Seed> computeSeeds(Level level, List<BlockPos> members, Direction facing, Set<BlockPos> ducts) {
+        assert level != null && members != null && facing != null : "seeds without a unit";
+        assert ducts != null : "seeds without a walked set";
         List<AirFill.Seed> seeds = new ArrayList<>(members.size());
         for (BlockPos m : members) {
             BlockPos out = m.relative(facing);
@@ -390,6 +396,8 @@ public final class AirCompressorCore {
 
     // The average pollution, 0..1, of the filters fitted to the intakes; 0 with none fitted.
     private double averagePollution(Level level) {
+        assert level != null : "pollution without a level";
+        assert intakes == null || intakes.size() < 4096 : "intake count " + intakes.size();
         double sum = 0.0;
         int n = 0;
         for (BlockPos in : roomIntakes()) {
@@ -448,6 +456,8 @@ public final class AirCompressorCore {
 
     /** How many of its intake filters are clogged. */
     public int cloggedFilters() {
+        assert host != null : "core without its block entity";
+        assert intakes == null || intakes.size() < 4096 : "intake count " + intakes.size();
         Level level = level();
         int n = 0;
         if (level != null) {
@@ -574,6 +584,8 @@ public final class AirCompressorCore {
     // The intakes feeding the unit: one set right behind a member, feeding it, or one feeding a duct
     // network that runs from a member's back.
     private void findIntakes(Level level, List<BlockPos> members, Direction facing) {
+        assert level != null && members != null && facing != null : "intakes without a unit";
+        assert !members.isEmpty() : "a unit of no blocks";
         java.util.Map<BlockPos, Integer> found = new java.util.LinkedHashMap<>();
         Set<BlockPos> ducts = new HashSet<>();
         for (BlockPos m : members) {
@@ -654,6 +666,7 @@ public final class AirCompressorCore {
 
     // A speck in from -> to, starting somewhere in the `from` cell and drifting toward `to`.
     private static void flowSpeck(ServerLevel level, long from, long to, double speed) {
+        assert level != null && speed >= 0.0 : "speck without a level, speed " + speed;
         if (from == Long.MIN_VALUE) {
             return;
         }
@@ -712,6 +725,8 @@ public final class AirCompressorCore {
 
     /** Write what the client needs: whether it runs, and what the goggles read. */
     public void writeClient(CompoundTag tag) {
+        assert tag != null : "write into nothing";
+        assert power >= 0.0F : "negative power";
         tag.putFloat("Power", power);
         tag.putInt("State", state.ordinal());
         AirBody b = body();
@@ -740,6 +755,8 @@ public final class AirCompressorCore {
 
     /** Read what {@link #writeClient} wrote. */
     public void readClient(CompoundTag tag) {
+        assert tag != null : "read from nothing";
+        assert host != null : "core without its block entity";
         power = tag.getFloat("Power");
         shownState = tag.getInt("State");
         shownVolume = tag.getInt("Volume");
@@ -759,6 +776,8 @@ public final class AirCompressorCore {
      * full it is, what comes in, the filters. Client side.
      */
     public void goggleLines(List<net.minecraft.network.chat.Component> tooltip) {
+        assert tooltip != null : "goggles without a tooltip";
+        assert state != null : "core with no state";
         net.minecraft.ChatFormatting aqua = net.minecraft.ChatFormatting.AQUA;
         net.minecraft.ChatFormatting gold = net.minecraft.ChatFormatting.GOLD;
         net.minecraft.ChatFormatting red = net.minecraft.ChatFormatting.RED;

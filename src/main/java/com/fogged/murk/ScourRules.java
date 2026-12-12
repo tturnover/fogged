@@ -221,6 +221,8 @@ public final class ScourRules {
      * turned to dead coral would stand in water.
      */
     static BlockState carryOver(BlockState from, BlockState to) {
+        assert from != null && to != null : "carry over between nothing";
+        assert to.getBlock() != null : "a state of no block";
         BlockState out = to;
         for (Property<?> property : from.getProperties()) {
             if (out.hasProperty(property)) {
@@ -296,6 +298,8 @@ public final class ScourRules {
     // Anything that grows, by what it is: the classes every plant of every mod ends up extending,
     // and the vanilla tags for the few that do not.
     private static boolean isPlant(BlockState state) {
+        assert state != null : "plant test of no state";
+        assert state.getBlock() != null : "a state of no block";
         Block block = state.getBlock();
         return block instanceof BushBlock            // flowers, saplings, grasses, crops, mushrooms, fungi, lily pads, sea grass
                 || block instanceof LeavesBlock
@@ -341,6 +345,8 @@ public final class ScourRules {
     // Rebuilt only when the lists themselves change: the config's (replaced wholesale on a reload) or
     // the datapacks' (replaced wholesale on theirs).
     private static void ensureRules() {
+        assert Config.SCOURED_BLOCKS.get() != null : "no scoured list";
+        assert Config.SCOURED_BLOCKS != null : "no scoured option";
         List<? extends String> scoured = Config.SCOURED_BLOCKS.get();
         if (scoured != cachedScoured) {
             cachedScoured = scoured;
@@ -360,6 +366,7 @@ public final class ScourRules {
     }
 
     private static void rebuildScoured(List<? extends String> raw) {
+        assert raw != null : "rebuild of no list";
         List<Pattern> patterns = new ArrayList<>();
         List<TagKey<Block>> tags = new ArrayList<>();
         for (String entry : raw) {
@@ -391,6 +398,8 @@ public final class ScourRules {
     }
 
     private static void rebuildTransforms(List<? extends String> raw) {
+        assert raw != null : "rebuild of no list";
+        assert raw.size() < 1 << 16 : "transform count " + raw.size();
         Built b = new Built();
         for (String entry : raw) {
             if (!RuleEntries.isSequence(entry)) {
@@ -418,6 +427,8 @@ public final class ScourRules {
     // One transforms entry, its sources sharing one rule and one JEI recipe. A block target replaces a
     // placed block, an item target breaks and drops it; a name that is both is a block, as "stone" means.
     private static void addTransform(Built b, String entry) {
+        assert b != null && entry != null : "add without a builder or entry";
+        assert !entry.isBlank() : "blank transform entry";
         RuleEntries.Transform parsed = RuleEntries.parseTransform(entry);
         if (parsed == null) {
             Fogged.LOGGER.warn("Fogged: ignoring malformed transforms entry \"{}\" -- expected "
@@ -482,6 +493,7 @@ public final class ScourRules {
     // Every registered block whose id matches one of these patterns. One walk of the registry per
     // config change, so the per-block test above is a map lookup.
     static Set<Block> matchingBlocks(List<Pattern> patterns) {
+        assert patterns != null : "match of no patterns";
         if (patterns.isEmpty()) {
             return Set.of();
         }

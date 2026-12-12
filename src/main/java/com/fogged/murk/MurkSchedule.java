@@ -128,6 +128,7 @@ public final class MurkSchedule {
     private static double[] schedHeights = new double[0];
 
     private static void ensureSchedule() {
+        assert Config.PLANE_HEIGHT_SCHEDULE != null : "no schedule option";
         List<? extends String> raw = synced(Config.PLANE_HEIGHT_SCHEDULE);
         if (raw == cachedScheduleRaw) {
             return;
@@ -151,6 +152,7 @@ public final class MurkSchedule {
 
     // Parses one "day=height" entry into {day, height}, or null if malformed.
     public static double[] parse(String entry) {
+        assert entry != null : "parse of no entry";
         int eq = entry.indexOf('=');
         if (eq < 0) {
             return null;

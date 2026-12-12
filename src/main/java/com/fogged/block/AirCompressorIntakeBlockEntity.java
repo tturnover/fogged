@@ -163,6 +163,7 @@ public class AirCompressorIntakeBlockEntity extends BlockEntity {
 
     /** Pollute the filter by {@code blocks} of murk cleaned out of the air; negative cleans it. */
     void wear(double blocks) {
+        assert blocks >= 0.0 && Double.isFinite(blocks) : "wear " + blocks;
         int capacity = capacity();
         if (capacity <= 0) {
             return;

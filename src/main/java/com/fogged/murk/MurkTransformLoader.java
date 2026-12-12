@@ -36,6 +36,8 @@ public final class MurkTransformLoader {
 
     @SubscribeEvent
     static void onAddReloadListener(AddReloadListenerEvent event) {
+        assert event != null : "no event";
+        assert event.getServerResources() != null : "reload without server resources";
         ReloadableServerResources resources = event.getServerResources();
         // Added after the vanilla listeners, so the recipe manager has finished rebuilding by the time
         // this runs -- there is nothing to prepare, only something to read once it has.
@@ -77,6 +79,8 @@ public final class MurkTransformLoader {
     }
 
     private static void apply(RecipeManager recipes) {
+        assert recipes != null : "apply without recipes";
+        assert recipes.getRecipes() != null : "recipe manager holds no list";
         List<String> entries = new ArrayList<>();
         for (RecipeHolder<MurkTransformRecipe> holder : recipes.getAllRecipesFor(ModRecipes.MURK_TRANSFORM.get())) {
             entries.add(holder.value().toEntry());

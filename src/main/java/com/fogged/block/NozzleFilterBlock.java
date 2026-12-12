@@ -70,6 +70,8 @@ public final class NozzleFilterBlock extends BaseEntityBlock {
     private static final Map<Direction, VoxelShape> SHAPES = buildShapes();
 
     private static Map<Direction, VoxelShape> buildShapes() {
+        assert Direction.values().length == 6 : "six directions";
+        assert FACING.getPossibleValues().size() == 6 : "a nozzle faces six ways";
         VoxelShape up = Shapes.or(Block.box(0, 0, 0, 16, 15, 16), Block.box(1, 15, 1, 15, 16, 15));
         VoxelShape north = rotateX(up); // x:90
         Map<Direction, VoxelShape> map = new EnumMap<>(Direction.class);

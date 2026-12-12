@@ -22,6 +22,7 @@ public class GoggledIntakeBlockEntity extends AirCompressorIntakeBlockEntity imp
 
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+        assert tooltip != null : "goggles without a tooltip";
         if (level == null) {
             return false;
         }

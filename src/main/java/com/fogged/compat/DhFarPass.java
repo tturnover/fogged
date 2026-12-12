@@ -121,6 +121,7 @@ public final class DhFarPass {
     private static final class BeforeRender extends DhApiBeforeRenderEvent {
         @Override
         public void beforeRender(DhApiCancelableEventParam<DhApiRenderParam> event) {
+            assert event != null : "no event";
             Minecraft mc = Minecraft.getInstance();
             try {
                 if (!running(mc) || !inMurk(mc, mc.gameRenderer.getMainCamera())) {
@@ -145,6 +146,8 @@ public final class DhFarPass {
     private static final class BeforeFog extends DhApiBeforeFogRenderEvent {
         @Override
         public void beforeRender(DhApiCancelableEventParam<EventParam> event) {
+            assert event != null : "no event";
+            assert RenderSystem.isOnRenderThread() : "DH pass off the render thread";
             Minecraft mc = Minecraft.getInstance();
             try {
                 if (running(mc) && overSurface(mc, mc.gameRenderer.getMainCamera())
@@ -211,6 +214,8 @@ public final class DhFarPass {
 
         // One state, reused: the far pass runs once a frame, on the render thread.
         static GlState enter(Matrix4f proj, Matrix4f view) {
+            assert proj != null && view != null : "enter without matrices";
+            assert RenderSystem.isOnRenderThread() : "GL state off the render thread";
             GlState g = STATE;
             g.vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             g.program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -233,6 +238,8 @@ public final class DhFarPass {
         }
 
         void leave() {
+            assert RenderSystem.isOnRenderThread() : "GL state off the render thread";
+            assert proj != null : "leave without the saved projection";
             Matrix4fStack mvStack = RenderSystem.getModelViewStack();
             mvStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
@@ -262,6 +269,7 @@ public final class DhFarPass {
      * vanilla fade skips alpha 0, so the quad stamps 0 there, or DH fades it into the LOD ocean as a disc.
      */
     public static boolean beginFadeMask(int mainDepthTexture) {
+        assert mainDepthTexture >= 0 : "depth texture " + mainDepthTexture;
         DhApiResult<Integer> color = DhApi.Delayed.renderProxy.getDhColorTextureGlId();
         if (!color.success || color.payload == null || color.payload <= 0 || mainDepthTexture == 0) {
             return false;
@@ -300,6 +308,8 @@ public final class DhFarPass {
     }
 
     private static void snapshotDepth(int w, int h) {
+        assert w > 0 && h > 0 : "depth " + w + "x" + h;
+        assert RenderSystem.isOnRenderThread() : "depth snapshot off the render thread";
         int source = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         if (depthTex == 0 || w != depthW || h != depthH) {
             allocateDepth(w, h);
@@ -314,6 +324,8 @@ public final class DhFarPass {
     }
 
     private static void allocateDepth(int w, int h) {
+        assert w > 0 && h > 0 : "depth " + w + "x" + h;
+        assert RenderSystem.isOnRenderThread() : "depth texture off the render thread";
         if (depthTex != 0) {
             GlStateManager._deleteTexture(depthTex);
             GlStateManager._glDeleteFramebuffers(depthFbo);
@@ -338,6 +350,7 @@ public final class DhFarPass {
     // Returns false when DH has no textures yet, in which case there is nothing for the fade to read
     // either, and LODs are left to draw this frame rather than cancelled over a texture we never saw.
     private static boolean clearLodTextures() {
+        assert RenderSystem.isOnRenderThread() : "LOD clear off the render thread";
         IDhApiRenderProxy proxy = DhApi.Delayed.renderProxy;
         DhApiResult<Integer> color = proxy.getDhColorTextureGlId();
         DhApiResult<Integer> depth = proxy.getDhDepthTextureGlId();

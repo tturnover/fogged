@@ -63,6 +63,7 @@ public final class BurntCompatibility {
 
     // Burnt's own extinguish; false without Burnt, or once it has failed.
     private static boolean extinguish(Level level, BlockPos pos) {
+        assert level != null && pos != null : "extinguish without a place";
         if (!BURNT || extinguishFailed) {
             return false;
         }
@@ -78,6 +79,7 @@ public final class BurntCompatibility {
 
     // Burnt Additions' soul-fire extinguish; false without it, or once it has failed.
     private static boolean soulExtinguish(Level level, BlockPos pos) {
+        assert level != null && pos != null : "extinguish without a place";
         if (!ADDITIONS || soulExtinguishFailed) {
             return false;
         }

@@ -53,6 +53,7 @@ public final class FogEscapeGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        assert mob != null : "goal without a mob";
         if (!drowning() || mob.tickCount < nextSearchTick) {
             return false;
         }
@@ -96,6 +97,7 @@ public final class FogEscapeGoal extends Goal {
     // Head straight for a shelter if the mob can actually path there; otherwise take a reachable step in
     // its direction, which is how vanilla's flee/follow goals cross ground they cannot path across whole.
     private boolean aimAt(Vec3 target) {
+        assert target != null : "aim at nothing";
         Path path = mob.getNavigation().createPath(BlockPos.containing(target), 0);
         if (path != null && path.canReach()) {
             posX = target.x;

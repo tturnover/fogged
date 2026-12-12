@@ -92,6 +92,7 @@ public final class Clearings {
 
     /** Every clearing whose cell meets the columns {@code minX}..{@code maxX}, {@code minZ}..{@code maxZ}. */
     public static List<MurkZone> near(Level level, int minX, int minZ, int maxX, int maxZ) {
+        assert level != null : "clearings without a level";
         Params p = params();
         long salt = salt(level);
         List<MurkZone> out = new ArrayList<>();
@@ -115,6 +116,8 @@ public final class Clearings {
     }
 
     private static MurkZone inCell(long salt, Params p, int cx, int cz) {
+        assert p != null : "cell without params";
+        assert CACHE.size() < 1 << 20 : "clearing cache grew unbounded";
         Key key = new Key(salt, p, cx, cz);
         Optional<MurkZone> hit = CACHE.get(key);
         if (hit == null) {
@@ -129,6 +132,7 @@ public final class Clearings {
 
     // The clearing in cell cx, cz, laid out from nothing but the salt, the params and the cell.
     private static MurkZone make(long salt, Params p, int cx, int cz) {
+        assert p != null : "make without params";
         SplittableRandom r = new SplittableRandom(salt ^ (cx * 0x9E3779B97F4A7C15L) ^ (cz * 0xC2B2AE3D27D4EB4FL));
         if (r.nextDouble() >= p.chance()) {
             return null;

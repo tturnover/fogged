@@ -68,6 +68,8 @@ public final class MurkZones {
         static final Index EMPTY = new Index(List.of(), new Long2ObjectOpenHashMap<>());
 
         static Index of(List<MurkZone> all) {
+            assert all != null : "index of no zones";
+            assert all.size() < 1 << 20 : "zone count " + all.size();
             Long2ObjectOpenHashMap<List<MurkZone>> build = new Long2ObjectOpenHashMap<>();
             for (MurkZone z : all) {
                 ZoneShape s = z.shape();
@@ -135,6 +137,8 @@ public final class MurkZones {
      * saved, owned and the world's own clearings ({@link Clearings}).
      */
     public static List<MurkZone> near(Level level, int minX, int minZ, int maxX, int maxZ) {
+        assert level != null : "near without a level";
+        assert minX <= maxX && minZ <= maxZ : "box turned inside out";
         List<MurkZone> out = new ArrayList<>();
         for (MurkZone z : Clearings.near(level, minX, minZ, maxX, maxZ)) {
             if (overlaps(z.shape(), minX, minZ, maxX, maxZ)) {
@@ -164,6 +168,7 @@ public final class MurkZones {
      * null when none is within {@code maxDist}: where a drowning mob runs.
      */
     public static net.minecraft.world.phys.Vec3 nearestOpen(Level level, net.minecraft.world.phys.Vec3 point, double maxDist) {
+        assert level != null && point != null : "nearest without a point";
         net.minecraft.world.phys.Vec3 best = null;
         double bestSqr = maxDist * maxDist;
         int r = (int) Math.ceil(maxDist);
@@ -225,6 +230,8 @@ public final class MurkZones {
 
     /** Remove the saved zone {@code id}. False when there is none. */
     public static boolean remove(ServerLevel level, int id) {
+        assert level != null : "remove without a level";
+        assert id >= 0 : "zone id " + id;
         Data data = data(level);
         boolean gone;
         synchronized (data) {
@@ -248,6 +255,8 @@ public final class MurkZones {
     }
 
     private static void changed(ServerLevel level, Data data) {
+        assert level != null && data != null : "changed without data";
+        assert !level.isClientSide() : "saved zones change on the server";
         Dim dim = SERVER.dim(level.dimension());
         synchronized (data) {
             dim.saved = List.copyOf(data.zones);

@@ -104,6 +104,7 @@ public final class ZoneCommand {
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
+        assert ctx != null : "no context";
         List<MurkZone> zones = MurkZones.saved(ctx.getSource().getLevel());
         if (zones.isEmpty()) {
             ctx.getSource().sendSuccess(() -> Component.literal("No saved zones in this dimension."), false);
@@ -118,6 +119,7 @@ public final class ZoneCommand {
 
     // The nearest of the world's own clearings (Clearings), searched outwards a ring of cells at a time.
     private static int locate(CommandContext<CommandSourceStack> ctx) {
+        assert ctx != null : "no context";
         ServerLevel level = ctx.getSource().getLevel();
         net.minecraft.world.phys.Vec3 at = ctx.getSource().getPosition();
         int spacing = Clearings.spacing();

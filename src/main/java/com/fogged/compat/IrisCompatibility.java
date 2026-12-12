@@ -59,6 +59,7 @@ public final class IrisCompatibility {
      * shared.
      */
     public static void draw(MeshData mesh, ShaderInstance shader, boolean plane, Uniforms uniforms) {
+        assert mesh != null && uniforms != null : "draw without a mesh or uniforms";
         RenderSystem.assertOnRenderThread();
         // Not one of Iris' own replacements: the pipeline is between packs (a reload, the first frames
         // of a world) and handed out vanilla's shader, which has none of this code and would be
@@ -123,6 +124,7 @@ public final class IrisCompatibility {
      * Iris); colour and depth state are the caller's.
      */
     public static void drawInto(MeshData mesh, ShaderInstance shader, int fbo) {
+        assert mesh != null : "draw without a mesh";
         RenderSystem.assertOnRenderThread();
         if (fbo == 0) {
             mesh.close();
@@ -177,6 +179,7 @@ public final class IrisCompatibility {
 
     /** Bind {@code texture} on spare unit {@code slot} (0 = the topmost) and point sampler {@code name} at it. */
     public static void sampler(int program, String name, int texture, int slot) {
+        assert name != null && slot >= 0 && slot < 32 : "sampler " + name + " slot " + slot;
         int loc = GL20.glGetUniformLocation(program, name);
         if (loc < 0) {
             return;

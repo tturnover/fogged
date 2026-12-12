@@ -44,6 +44,8 @@ public record MurkTransformRecipe(List<String> from, int count, String to, int r
      * with the same wildcards, the same tag handling and the same warnings when they are wrong.
      */
     public String toEntry() {
+        assert from() != null && !from().isEmpty() : "a transform from nothing";
+        assert to() != null : "a transform to nothing";
         StringBuilder line = new StringBuilder();
         if (count != 1) {
             line.append(count).append(' ');

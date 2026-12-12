@@ -58,6 +58,8 @@ public final class AirCompressorBlock extends BaseEntityBlock implements Compres
      * them all faces the room; otherwise toward the placer. Sneaking skips the copy and turns it round.
      */
     public static Direction placementFacing(BlockPlaceContext context, Block self) {
+        assert context != null && self != null : "placement without a context";
+        assert context.getLevel() != null : "placement outside a level";
         Player player = context.getPlayer();
         boolean sneaking = player != null && player.isSecondaryUseActive();
         Direction facing = null;

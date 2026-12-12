@@ -37,6 +37,7 @@ public final class BreatheSpheres {
 
     /** Publish/refresh a sphere at a world-space {@code center}. A radius {@code <= 0} removes it. */
     public static void set(Level level, BlockPos pos, Vec3 center, double radius) {
+        assert level != null && pos != null : "sphere without a level or block";
         if (radius <= 0.0 || center == null) {
             remove(level, pos);
             return;
@@ -104,6 +105,7 @@ public final class BreatheSpheres {
      * FogEscapeGoal aims a mob at it, not the rim, which drifts as the sphere breathes.
      */
     public static Vec3 nearestCenter(Level level, Vec3 point, double maxDist) {
+        assert level != null && point != null : "nearest without a level or point";
         Map<BlockPos, Sphere> dim = side(level).get(level.dimension());
         if (dim == null || dim.isEmpty()) {
             return null;

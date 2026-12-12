@@ -264,6 +264,8 @@ public final class FilterPollution {
     }
 
     private static PlacedTint tintOf(net.minecraft.world.level.Level level, net.minecraft.world.level.chunk.LevelChunk chunk) {
+        assert level != null && chunk != null : "tint of no chunk";
+        assert !level.isClientSide() : "tints are made on the server";
         java.util.Map<Long, Integer> map = chunk.hasData(com.fogged.registry.ModAttachments.PLACED_POLLUTION)
                 ? chunk.getData(com.fogged.registry.ModAttachments.PLACED_POLLUTION) : java.util.Map.of();
         it.unimi.dsi.fastutil.longs.LongArrayList cells = new it.unimi.dsi.fastutil.longs.LongArrayList(map.size());
@@ -327,6 +329,7 @@ public final class FilterPollution {
     }
 
     public static void registerPayloads(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
+        assert event != null : "no event";
         event.registrar("1").optional().playToClient(PlacedTint.TYPE, PlacedTint.CODEC, (t, ctx) -> ctx.enqueueWork(() -> {
             if (t.cells().length == 0) {
                 CLIENT_TINT.remove(t.chunk());
@@ -352,6 +355,7 @@ public final class FilterPollution {
         // stack's count as the durability bar is. A fog walker's fitted filter gets a bar of its own: in the
         // durability bar's place, or two pixels above it while that shows.
         private static boolean drawBar(GuiGraphics graphics, Font font, ItemStack stack, int x, int y) {
+            assert graphics != null && font != null && stack != null : "bar without a stack";
             if (stack.getItem() instanceof com.fogged.item.FogWalkerItem) {
                 com.fogged.item.FogWalker.SuitFilter fitted = com.fogged.item.FogWalker.filter(stack);
                 if (fitted != null && fitted.worn() > 0.0F) {

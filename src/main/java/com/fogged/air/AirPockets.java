@@ -157,6 +157,7 @@ public final class AirPockets {
 
     /** Debug: a line per body in {@code level}'s dimension: id, frame, extent, cells, air line and lip. */
     public static List<String> describe(Level level) {
+        assert level != null : "describe without a level";
         List<String> out = new ArrayList<>();
         Dim dim = DIMS.get(level.dimension());
         if (dim == null) {
@@ -336,6 +337,8 @@ public final class AirPockets {
 
     /** The bodies with a cell within {@code range} blocks of {@code pos}, roughly. Server only. */
     public static List<AirBody> near(Level level, BlockPos pos, double range) {
+        assert level != null && pos != null : "near without a level or position";
+        assert range >= 0.0 : "negative range";
         Dim dim = DIMS.get(level.dimension());
         if (dim == null || dim.byId.isEmpty()) {
             return List.of();
@@ -507,6 +510,7 @@ public final class AirPockets {
     private static final double SQUEEZE_STEP = 0.02;
 
     private static void resqueeze(ServerLevel level, Dim dim) {
+        assert level != null && dim != null : "resqueeze without a dimension";
         List<AirBody> gone = new ArrayList<>();
         for (AirBody p : dim.byId.values()) {
             double surface = surfaceFor(level, p);
@@ -598,6 +602,7 @@ public final class AirPockets {
     // line is up at the hole -- or, open in its roof, until it has all gone. What it reached under the
     // hole is no longer its space once the line is over it.
     private static void leak(ServerLevel level, Dim dim) {
+        assert level != null && dim != null : "leak without a dimension";
         double perFace = Config.AIR_LEAK_RATE.get() / 20.0;
         List<AirBody> gone = null;
         List<AirBody> trim = null;
@@ -669,6 +674,7 @@ public final class AirPockets {
      * rises while the squeezed air needs more, so they cross once. Air past the whole space bubbles out.
      */
     static void settle(AirBody p, double s) {
+        assert p != null : "settle no body";
         p.air = Math.min(p.air, airFor(p, p.bottom, s));
         if (!Double.isNaN(s)) {
             p.air = Math.max(p.air, p.volumeAbove(s));
@@ -752,6 +758,7 @@ public final class AirPockets {
     // Walk each changed body's space again from its highest open cells. It keeps the air it had -- only
     // where that can go has changed.
     private static void refill(ServerLevel level, Dim dim) {
+        assert level != null && dim != null : "refill without a dimension";
         int[] ids = dim.dirty.toIntArray();
         for (int k = 0; k < ids.length && k < REFILLS_PER_TICK; k++) {
             dim.dirty.remove(ids[k]);
@@ -826,6 +833,8 @@ public final class AirPockets {
      * probe, to tell why a space the murk has closed over holds no air.
      */
     public static String probe(ServerLevel level, BlockPos pos) {
+        assert level != null && pos != null : "probe without a level or position";
+        assert !level.isClientSide() : "probe on the client";
         Dim dim = DIMS.computeIfAbsent(level.dimension(), k -> new Dim());
         double surface = MurkField.openSurface(level);
         LevelChunk chunk = level.getChunkAt(pos);
@@ -1003,6 +1012,7 @@ public final class AirPockets {
 
     // Take the search whose chunk is nearest any player out of `searches`.
     private static Search nearest(ServerLevel level, List<Search> searches) {
+        assert level != null && searches != null : "nearest without searches";
         if (searches.isEmpty()) {
             return null;
         }
@@ -1083,6 +1093,8 @@ public final class AirPockets {
 
     // Put `p` in, taking in the air of any body it has grown into (a wall knocked through between two).
     private static void install(ServerLevel level, Dim dim, AirBody p) {
+        assert level != null && dim != null && p != null : "install without a body";
+        assert !p.cells.isEmpty() : "install an empty body";
         List<AirBody> joined = new ArrayList<>();
         for (it.unimi.dsi.fastutil.longs.LongIterator cIt = p.cells.iterator(); cIt.hasNext();) {
             long c = cIt.nextLong();
@@ -1109,6 +1121,7 @@ public final class AirPockets {
     }
 
     private static void remove(Dim dim, AirBody p) {
+        assert dim != null && p != null : "remove without a body";
         if (dim.byId.get(p.id) != p) {
             return;
         }
@@ -1151,6 +1164,7 @@ public final class AirPockets {
         }
 
         static Saved load(Dim dim, CompoundTag tag) {
+            assert dim != null && tag != null : "load without data";
             Saved saved = new Saved(dim);
             ListTag list = tag.getList("Pockets", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -1188,6 +1202,8 @@ public final class AirPockets {
 
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            assert tag != null : "save into nothing";
+            assert dim != null : "saved data without its dimension";
             ListTag list = new ListTag();
             for (AirBody p : dim.byId.values()) {
                 CompoundTag t = new CompoundTag();

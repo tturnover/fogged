@@ -140,6 +140,7 @@ public final class FogSnuff {
     // A "lit_" block carries its lit-ness as the block itself rather than as a property, so it is swapped
     // for its unlit sibling (create:lit_blaze_burner -> create:blaze_burner) instead of having a flag cleared.
     private static BlockState unlit(BlockState state) {
+        assert state != null : "unlit of no state";
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         if (id.getPath().startsWith("lit_")) {
             Block unlitBlock = BuiltInRegistries.BLOCK.getOptional(
@@ -205,6 +206,8 @@ public final class FogSnuff {
     // litTime is private but is written out as "BurnTime", so the block entity's own save/load is the
     // supported way to clear it. The fuel slot is emptied first, or the round-trip writes it back.
     private static boolean douseFurnace(Level level, BlockPos pos, AbstractFurnaceBlockEntity furnace) {
+        assert level != null && pos != null && furnace != null : "douse without a furnace";
+        assert !level.isClientSide() : "douse on the client";
         boolean changed = false;
         ItemStack fuel = furnace.getItem(1); // SLOT_FUEL
         if (!fuel.isEmpty()) {
@@ -228,6 +231,8 @@ public final class FogSnuff {
     // The container is tried second: a modded device is a Container far more often than it registers
     // an item handler, and a hearth or boiler holds its fuel that way.
     private static boolean dropFuel(Level level, BlockPos pos, BlockEntity be) {
+        assert level != null && pos != null && be != null : "drop without a block entity";
+        assert !level.isClientSide() : "drop on the client";
         boolean dropped = false;
         IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
         if (handler != null) {

@@ -50,6 +50,7 @@ public class NozzleFilterBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, NozzleFilterBlockEntity be) {
+        assert level != null && pos != null && be != null : "tick without a nozzle";
         if ((level.getGameTime() % UPDATE_INTERVAL) != 0L) {
             return;
         }

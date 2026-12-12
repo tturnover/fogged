@@ -211,6 +211,7 @@ public final class FogScour {
     // Count the marked blocks down, steaming them meanwhile, and turn each when its time is up. One
     // that has changed into something the murk has no word for in the meantime is let go.
     private static void tickPending(ServerLevel level) {
+        assert level != null : "pending without a level";
         Long2IntOpenHashMap marks = pending.get(level);
         if (marks == null || marks.isEmpty()) {
             return;
@@ -275,6 +276,7 @@ public final class FogScour {
 
     // mayTouch, remembered per state. Only valid after ensureTouchCache in the same tick.
     private static boolean touches(BlockState state) {
+        assert state != null : "touch test of no state";
         int id = Block.BLOCK_STATE_REGISTRY.getId(state);
         if (id < 0 || id >= touchCache.length) {
             return mayTouch(state); // a state the registry did not know when the cache was sized
@@ -290,6 +292,7 @@ public final class FogScour {
     // Forget every remembered answer when something it was worked out from has changed. The config's
     // lists are replaced wholesale on a reload, so comparing them by identity is enough.
     private static void ensureTouchCache() {
+        assert Config.SCOURED_BLOCKS.get() != null : "no scoured list";
         List<? extends String> scoured = Config.SCOURED_BLOCKS.get();
         List<? extends String> transforms = Config.TRANSFORMS.get();
         List<? extends String> devices = Config.SNUFFED_DEVICES.get();

@@ -52,6 +52,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
     // Refresh model data AND force a re-render for every column segment: requestModelDataUpdate alone
     // updates the data but does not re-mesh, so the pole would otherwise change only on the next block update.
     private void refreshColumn() {
+        assert worldPosition != null : "detector without a position";
         if (level == null || !level.isClientSide) {
             return;
         }
@@ -101,6 +102,7 @@ public class FogDetectorBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, FogDetectorBlockEntity be) {
+        assert level != null && pos != null && be != null : "tick without a detector";
         if ((level.getGameTime() % INTERVAL) != 0L
                 || !(state.getBlock() instanceof FogDetectorBlock)
                 || !FogDetectorBlock.isBase(level, pos, state)) {

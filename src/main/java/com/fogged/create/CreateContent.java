@@ -51,6 +51,8 @@ public final class CreateContent {
 
     // Into the player's inventory what breaking it would drop, as Create's wrench picks up its own.
     private static void pickUp(ServerLevel level, BlockPos pos, BlockState state, Player player, ItemStack tool) {
+        assert level != null && pos != null && state != null : "pick up without a block";
+        assert player != null : "pick up without a player";
         // An intake's filter comes along into the inventory, rather than dropping as it is taken away.
         if (level.getBlockEntity(pos) instanceof com.fogged.block.AirCompressorIntakeBlockEntity intake) {
             ItemStack filter = intake.takeFilter();
@@ -120,6 +122,8 @@ public final class CreateContent {
 
     // A Display Link set on a compressor, either kind, reads the unit; set on an intake, its filter.
     private static void commonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
+        assert event != null : "no event";
+        assert KINETIC_AIR_COMPRESSOR != null : "kinetic compressor not registered";
         event.enqueueWork(() -> {
             var byBlock = com.simibubi.create.api.behaviour.display.DisplaySource.BY_BLOCK;
             for (var compressor : java.util.List.of(ModBlocks.AIR_COMPRESSOR.get(), KINETIC_AIR_COMPRESSOR.get())) {

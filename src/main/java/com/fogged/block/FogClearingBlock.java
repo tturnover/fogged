@@ -47,6 +47,7 @@ public final class FogClearingBlock extends MarkerBlock implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        assert level != null && pos != null && player != null : "use without a player";
         if (!player.getAbilities().instabuild) {
             return InteractionResult.PASS;
         }

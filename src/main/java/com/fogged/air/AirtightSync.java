@@ -272,6 +272,8 @@ public final class AirtightSync {
 
     @SubscribeEvent
     static void onServerTick(ServerTickEvent.Post event) {
+        assert event != null && event.getServer() != null : "tick without a server";
+        assert THRESHOLD > 0.0F && THRESHOLD < 1.0F : "threshold " + THRESHOLD;
         float decay = decay();
         net.minecraft.server.players.PlayerList players = event.getServer().getPlayerList();
         for (ServerPlayer player : players.getPlayers()) {
@@ -297,6 +299,7 @@ public final class AirtightSync {
     // Sends the ship room the player stands in, again as its air changes, until they are well clear; the
     // client decides from its cells whether the camera is inside, with no round trip.
     private static void syncRoom(ServerPlayer player, UUID id, int tick) {
+        assert player != null && id != null : "sync without a player";
         Integer lastId = ROOM.get(id);
         AirBody last = lastId == null ? null : AirPockets.byId(player.level(), lastId);
         AirBody here = AirPockets.bodyAt(player.level(), player.getEyePosition());
@@ -327,6 +330,8 @@ public final class AirtightSync {
     // Where a ship room's textures start, axis by axis: as far toward its lowest cell as they can while
     // still reaching its highest. The client keeps only ShipRooms.TILE blocks from it.
     private static long origin(long[] all) {
+        assert all != null : "origin of nothing";
+        assert all.length > 0 : "origin of no cells";
         int[] lo = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE };
         for (long c : all) {
             lo[0] = Math.min(lo[0], BlockPos.getX(c));
@@ -352,6 +357,7 @@ public final class AirtightSync {
     // Tell the player of the air pockets near them, again whenever one comes or goes, its space changes,
     // or its air line moves.
     private static void syncPockets(ServerPlayer player, UUID id) {
+        assert player != null && id != null : "sync without a player";
         java.util.List<AirBody> near = new java.util.ArrayList<>();
         for (AirBody p : AirPockets.near(player.level(), player.blockPosition(), NEARBY_RANGE)) {
             if (!p.plot()) {
@@ -443,6 +449,8 @@ public final class AirtightSync {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        assert event != null : "no event";
+        assert Status.TYPE != null && RoomCells.TYPE != null : "payload types unset";
         event.registrar("1").optional().playToClient(Status.TYPE, Status.CODEC,
                 (status, ctx) -> ctx.enqueueWork(() -> localSheltered = status.sheltered()));
         event.registrar("1").optional().playToClient(RoomCells.TYPE, RoomCells.CODEC,

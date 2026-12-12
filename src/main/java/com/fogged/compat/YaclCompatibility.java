@@ -292,6 +292,8 @@ public final class YaclCompatibility {
     private static final int COLLAPSE_FROM = 5;
 
     private static ListOption<String> strings(String key, ModConfigSpec.ConfigValue<List<? extends String>> value) {
+        assert key != null && !key.isEmpty() : "option without a key";
+        assert value != null : "option without a value";
         return ListOption.<String>createBuilder()
                 .collapsed(value.get().size() >= COLLAPSE_FROM)
                 .name(Component.translatable(KEY + key))

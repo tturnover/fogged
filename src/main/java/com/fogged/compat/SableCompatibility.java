@@ -302,6 +302,7 @@ public final class SableCompatibility {
         // that stops movement at its height or above. Most of a ship's room is up in the open air, where
         // this saves walking the world's blocks at every step.
         private boolean mayTouchGround(Vec3 a, Vec3 b) {
+            assert a != null && b != null : "ground test without points";
             int x0 = Mth.floor(Math.min(a.x, b.x)), x1 = Mth.floor(Math.max(a.x, b.x));
             int z0 = Mth.floor(Math.min(a.z, b.z)), z1 = Mth.floor(Math.max(a.z, b.z));
             double low = Math.min(a.y, b.y);
@@ -345,6 +346,7 @@ public final class SableCompatibility {
         // The world height at which a ray straight up from w first meets a sub-level's block, or
         // infinity when it meets none.
         private double coverY(Vec3 w) {
+            assert w != null : "cover of no point";
             double best = Double.POSITIVE_INFINITY;
             for (SubLevel sub : subs) {
                 BoundingBox3dc bb = sub.boundingBox();
@@ -628,6 +630,8 @@ public final class SableCompatibility {
     // The ship axis that rises most in the world, into rise its rise per block along each; it stays the
     // same until another rises clearly past it, or at 45 degrees of roll the lattice jumps. -1 when level.
     private static int upAxis(SubLevel sub, Pose3dc pose, double[] rise, Vector3d a, Vector3d b) {
+        assert sub != null && pose != null : "axis of no ship";
+        assert rise != null && rise.length >= 3 && a != null && b != null : "axis scratch missing";
         pose.transformPosition(b.set(0.0, 0.0, 0.0), a);
         for (int k = 0; k < 3; k++) {
             pose.transformPosition(b.set(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0), b);

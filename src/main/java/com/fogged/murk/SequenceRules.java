@@ -86,6 +86,7 @@ public final class SequenceRules {
 
     /** Replace every sequence with these, in priority order: the first to match a block is the one used. */
     static void rebuild(List<MurkSequenceRecipe> specs) {
+        assert specs != null : "rebuild of no recipes";
         Map<Block, List<Hit>> blocks = new HashMap<>();
         List<TagHit> tags = new ArrayList<>();
         List<Shown> display = new ArrayList<>();
@@ -119,6 +120,8 @@ public final class SequenceRules {
     // Part i of a sequence into parts and shownParts; false, logged, when nothing matches it or its target
     // is unknown, most likely a block from a mod not installed, so the pattern can never be whole.
     private static boolean resolvePart(MurkSequenceRecipe spec, int i, List<Part> parts, List<ShownPart> shownParts) {
+        assert spec != null && parts != null && shownParts != null : "resolve without a recipe";
+        assert i >= 0 && i < spec.pattern().size() : "part " + i + " of " + spec.pattern().size();
         MurkSequenceRecipe.Part raw = spec.pattern().get(i);
         List<Pattern> globs = new ArrayList<>();
         List<TagKey<Block>> partTags = new ArrayList<>();
@@ -161,6 +164,7 @@ public final class SequenceRules {
 
     // Indexes the sequence by the blocks and tags of its changing parts; a condition is found from those.
     private static void index(Sequence sequence, Map<Block, List<Hit>> blocks, List<TagHit> tags) {
+        assert sequence != null && blocks != null && tags != null : "index without a sequence";
         List<Part> parts = sequence.parts();
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
@@ -227,6 +231,7 @@ public final class SequenceRules {
     }
 
     private static Match tryHit(Level level, BlockPos pos, BlockState state, Hit hit) {
+        assert level != null && pos != null && hit != null : "try without a hit";
         Sequence sequence = hit.sequence();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         BlockPos offset = sequence.parts().get(hit.part()).offset();

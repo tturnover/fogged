@@ -78,6 +78,7 @@ public class FoggedJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
+        assert registration != null : "no registration";
         List<MurkTransform> recipes = new ArrayList<>();
         for (ScourRules.Shown shown : ScourRules.shownTransforms()) {
             List<ItemStack> from = shown.fromTag() != null
@@ -110,6 +111,7 @@ public class FoggedJeiPlugin implements IModPlugin {
     // Top of the pattern first, the way the blocks stand, so a column reads as it is built. A part with
     // nothing to draw on its left is not worth a picture of the rest, so such a sequence is left out.
     private static MurkSequence sequence(SequenceRules.Shown shown) {
+        assert shown != null && !shown.parts().isEmpty() : "a sequence of no parts";
         List<SequenceRules.ShownPart> parts = new ArrayList<>(shown.parts());
         parts.sort(Comparator.comparingInt((SequenceRules.ShownPart p) -> -p.offset().getY())
                 .thenComparingInt(p -> p.offset().getX())
@@ -292,6 +294,8 @@ public class FoggedJeiPlugin implements IModPlugin {
                             .setTextureSize(MurkTransformCategory.ICON_SHEET, MurkTransformCategory.ICON_SHEET)
                             .build(),
                     WIDTH, HEIGHT);
+            assert guiHelper != null : "category without a GUI helper";
+            assert MURK_SEQUENCE != null : "category without a type";
             this.mark = guiHelper.drawableBuilder(MurkTransformCategory.MARK_TEXTURE, MurkTransformCategory.MARK_U,
                             MurkTransformCategory.MARK_V, MARK_W, MARK_H)
                     .setTextureSize(MurkTransformCategory.MARK_SHEET, MurkTransformCategory.MARK_SHEET)
@@ -300,6 +304,8 @@ public class FoggedJeiPlugin implements IModPlugin {
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, MurkSequence recipe, IFocusGroup focuses) {
+            assert builder != null && recipe != null : "layout without a recipe";
+            assert MOST_ROWS > 0 : "rows";
             int rows = Math.min(recipe.rows().size(), MOST_ROWS);
             int top = (HEIGHT - rows * SLOT) / 2 + 1; // +1: the 18x18 frame's inset
             for (int i = 0; i < rows; i++) {

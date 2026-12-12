@@ -42,6 +42,8 @@ public final class AirBody {
     final it.unimi.dsi.fastutil.longs.LongArrayList holeTo = new it.unimi.dsi.fastutil.longs.LongArrayList();
 
     AirBody(int id, LongOpenHashSet cells, double lip, double air, boolean plot, boolean foreign, long[] leakPath) {
+        assert cells != null && !cells.isEmpty() : "a body of no cells";
+        assert air >= 0.0 && Double.isFinite(air) : "air " + air;
         this.id = id;
         this.cells = cells;
         this.lip = lip;

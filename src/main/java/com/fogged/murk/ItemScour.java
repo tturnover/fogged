@@ -85,6 +85,7 @@ public final class ItemScour {
     }
 
     private static void convert(Level level, ItemEntity item) {
+        assert level != null && item != null : "convert without an item";
         ItemStack stack = item.getItem();
         ScourRules.Conversion conversion = ScourRules.convert(level, stack, item.position());
         if (conversion == null) {

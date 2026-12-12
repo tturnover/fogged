@@ -72,6 +72,7 @@ public final class KineticAirCompressorBlock extends KineticBlock implements IBE
      * has its socket.
      */
     static boolean fitShaft(Level level, BlockPos pos, BlockState state, Direction face) {
+        assert level != null && pos != null && face != null : "shaft without a face";
         Direction facing = state.getValue(FACING);
         if (face.getAxis() == facing.getAxis() || !state.is(ModBlocks.AIR_COMPRESSOR.get())) {
             return false; // not the intake or outlet; and one shaft to a compressor
@@ -87,6 +88,7 @@ public final class KineticAirCompressorBlock extends KineticBlock implements IBE
     // The wrench takes the socket back out, rather than turning the compressor round.
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        assert state != null && context != null : "wrench without a context";
         Direction face = context.getClickedFace();
         if (face.getAxis() != state.getValue(AXIS) || !state.getValue(end(face))) {
             return InteractionResult.PASS;
@@ -133,6 +135,8 @@ public final class KineticAirCompressorBlock extends KineticBlock implements IBE
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
+        assert state != null && rotation != null : "rotate nothing";
+        assert state.getBlock() == this : "rotating another block";
         Direction facing = rotation.rotate(state.getValue(FACING));
         Direction.Axis axis = state.getValue(AXIS);
         boolean pos = state.getValue(POSITIVE), neg = state.getValue(NEGATIVE);

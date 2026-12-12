@@ -92,6 +92,7 @@ public final class SableBuoyancy {
     private record FloatTag(TagKey<Block> tag, Lift lift) {}
 
     private static void ensureFloatBlocks() {
+        assert Config.SABLE_FLOAT_BLOCKS.get() != null : "no float block list";
         List<? extends String> raw = Config.SABLE_FLOAT_BLOCKS.get();
         if (raw == cachedFloatList) {
             return;
@@ -136,6 +137,8 @@ public final class SableBuoyancy {
     // baseline and one block can be raised or removed regardless of order. Settled per block, as a weighed
     // entry needs Sable's mass for it.
     private static double floatStrength(Level level, BlockPos pos, BlockState state) {
+        assert level != null && pos != null && state != null : "float strength of nothing";
+        assert floatBlocks != null : "float blocks not read";
         double best = 0.0;
         List<Lift> listed = floatBlocks.get(state.getBlock());
         if (listed != null) {
@@ -459,6 +462,8 @@ public final class SableBuoyancy {
 
     // Each compressor within three blocks of the hull's float blocks: its state, last fill and leak path.
     private static void describeCompressors(ServerSubLevel server, Hull hull, List<String> out) {
+        assert server != null && hull != null && out != null : "describe without a ship";
+        assert server.getLevel() != null : "ship outside a level";
         int lx = Integer.MAX_VALUE, ly = Integer.MAX_VALUE, lz = Integer.MAX_VALUE, hx = Integer.MIN_VALUE, hy = Integer.MIN_VALUE, hz = Integer.MIN_VALUE;
         for (int i = 0; i < hull.size; i++) {
             lx = Math.min(lx, hull.x[i]); hx = Math.max(hx, hull.x[i]);
@@ -483,6 +488,8 @@ public final class SableBuoyancy {
 
     // Each float block: its depth in the murk, whether it lifts (as buoy asks), and what each face touches.
     private static void describeBlocks(ServerSubLevel server, Hull hull, List<String> out) {
+        assert server != null && hull != null && out != null : "describe without a ship";
+        assert server.getLevel() != null : "ship outside a level";
         Pose3dc pose = server.logicalPose();
         Vector3d world = new Vector3d();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();

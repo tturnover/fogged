@@ -119,6 +119,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        assert context != null : "placement without a context";
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
         // Vertical facing from the player's look (up/down); a clicked up/down face wins outright.
@@ -230,6 +231,8 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        assert state != null : "shape of no state";
+        assert state.hasProperty(FACING) : "a detector shape for another block";
         Direction facing = state.getValue(FACING);
         boolean down = state.getValue(VERTICAL_DIRECTION) == Direction.DOWN;
         long key = ((long) facing.ordinal() << 1) | (down ? 1 : 0);
@@ -279,6 +282,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
      * segment is worth at most one level.
      */
     public static int columnPower(Level level, BlockPos basePos, BlockState baseState) {
+        assert level != null && basePos != null && baseState != null : "power without a column";
         Direction stackDir = baseState.getValue(VERTICAL_DIRECTION);
         if (!Config.dimensionEnabled(level)) {
             return 0; // no murk here for the column to measure

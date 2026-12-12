@@ -137,6 +137,7 @@ public sealed interface ZoneShape permits ZoneShape.Circle, ZoneShape.Box, ZoneS
         private final int minX, minZ, maxX, maxZ;
 
         public Spline(List<Integer> xs, List<Integer> zs, double radius) {
+            assert radius >= 0.0 : "negative radius";
             if (xs.isEmpty() || xs.size() != zs.size()) {
                 throw new IllegalArgumentException("a spline needs as many x as z, and at least one point");
             }
@@ -253,6 +254,8 @@ public sealed interface ZoneShape permits ZoneShape.Circle, ZoneShape.Box, ZoneS
 
         @Override
         public double[] nearest(double x, double z) {
+            assert Double.isFinite(x) && Double.isFinite(z) : "point off the map";
+            assert px.length > 0 : "a spline of no points";
             int best = 0;
             double bestD = Double.MAX_VALUE;
             for (int k = 0; k < px.length; k++) {

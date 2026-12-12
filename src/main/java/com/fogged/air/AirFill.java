@@ -97,6 +97,8 @@ public final class AirFill {
     private final int airFloor;
 
     private AirFill(Result result, Walk w, LongArrayList air, long leakFrom, long leakTo) {
+        assert result != null && w != null : "a fill without a result or walk";
+        assert air != null : "a fill without its air";
         this.result = result;
         this.order = w.order;
         this.clean = w.clean;
@@ -174,6 +176,7 @@ public final class AirFill {
 
         /** The next cell, highest first; call only when not {@link #isEmpty()}. */
         long take() {
+            assert !buckets.isEmpty() : "cells counted but no bucket holds them";
             assert size > 0 : "take from an empty height queue";
             // Neighbours differ by a block or two in height, so the gaps are short; the world is never
             // MAX_HEIGHT_SPAN tall, so a cell is always found before the cap.
@@ -697,6 +700,7 @@ public final class AirFill {
 
     // Bit per Direction ordinal: the faces this state closes (see closes).
     private static byte mask(BlockState state, VoxelShape collision) {
+        assert state != null && collision != null : "mask of nothing";
         if (state.is(ModTags.LETS_AIR_THROUGH)) {
             return 0;
         }

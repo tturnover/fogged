@@ -51,6 +51,8 @@ public final class KineticAirCompressorBlockEntity extends KineticBlockEntity im
         // As Create shows a block's stress: its own label, then the SU in aqua -- the same at any speed.
         @Override
         public List<net.minecraft.network.chat.Component> readout() {
+            assert level != null : "readout without a level";
+            assert worldPosition != null : "readout without a position";
             List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
             lines.add(net.minecraft.network.chat.Component.translatable("create.tooltip.stressImpact")
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
