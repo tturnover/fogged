@@ -78,10 +78,10 @@ fogged should feel like one game with vanilla and Create, not a mod bolted on: s
 tooltip voice, nothing duplicated. Raspberry Flavoured is the reference for how far that goes.
 
 1. **Survival first, vanilla tiers are the spine.** Every block and item is obtainable in survival without
-   commands, except admin tools for map makers and server owners (the zone wand and the fog clearing and fog
-   depth markers), which are creative-only like vanilla's light block. Vanilla's tiers (wood to netherite;
-   Create's andesite and brass when Create is loaded) stay as they are. fogged materials never make vanilla
-   tool or armour types: no fogged pickaxe, axe, shovel, hoe, sword or vanilla-shaped armour.
+   commands, except admin tools for map makers and server owners, which are creative-only like vanilla's
+   light block. Vanilla's tiers (wood to netherite; Create's andesite and brass when Create is loaded) stay
+   as they are. fogged materials never make vanilla tool or armour types: no fogged pickaxe, axe, shovel,
+   hoe, sword or vanilla-shaped armour.
 2. **Three lines of unique gear, one per roadmap stage.** fogged's tools, weapons and armour are unique
    items, not vanilla-style tier sets (gear types, rule 3, are the only sets by material), and come in
    three lines:
