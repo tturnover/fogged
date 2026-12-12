@@ -159,8 +159,11 @@ public final class AutoPilot {
                 SKIPPED.addAll(java.util.Arrays.asList(arg.trim().split("\\s+")));
             }
             case "gui" -> mc.options.hideGui = arg.trim().equalsIgnoreCase("off");
-            case "third" -> mc.options.setCameraType(arg.trim().equalsIgnoreCase("on")
-                    ? net.minecraft.client.CameraType.THIRD_PERSON_FRONT : net.minecraft.client.CameraType.FIRST_PERSON);
+            case "third" -> mc.options.setCameraType(switch (arg.trim().toLowerCase(Locale.ROOT)) {
+                case "on" -> net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+                case "back" -> net.minecraft.client.CameraType.THIRD_PERSON_BACK;
+                default -> net.minecraft.client.CameraType.FIRST_PERSON;
+            });
             case "shot" -> Screenshot.grab(mc.gameDirectory, arg.trim() + ".png", mc.getMainRenderTarget(),
                     c -> LOGGER.info("[autopilot] {}", c.getString()));
             case "view" -> RenderConfig.DEBUG_VIEW.set(Config.DebugView.valueOf(arg.trim().toUpperCase(Locale.ROOT)));
