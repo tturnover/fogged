@@ -21,6 +21,13 @@ import net.minecraft.world.phys.Vec3;
  * floors, each drawn with the plane's shader as a LocalSurface kind with foam from its own edges.
  */
 final class LocalSurfaces {
+    // Render thread scratch for drawing ship rooms.
+    private static final org.joml.Matrix4d SHIP_TO_WORLD = new org.joml.Matrix4d();
+    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_FACES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_SIDES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    private static final org.joml.Vector3d SHIP_W = new org.joml.Vector3d();
+    private static final org.joml.Vector3d CORNER_W = new org.joml.Vector3d();
+
 
     private LocalSurfaces() {}
 
@@ -85,17 +92,17 @@ final class LocalSurfaces {
     // place in its block in the vertex colour (see the shader).
     private static void drawShip(ShaderInstance shader, Minecraft mc, Vec3 cam, float[] fade, ShipRooms.Ship ship,
             float[] plane, float partial) {
-        org.joml.Matrix4d toWorld = ShipRooms.toWorld(mc.level, ship, partial);
+        org.joml.Matrix4d toWorld = ShipRooms.toWorld(mc.level, ship, partial, SHIP_TO_WORLD);
         if (toWorld == null) {
             return;
         }
-        it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level));
-        it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level));
+        it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, MurkField.openSurface(mc.level), SHIP_FACES);
+        it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, MurkField.openSurface(mc.level), SHIP_SIDES);
         if (f.isEmpty() && sd.isEmpty()) {
             return;
         }
-        double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
-                : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
+        double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5, SHIP_W).y
+                : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5, SHIP_W).y;
         begin(shader, mc, cam, fade, faceY, 2.0F);
         org.joml.Matrix4f local = shipLocal(toWorld, cam, f.isEmpty() ? sd : f);
         shader.safeGetUniform("ShipLocal").set(local);
@@ -171,7 +178,7 @@ final class LocalSurfaces {
             for (float[] c : corners) {
                 // In doubles: the plot is tens of millions of blocks out, where a float cannot tell x
                 // from x + 1, and the face came out with no area.
-                org.joml.Vector3d w = ShipRooms.world(toWorld, x + (double) c[0], y + MurkSurfaces.LIFT, z + (double) c[1]);
+                org.joml.Vector3d w = ShipRooms.world(toWorld, x + (double) c[0], y + MurkSurfaces.LIFT, z + (double) c[1], CORNER_W);
                 float px = (float) (w.x - cam.x), py = (float) (w.y - cam.y), pz = (float) (w.z - cam.z);
                 if (pack) {
                     bb.addVertex(px, py, pz).setUv(-1.0F, -1.0F).setColor(1.0F, 1.0F, 1.0F, 1.0F);

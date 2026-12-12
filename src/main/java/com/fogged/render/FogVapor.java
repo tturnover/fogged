@@ -384,7 +384,7 @@ public final class FogVapor {
             if (ship.faces().isEmpty() && ship.sides().isEmpty()) {
                 continue;
             }
-            org.joml.Matrix4d toWorld = ShipRooms.toWorld(mc.level, ship, partial);
+            org.joml.Matrix4d toWorld = ShipRooms.toWorld(mc.level, ship, partial, SHIP_TO_WORLD);
             if (toWorld == null) {
                 continue;
             }
@@ -393,9 +393,9 @@ public final class FogVapor {
             // past the step's top, and standing off the side that far back into the air it climbs from
             // the lower face's sheet to the upper one's -- so the three meet edge to edge instead of
             // running through each other. (ShipRooms.steps marks where the faces and sides meet.)
-            it.unimi.dsi.fastutil.ints.IntArrayList sides = ShipRooms.submergedSides(ship.sides(), toWorld, surfaceY);
+            it.unimi.dsi.fastutil.ints.IntArrayList sides = ShipRooms.submergedSides(ship.sides(), toWorld, surfaceY, SHIP_SIDES);
             shipSideSheets(bb, cam, ship, toWorld, sides, sheets, spacing, va, w);
-            shipFaceSheets(bb, cam, ship, toWorld, ShipRooms.submerged(ship.faces(), toWorld, surfaceY),
+            shipFaceSheets(bb, cam, ship, toWorld, ShipRooms.submerged(ship.faces(), toWorld, surfaceY, SHIP_FACES),
                     sheets, spacing, va, w);
         }
     }
@@ -432,6 +432,9 @@ public final class FogVapor {
     }
 
     private static final RowCells ROW = new RowCells(); // reused per row, render thread only
+    private static final org.joml.Matrix4d SHIP_TO_WORLD = new org.joml.Matrix4d();
+    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_SIDES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_FACES = new it.unimi.dsi.fastutil.ints.IntArrayList();
 
     private static final class RowCells implements ShipRooms.SideCells {
         private ShipRooms.Ship ship;

@@ -50,6 +50,7 @@ public final class ShipRooms {
     private static final Matrix4d TO_WORLD = new Matrix4d();
     private static final Matrix4d TO_SQUARE = new Matrix4d();
     private static final Vector3d CORNER = new Vector3d();
+    private static final Vector3d SUBMERGED_W = new Vector3d(); // submerged and submergedSides, never nested
     /** Edge of each room's square of the texture, in blocks. */
     public static final int TILE = 64;
     private static final int REBUILD_TICKS = 20;
@@ -496,9 +497,9 @@ public final class ShipRooms {
     }
 
     /** Those of a ship room's sides (in fives, from {@link #sides}) the murk is at this frame. */
-    static IntArrayList submergedSides(IntArrayList sides, Matrix4d toWorld, double surfaceY) {
-        IntArrayList out = new IntArrayList(sides.size());
-        Vector3d w = new Vector3d();
+    static IntArrayList submergedSides(IntArrayList sides, Matrix4d toWorld, double surfaceY, IntArrayList out) {
+        out.clear();
+        Vector3d w = SUBMERGED_W;
         for (int i = 0; i < sides.size(); i += 5) {
             sideCorner(sides.getInt(i), sides.getInt(i + 1), sides.getInt(i + 2), sides.getInt(i + 3), 0.5, 0.5, 0.0, w);
             toWorld.transformPosition(w);
@@ -515,9 +516,9 @@ public final class ShipRooms {
      * Those of a ship room's faces (x, y, z, bits in fours) the murk is over this frame: a ship up out of
      * the murk has no surface in its air, whatever holes it has in its floor.
      */
-    static IntArrayList submerged(IntArrayList faces, Matrix4d toWorld, double surfaceY) {
-        IntArrayList out = new IntArrayList(faces.size());
-        Vector3d w = new Vector3d();
+    static IntArrayList submerged(IntArrayList faces, Matrix4d toWorld, double surfaceY, IntArrayList out) {
+        out.clear();
+        Vector3d w = SUBMERGED_W;
         for (int i = 0; i < faces.size(); i += 4) {
             toWorld.transformPosition(faces.getInt(i) + 0.5, faces.getInt(i + 1), faces.getInt(i + 2) + 0.5, w);
             if (w.y < under(w.x, w.z, surfaceY) && !inWorldAir(w.x, w.y - 0.25, w.z)) {
@@ -533,7 +534,7 @@ public final class ShipRooms {
     // plot, which knows nothing of the room, and drew murk inside it. A face is asked just under itself, a
     // side at its middle.
     private static boolean inWorldAir(double x, double y, double z) {
-        return AirtightView.worldRoomAirAt(new net.minecraft.world.phys.Vec3(x, y, z));
+        return AirtightView.worldRoomAirAt(x, y, z);
     }
 
     // The murk's top over the world column at x, z: down a well a fog_clearing block holds open, its floor
@@ -549,13 +550,13 @@ public final class ShipRooms {
     }
 
     /** The plot-to-world matrix of {@code ship} this frame, or null when its ship cannot be found. */
-    static Matrix4d toWorld(ClientLevel level, Ship ship, float partial) {
-        return SableClientCompat.plotToWorld(level, ship.anchor(), partial);
+    static Matrix4d toWorld(ClientLevel level, Ship ship, float partial, Matrix4d out) {
+        return SableClientCompat.plotToWorld(level, ship.anchor(), partial, out);
     }
 
     /** The world point a plot point of {@code ship} is at, through {@code toWorld}. */
-    static Vector3d world(Matrix4d toWorld, double x, double y, double z) {
-        return toWorld.transformPosition(new Vector3d(x, y, z));
+    static Vector3d world(Matrix4d toWorld, double x, double y, double z, Vector3d out) {
+        return toWorld.transformPosition(out.set(x, y, z));
     }
 
     /** Bind the texture to Sampler6 and set ShipCount and ShipMats for this mod's own shaders. */

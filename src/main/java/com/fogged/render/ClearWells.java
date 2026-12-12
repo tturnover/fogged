@@ -80,15 +80,51 @@ public final class ClearWells {
      * (null: none culled). Render thread, once a frame.
      */
     static void update(ClientLevel level, Vec3 cam, Frustum frustum) {
-        ALL.clear();
         VISIBLE.clear();
         if (level == null || !Config.dimensionEnabled(level)) {
+            ALL.clear();
             setGroups(List.of());
+            lastLevel = null;
             return;
         }
         surface = MurkField.openSurface(level);
         // As far as the surface can be seen: the render distance, with a margin.
         double reach = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 + 64;
+        if (needsRegroup(level, cam, reach)) {
+            regroup(level, cam, reach);
+        }
+        cull(cam, frustum, reach);
+    }
+
+    // The groups only change with the zones, the surface, or the camera crossing a chunk; else once a second.
+    private static boolean needsRegroup(ClientLevel level, Vec3 cam, double reach) {
+        long time = level.getGameTime();
+        int cx = Mth.floor(cam.x) >> 4, cz = Mth.floor(cam.z) >> 4;
+        int zones = MurkZones.version(level);
+        boolean same = level == lastLevel && zones == lastZones && cx == lastCx && cz == lastCz
+                && surface == lastSurface && reach == lastReach && time - lastTime < REGROUP_TICKS && time >= lastTime;
+        if (same) {
+            return false;
+        }
+        lastLevel = level;
+        lastZones = zones;
+        lastCx = cx;
+        lastCz = cz;
+        lastSurface = surface;
+        lastReach = reach;
+        lastTime = time;
+        return true;
+    }
+
+    private static final int REGROUP_TICKS = 20;
+    private static ClientLevel lastLevel;
+    private static int lastZones, lastCx, lastCz;
+    private static double lastSurface, lastReach;
+    private static long lastTime;
+
+    // The zones in reach clustered into groups of wells, into ALL.
+    private static void regroup(ClientLevel level, Vec3 cam, double reach) {
+        ALL.clear();
         List<Raw> raw = new ArrayList<>();
         int r = (int) Math.ceil(reach);
         int camX = Mth.floor(cam.x), camZ = Mth.floor(cam.z);
@@ -121,6 +157,10 @@ public final class ClearWells {
         for (Group g : now) {
             ALL.addAll(g.pieces());
         }
+    }
+
+    // The wells near enough to fade in and in view, into VISIBLE.
+    private static void cull(Vec3 cam, Frustum frustum, double reach) {
         double fadeReach = Math.min(reach, FogPlaneRenderer.visibleReach(Minecraft.getInstance(),
                 Minecraft.getInstance().gameRenderer.getMainCamera(), cam.y < surface) + 16.0);
         for (Well w : ALL) {

@@ -85,10 +85,17 @@ public final class AirtightView {
      * also asks the ship rooms -- each one's own faces would then find themselves in its air.
      */
     public static boolean worldRoomAirAt(Vec3 p) {
-        BlockPos at = BlockPos.containing(p);
-        AirtightSync.ClientRoom room = AirtightSync.clientRoom;
-        return RoomAir.pocketAirAt(at, p.y) != null || !room.plot() && holds(room, at);
+        return worldRoomAirAt(p.x, p.y, p.z);
     }
+
+    /** {@link #worldRoomAirAt(Vec3)} at a point given by its coordinates. */
+    public static boolean worldRoomAirAt(double x, double y, double z) {
+        BlockPos at = ROOM_AT.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        AirtightSync.ClientRoom room = AirtightSync.clientRoom;
+        return RoomAir.pocketAirAt(at, y) != null || !room.plot() && holds(room, at);
+    }
+
+    private static final BlockPos.MutableBlockPos ROOM_AT = new BlockPos.MutableBlockPos(); // client thread
 
     // Whether `room` holds the world block `pos` in its air.
     private static boolean holds(AirtightSync.ClientRoom room, BlockPos pos) {

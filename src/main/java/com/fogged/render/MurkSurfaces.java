@@ -69,14 +69,14 @@ public final class MurkSurfaces {
             if (ship.faces().isEmpty()) {
                 continue;
             }
-            org.joml.Matrix4d toWorld = ShipRooms.toWorld(level, ship, partial);
+            org.joml.Matrix4d toWorld = ShipRooms.toWorld(level, ship, partial, TO_WORLD);
             if (toWorld == null) {
                 continue;
             }
-            IntArrayList faces = ShipRooms.submerged(ship.faces(), toWorld, open);
+            IntArrayList faces = ShipRooms.submerged(ship.faces(), toWorld, open, FACES);
             for (int i = 0; i < faces.size(); i += 4) {
                 org.joml.Vector3d w = ShipRooms.world(toWorld, faces.getInt(i) + 0.5, faces.getInt(i + 1) + LIFT,
-                        faces.getInt(i + 2) + 0.5);
+                        faces.getInt(i + 2) + 0.5, W);
                 long k = BlockPos.asLong(Mth.floor(w.x), 0, Mth.floor(w.z));
                 ships.put(k, Math.max(ships.get(k), (float) w.y));
             }
@@ -85,6 +85,11 @@ public final class MurkSurfaces {
         shipColumns = ships;
         lowest = low;
     }
+
+    // Render thread scratch for the ship columns.
+    private static final org.joml.Matrix4d TO_WORLD = new org.joml.Matrix4d();
+    private static final IntArrayList FACES = new IntArrayList();
+    private static final org.joml.Vector3d W = new org.joml.Vector3d();
 
     private static void add(Long2ObjectOpenHashMap<float[]> to, int x, int z, float y) {
         long k = BlockPos.asLong(x, 0, z);

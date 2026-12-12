@@ -38,6 +38,12 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 // can be seen through it.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogPlaneRenderer {
+    // Render thread scratch for drawing ship rooms.
+    private static final org.joml.Matrix4d SHIP_TO_WORLD = new org.joml.Matrix4d();
+    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_FACES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    private static final it.unimi.dsi.fastutil.ints.IntArrayList SHIP_SIDES = new it.unimi.dsi.fastutil.ints.IntArrayList();
+    private static final org.joml.Vector3d SHIP_W = new org.joml.Vector3d();
+
     /** Distance from the camera inside which the plane is thinned all the way. */
     public static final float NEAR_DITHER_START = 0.5F;
     /** Distance beyond which the plane is solid again. */
@@ -582,17 +588,17 @@ public class FogPlaneRenderer {
         double surface = MurkField.openSurface(mc.level);
         for (ShipRooms.Ship ship : ShipRooms.ships()) {
             org.joml.Matrix4d toWorld = ship.faces().isEmpty() && ship.sides().isEmpty() ? null
-                    : ShipRooms.toWorld(mc.level, ship, partial);
+                    : ShipRooms.toWorld(mc.level, ship, partial, SHIP_TO_WORLD);
             if (toWorld == null) {
                 continue;
             }
-            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, surface);
-            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, surface);
+            it.unimi.dsi.fastutil.ints.IntArrayList f = ShipRooms.submerged(ship.faces(), toWorld, surface, SHIP_FACES);
+            it.unimi.dsi.fastutil.ints.IntArrayList sd = ShipRooms.submergedSides(ship.sides(), toWorld, surface, SHIP_SIDES);
             if (f.isEmpty() && sd.isEmpty()) {
                 continue;
             }
-            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5).y
-                    : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5).y;
+            double faceY = f.isEmpty() ? ShipRooms.world(toWorld, sd.getInt(0) + 0.5, sd.getInt(1), sd.getInt(2) + 0.5, SHIP_W).y
+                    : ShipRooms.world(toWorld, f.getInt(0) + 0.5, f.getInt(1), f.getInt(2) + 0.5, SHIP_W).y;
             boolean under = cam.y < faceY;
             int shipHoles = softEdges ? EntityHoles.gather(mc.level, cam, faceY) : 0;
             BufferBuilder rb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
