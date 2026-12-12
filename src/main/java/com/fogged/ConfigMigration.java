@@ -21,19 +21,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import org.slf4j.Logger;
 
 /**
- * Carries an older version's settings over before NeoForge reads the config files, which would
- * otherwise throw away every key it no longer knows and reset every value whose type changed.
- *
- * <p>A key the specs know by name but find in the wrong place, in another section or in the common
- * file from before the client settings were split off, is moved to where it lives now. A key that was
- * renamed or split is turned into its new key or keys. A key that was dropped is taken out and
- * logged. A renamed key still at its old default is left behind, so a setting nobody touched gets
- * the new default instead of the old one.
- *
- * <p>The pass only touches keys the current specs do not have, so it does nothing once a file is
- * up to date, and can run on every launch.
- *
- * <p>The key table and how to add a rename: {@code docs/config-migration.md}.
+ * Carries an older version's settings over before NeoForge reads the configs, which would drop unknown keys
+ * and reset changed types: moved keys go where they live now, renamed or split ones become their new keys
+ * (unless still at the old default), dropped ones are logged. The key table: {@code docs/config-migration.md}.
  */
 public final class ConfigMigration {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -120,96 +110,116 @@ public final class ConfigMigration {
         }
     }
 
+    // The two config files being migrated, their current keys by last name, and which were changed.
+    private static final class Migrating {
+        final Map<String, List<String>> commonKeys = leaves(Config.COMMON_SPEC.getSpec());
+        final Map<String, List<String>> clientKeys = leaves(Config.CLIENT_SPEC.getSpec());
+        CommentedFileConfig common;
+        CommentedFileConfig client;
+        boolean commonChanged;
+        boolean clientChanged;
+
+        boolean known(String key) {
+            return commonKeys.containsKey(key) || clientKeys.containsKey(key);
+        }
+    }
+
     private static void migrate(Path commonPath, Path clientPath) {
         boolean client = FMLEnvironment.dist.isClient();
         if (!Files.exists(commonPath) && !(client && Files.exists(clientPath))) {
             return; // a fresh install: nothing to carry over
         }
-        Map<String, List<String>> commonKeys = leaves(Config.COMMON_SPEC.getSpec());
-        Map<String, List<String>> clientKeys = leaves(Config.CLIENT_SPEC.getSpec());
-
-        CommentedFileConfig common = open(commonPath);
-        CommentedFileConfig clientFile = client ? open(clientPath) : null;
+        Migrating f = new Migrating();
+        f.common = open(commonPath);
+        f.client = client ? open(clientPath) : null;
         try {
             // Every value no current key sits at, by its last name: old key names never repeat.
             Map<String, Object> strays = new LinkedHashMap<>();
-            boolean commonChanged = collect(common, Config.COMMON_SPEC, strays);
-            boolean clientChanged = clientFile != null && collect(clientFile, Config.CLIENT_SPEC, strays);
+            f.commonChanged = collect(f.common, Config.COMMON_SPEC, strays);
+            f.clientChanged = f.client != null && collect(f.client, Config.CLIENT_SPEC, strays);
             if (strays.isEmpty()) {
                 return;
             }
-
-            Map<String, Object> moved = new LinkedHashMap<>();
-            Set<String> renamedFrom = new HashSet<>();
-            for (Map.Entry<String, Old> r : RENAMED.entrySet()) {
-                Object v = strays.get(r.getKey());
-                if (v == null) {
-                    continue;
-                }
-                renamedFrom.add(r.getKey());
-                if (r.getValue().defaultValue() != null && same(v, r.getValue().defaultValue())) {
-                    continue; // never changed: the new key keeps its own default
-                }
-                r.getValue().rename().apply(v, strays, (key, value) -> {
-                    if (value != null) {
-                        moved.putIfAbsent(key, value);
-                    }
-                });
+            for (Map.Entry<String, Object> e : moves(strays, f).entrySet()) {
+                carry(f, e.getKey(), e.getValue());
             }
-            for (Map.Entry<String, Object> e : strays.entrySet()) {
-                String key = e.getKey();
-                if (renamedFrom.contains(key)) {
-                    continue;
-                }
-                if (commonKeys.containsKey(key) || clientKeys.containsKey(key)) {
-                    moved.putIfAbsent(key, e.getValue());
-                } else {
-                    String why = DROPPED.get(key);
-                    LOGGER.info("Fogged: dropped old config setting {}{}", key, why == null ? "" : ": " + why);
-                }
+            if (f.commonChanged) {
+                f.common.save();
             }
-
-            for (Map.Entry<String, Object> e : moved.entrySet()) {
-                String key = e.getKey();
-                if (!commonKeys.containsKey(key) && !clientKeys.containsKey(key)) {
-                    LOGGER.info("Fogged: dropped old config setting {}: it is fixed now", key);
-                    continue; // renamed once, then cut: nothing left to carry it to
-                }
-                boolean toCommon = commonKeys.containsKey(key);
-                if (!toCommon && clientFile == null) {
-                    continue; // a client setting on a server: there is no client file to put it in
-                }
-                List<String> path = toCommon ? commonKeys.get(key) : clientKeys.get(key);
-                ModConfigSpec spec = toCommon ? Config.COMMON_SPEC : Config.CLIENT_SPEC;
-                CommentedFileConfig into = toCommon ? common : clientFile;
-                ModConfigSpec.ValueSpec valueSpec = spec.getSpec().get(path);
-                Object value = coerce(convert(key, e.getValue()), valueSpec.getDefault());
-                if (into.contains(path) && valueSpec.test(into.get(path))) {
-                    continue; // the new key is already set: it wins over the old one
-                }
-                if (!valueSpec.test(value)) {
-                    LOGGER.info("Fogged: dropped old config setting {} = {}: not a value it takes now", key, value);
-                    continue;
-                }
-                into.set(path, value);
-                LOGGER.info("Fogged: carried old config setting over to {} = {}", String.join(".", path), value);
-                if (toCommon) {
-                    commonChanged = true;
-                } else {
-                    clientChanged = true;
-                }
-            }
-            if (commonChanged) {
-                common.save();
-            }
-            if (clientChanged) {
-                clientFile.save();
+            if (f.clientChanged) {
+                f.client.save();
             }
         } finally {
-            common.close();
-            if (clientFile != null) {
-                clientFile.close();
+            f.common.close();
+            if (f.client != null) {
+                f.client.close();
             }
+        }
+    }
+
+    // Where each stray value goes: renamed keys to their new names (unless never changed from the old
+    // default), strays whose name is current as they are; the rest are logged as dropped.
+    private static Map<String, Object> moves(Map<String, Object> strays, Migrating f) {
+        Map<String, Object> moved = new LinkedHashMap<>();
+        Set<String> renamedFrom = new HashSet<>();
+        for (Map.Entry<String, Old> r : RENAMED.entrySet()) {
+            Object v = strays.get(r.getKey());
+            if (v == null) {
+                continue;
+            }
+            renamedFrom.add(r.getKey());
+            if (r.getValue().defaultValue() != null && same(v, r.getValue().defaultValue())) {
+                continue; // never changed: the new key keeps its own default
+            }
+            r.getValue().rename().apply(v, strays, (key, value) -> {
+                if (value != null) {
+                    moved.putIfAbsent(key, value);
+                }
+            });
+        }
+        for (Map.Entry<String, Object> e : strays.entrySet()) {
+            String key = e.getKey();
+            if (renamedFrom.contains(key)) {
+                continue;
+            }
+            if (f.known(key)) {
+                moved.putIfAbsent(key, e.getValue());
+            } else {
+                String why = DROPPED.get(key);
+                LOGGER.info("Fogged: dropped old config setting {}{}", key, why == null ? "" : ": " + why);
+            }
+        }
+        return moved;
+    }
+
+    // One moved value into its file, unless its key is gone, already set, or the value no longer fits.
+    private static void carry(Migrating f, String key, Object old) {
+        if (!f.known(key)) {
+            LOGGER.info("Fogged: dropped old config setting {}: it is fixed now", key);
+            return; // renamed once, then cut: nothing left to carry it to
+        }
+        boolean toCommon = f.commonKeys.containsKey(key);
+        if (!toCommon && f.client == null) {
+            return; // a client setting on a server: there is no client file to put it in
+        }
+        List<String> path = toCommon ? f.commonKeys.get(key) : f.clientKeys.get(key);
+        ModConfigSpec spec = toCommon ? Config.COMMON_SPEC : Config.CLIENT_SPEC;
+        CommentedFileConfig into = toCommon ? f.common : f.client;
+        ModConfigSpec.ValueSpec valueSpec = spec.getSpec().get(path);
+        Object value = coerce(convert(key, old), valueSpec.getDefault());
+        if (into.contains(path) && valueSpec.test(into.get(path))) {
+            return; // the new key is already set: it wins over the old one
+        }
+        if (!valueSpec.test(value)) {
+            LOGGER.info("Fogged: dropped old config setting {} = {}: not a value it takes now", key, value);
+            return;
+        }
+        into.set(path, value);
+        LOGGER.info("Fogged: carried old config setting over to {} = {}", String.join(".", path), value);
+        if (toCommon) {
+            f.commonChanged = true;
+        } else {
+            f.clientChanged = true;
         }
     }
 
