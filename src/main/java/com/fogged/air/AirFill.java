@@ -38,57 +38,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
- * The flood fill behind an airtight space: from the cells in front of a compressor's outlet, spread
- * through every neighbouring cell the air can reach, and work out how much of it the air can hold.
- *
- * <p>Air crosses from one cell into the next unless either block closes that face with its
- * <em>collision</em> shape: the leaving cell's face on that side, or the entering cell's opposite
- * face (see {@link #closes}). So stone, planks, glass and a closed door or trapdoor seal, as does a
- * run of panes; an open door, a slab's open half, or anything tagged
- * {@link ModTags#LETS_AIR_THROUGH} -- leaves, fences, iron bars -- lets the air through. A cell is
- * "inside" as soon as the air can get into any part of it, so a stair or a door's own cell counts as
- * room.
- *
- * <p>This is Starship EVO's life-support idea -- release air and see whether it gets out -- with an
- * exact fill instead of molecules bouncing in a box, so an L-shaped room is as tight as a square one.
- *
- * <h2>The murk is heavier than air</h2>
- * The murk lies under its surface ({@link MurkField}) like a heavy liquid, and the air sits on
- * it the way air sits in a diving bell. So the fill goes highest cell first: the air collects under the
- * ceiling and works its way down, and what it can hold follows from where it would get out.
- * <ul>
- * <li>A cell under the open sky below the surface is a way into the murk outside -- unless the murk
- * over it is walled in at the surface, a shaft or a pit whose walls stand clear of the murk (see
- * {@link #opensToMurk}). Reached at height {@code L}, the air spills out there: the room keeps what it
- * holds above {@code L} ({@link Result#PARTIAL}, {@link #spilled()}). A moonpool in the floor holds the
- * air down to its lip; a door opened at the floor keeps the air above the door's top; a hole in the
- * roof keeps nothing ({@link Result#LEAK}).</li>
- * <li>Above the surface the air is clean anyway: those cells are walked to learn the room's shape but
- * neither held nor counted against capacity. One open to the sky there <em>vents</em> the room to the
- * open air, so a shaft standing out of the murk can be pumped clear. A vented room with any way into
- * the murk floods outright: the murk comes up inside it to its own level, as water does in a U-tube.</li>
- * <li>Too big for the compressors, a room holds the air down as far as their capacity reaches, a whole
- * layer at a time so its air line stays flat ({@link #capped()}); a room whose top layer alone is too
- * big is {@link Result#OVERSIZE}.</li>
- * </ul>
- * Outside a fogged dimension there is no surface: nothing vents, and every way out to the sky is a way
- * out, as it always was.
- *
- * <p>The fill stops as {@link Result#UNLOADED} at a chunk that is not loaded (there is no telling what
- * is in it yet). Runs on the server thread only.
- *
- * <h2>Other frames</h2>
- * With Sable loaded, the blocks around a room need not all be in one frame: a ship can be parked in a
- * hangar built into the world, one ship can arch over another, or a ship can come down over a room in
- * the world like a lid. The fill walks the cells of its own frame -- the world, or the plot of the ship
- * its compressor rides -- and asks {@link Others} about everything else: each step from one cell's
- * centre to the next is tested against the collision shapes of the other frames in world space, and a
- * cell under the open sky of its own frame still counts as covered while another frame's block stands
- * over it. A segment test cannot slip through a closed shell however the frames are turned against each
- * other, so a dome of ship blocks over a world room seals it as a roof of world blocks would. Outside
- * its own plot a ship's frame holds nothing: there its air is bounded by the other frames alone. A
- * ship's cells are ordered and judged against the surface by their height in the world, so an open hold
- * standing out of the murk is pumped out as a shaft is.
+ * The flood fill behind an airtight space: air spreads from a compressor's outlet through every face no
+ * collision shape closes, highest cell first, and the murk below its surface is heavier, so a room holds
+ * what lies above the lowest way out into the murk ({@link Result}). With Sable, other frames' blocks
+ * are tested in world space ({@link Others}), so a ship can seal or share a room in the world.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class AirFill {
@@ -258,6 +211,20 @@ public final class AirFill {
         boolean spilled;
         boolean capped;
 
+        // The fill's budgets (see walk), its counters, and its scratch positions.
+        int capacity;
+        int aboveBudget;
+        int walkLimit;
+        java.util.function.LongPredicate tooBig;
+        int above;
+        int held;
+        // Cells held per whole block of height: only a layer and what is over it counts against capacity.
+        final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap perLevel = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+        int peak = Integer.MIN_VALUE;
+        int low = Integer.MAX_VALUE;
+        final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        final BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+
         Walk(Level level, Others others) {
             this.level = level;
             this.others = others;
@@ -357,12 +324,8 @@ public final class AirFill {
             java.util.function.LongPredicate tooBig) {
         Others others = SABLE && !seeds.isEmpty() ? SableCompatibility.frames(level, seeds, capacity) : null;
         AirFill fill = walk(level, seeds, capacity, tooBig, others);
-        // A room of the world that a ship's blocks helped shut in: fill it again as if no ship were
-        // there. Still sealed, the world's blocks shut it in alone and the ship only stands inside it --
-        // parked in a pumped hangar -- so the room's air is the whole of it, the ship's hollows too.
-        // Walled off by the ship's hull, a hold or a cabin open to nothing else took no air: it stayed
-        // murk, with a surface and fog walls drawn in it, inside a room full of air. A ship that closes
-        // the room -- a lid over it -- lets the second fill out, and the first stands.
+        // A world room a ship helped close is filled again without the ship: if the world alone seals it,
+        // the ship only stands inside, and its hollows are the room's air too.
         if (fill.result == Result.SEALED && fill.foreign && !SableCompatibility.inPlot(level, seeds.iterator().next().pos())) {
             AirFill bare = walk(level, seeds, capacity, tooBig, null);
             if (bare.result == Result.SEALED) {
@@ -375,185 +338,192 @@ public final class AirFill {
     private static AirFill walk(Level level, Collection<Seed> seeds, int capacity,
             java.util.function.LongPredicate tooBig, Others others) {
         Walk w = new Walk(level, others);
-        HeightQueue queue = w.queue;
-        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
-        int aboveBudget = Math.max(capacity, MIN_ABOVE_BUDGET);
-        int above = 0;
-        int held = 0;
-        // Cells walked under the surface, per whole block of height: what a layer and everything over
-        // it comes to. Only that counts against the capacity -- not the way the air rose up to the
-        // ceiling from an outlet lower down, which it does not keep.
-        it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap perLevel = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
-        int walkLimit = capacity * 4 + SURFACE_ENCLOSURE_LIMIT;
+        w.capacity = capacity;
+        w.aboveBudget = Math.max(capacity, MIN_ABOVE_BUDGET);
+        w.walkLimit = capacity * 4 + SURFACE_ENCLOSURE_LIMIT;
+        w.tooBig = tooBig;
+        if (!seed(w, seeds)) {
+            long key = w.at.asLong();
+            return new AirFill(Result.UNLOADED, w, new LongArrayList(), key, key);
+        }
+        if (w.queue.isEmpty()) {
+            return new AirFill(Result.BLOCKED, w, new LongArrayList(), 0L, 0L);
+        }
+        for (int step = 0; !w.queue.isEmpty(); step++) {
+            if (step >= MAX_WALK_STEPS) {
+                return new AirFill(Result.OVERSIZE, w, new LongArrayList(), 0L, 0L); // past every budget
+            }
+            long cur = w.queue.take();
+            AirFill done = visit(w, cur, w.queue.level);
+            if (done != null) {
+                return done;
+            }
+        }
+        // Nothing under the surface to hold: a room wholly above it is sealed, air let out above it is gone.
+        return new AirFill(w.airCells.isEmpty() && w.vented ? Result.LEAK : Result.SEALED, w, w.airCells, 0L, 0L);
+    }
 
+    // Queues the seeds the air can come in by; false at one in a chunk not loaded, left in w.at.
+    private static boolean seed(Walk w, Collection<Seed> seeds) {
         for (Seed s : seeds) {
             BlockPos seed = s.pos();
             long key = seed.asLong();
             if (w.parent.containsKey(key)) {
                 continue;
             }
-            if (!loaded(level, others, seed)) {
-                return new AirFill(Result.UNLOADED, w, new LongArrayList(), key, key);
+            if (!loaded(w.level, w.others, seed)) {
+                w.at.set(seed);
+                return false;
             }
-            if (closes(level, seed, stateAt(level, others, seed), s.into().getOpposite())) {
-                continue; // a wall right against the outlet: this seed is no way in
+            if (closes(w.level, seed, stateAt(w.level, w.others, seed), s.into().getOpposite())) {
+                continue; // a wall right against the outlet
             }
-            if (others != null && others.occupied(seed)) {
+            if (w.others != null && w.others.occupied(seed)) {
                 w.foreign = true;
-                continue; // another frame's block right against it: no way in either
+                continue; // another frame's block right against it
             }
             w.parent.put(key, key); // a seed is its own parent: the leak path stops here
-            queue.add(key, w.levelOf(seed));
+            w.queue.add(key, w.levelOf(seed));
         }
-        if (queue.isEmpty()) {
-            return new AirFill(Result.BLOCKED, w, new LongArrayList(), 0L, 0L);
-        }
-
-        // Highest first, the walk rises from the seeds to the top of the space and then comes down it a
-        // level at a time, as the air's line would. A cell it climbs back up to after coming down is past
-        // a trap at the lowest level it came down to: under a bell's rim and up again outside, the air
-        // only gets there once its line is down at the rim, so a way out past the trap holds the air
-        // above the trap, not above the way out.
-        int peak = Integer.MIN_VALUE;
-        int low = Integer.MAX_VALUE;
-        for (int step = 0; !queue.isEmpty(); step++) {
-            if (step >= MAX_WALK_STEPS) {
-                // Never reached by a room the budgets let through; too big to be one either way.
-                return new AirFill(Result.OVERSIZE, w, new LongArrayList(), 0L, 0L);
-            }
-            long cur = queue.take();
-            int lv = queue.level;
-            if (low == Integer.MAX_VALUE) {
-                if (lv < peak) {
-                    low = lv; // coming down from the top
-                } else {
-                    peak = lv;
-                }
-            } else {
-                low = Math.min(low, lv);
-            }
-            boolean pastTrap = lv > low;
-            at.set(cur);
-            w.order.add(cur);
-            boolean open = escapes(level, others, at);
-            if (open && others != null && others.covered(at)) {
-                w.foreign = true; // open in its own frame, but under another's roof
-                open = false;
-            }
-            Direction[] ways = DIRECTIONS;
-            if (w.worldY(at) >= w.surfaceAt(at)) {
-                // Clean air already: walked for the room's shape, never held.
-                w.clean.add(cur);
-                if (open) {
-                    w.vented = true;
-                    ways = DOWN_ONLY; // out in the open air: only back down into whatever is below
-                } else if (++above > aboveBudget) {
-                    w.vented = true; // a building this big is as good as the open air
-                    continue;
-                }
-            } else {
-                if (open) {
-                    byte murk = opensToMurk(w, at);
-                    if (murk < 0) {
-                        return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, cur);
-                    }
-                    if (murk > 0) {
-                        // Out into the murk: the air holds above here, if anything does -- or above the
-                        // trap it had to get past to come here.
-                        long up = BlockPos.offset(cur, Direction.UP);
-                        // Open to the clean air as well, the same: a bell holds its air over its mouth.
-                        LongArrayList kept = pastTrap ? w.airAboveTrap(low) : w.airAbove(lv);
-                        if (kept.isEmpty()) {
-                            return new AirFill(Result.LEAK, w, kept, cur, up);
-                        }
-                        w.spilled = true;
-                        return new AirFill(Result.PARTIAL, w, kept, cur, up);
-                    }
-                }
-                perLevel.addTo(lv, 1);
-                int fromHere = 0;
-                for (it.unimi.dsi.fastutil.ints.Int2IntMap.Entry e : perLevel.int2IntEntrySet()) {
-                    if (e.getIntKey() >= lv) {
-                        fromHere += e.getIntValue();
-                    }
-                }
-                if (fromHere > capacity || ++held > walkLimit) {
-                    // As much as the compressors hold, a whole layer at a time.
-                    LongArrayList kept = w.airAbove(lv);
-                    if (kept.isEmpty()) {
-                        return new AirFill(Result.OVERSIZE, w, kept, cur, cur);
-                    }
-                    w.capped = true;
-                    return new AirFill(Result.PARTIAL, w, kept, cur, cur);
-                }
-                w.airCells.add(cur);
-                w.airLevels.add(lv);
-                if (pastTrap) {
-                    w.pastTrap.add(cur);
-                }
-            }
-            BlockState here = stateAt(level, others, at);
-            for (Direction d : ways) {
-                if (closes(level, at, here, d)) {
-                    continue;
-                }
-                next.setWithOffset(at, d);
-                long key = next.asLong();
-                if (w.parent.containsKey(key)) {
-                    continue;
-                }
-                if (tooBig != null && tooBig.test(key)) {
-                    return new AirFill(Result.OVERSIZE, w, new LongArrayList(), cur, key);
-                }
-                if (next.getY() < level.getMinBuildHeight()) {
-                    return new AirFill(Result.LEAK, w, new LongArrayList(), cur, key);
-                }
-                if (next.getY() >= level.getMaxBuildHeight()) {
-                    w.vented = true; // out of the top of the world: the open air
-                    continue;
-                }
-                if (!loaded(level, others, next)) {
-                    return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, key);
-                }
-                if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
-                    continue;
-                }
-                if (others != null && others.occupied(next)) {
-                    // Another ship's block stands in it -- a ship parked in this room, a block set on
-                    // one: no murk can be there, so it is the room's, though the air walks no further
-                    // through it. Left out, this frame's renderer found the cell empty and took it for
-                    // open murk, drawing a surface and fog walls round the block inside a room of air.
-                    // Any of it under the surface: a block whose middle is over it still dips into it on a
-                    // tilted ship, and the surface showed in it, through glass.
-                    w.foreign = true;
-                    w.parent.put(key, cur);
-                    holdForeign(w, next.immutable(), pastTrap);
-                    continue;
-                }
-                if (others != null && others.blocks(at, next)) {
-                    w.foreign = true;
-                    continue;
-                }
-                w.parent.put(key, cur);
-                queue.add(key, w.levelOf(next));
-            }
-        }
-        // Nothing under the surface to hold: a room wholly above it is sealed with nothing to do, while
-        // air let out into the open above it has simply gone.
-        return new AirFill(w.airCells.isEmpty() && w.vented ? Result.LEAK : Result.SEALED, w, w.airCells, 0L, 0L);
+        return true;
     }
 
     /**
-     * Whether the murk over {@code pos} -- a cell under the open sky of its own frame, below the
-     * surface -- is the murk outside, rather than murk walled in at the surface by a shaft, a pit or a
-     * ship's open hold whose sides stand clear of it. The cell's column is open all the way up, so it
-     * meets the murk's top layer: the last cell up it whose centre is still under the surface. Spread
-     * through that layer from there, sideways only, in the fill's own frame: walled in within
-     * {@link #SURFACE_ENCLOSURE_LIMIT} cells, it is a shaft's; out past the fill's own frame (off a
-     * ship's plot) it is the open murk. On a tilted ship the layer is the plot's, which only roughly
-     * follows the surface. 1 for the murk outside, 0 walled in, -1 when the layer runs into a chunk that
-     * is not loaded.
+     * One cell, highest first: the walk climbs to the top, then comes down as the air's line would, and a
+     * cell reached again after coming down is past a trap. Returns the fill's end, or null to go on.
+     */
+    private static AirFill visit(Walk w, long cur, int lv) {
+        if (w.low == Integer.MAX_VALUE) {
+            if (lv < w.peak) {
+                w.low = lv; // coming down from the top
+            } else {
+                w.peak = lv;
+            }
+        } else {
+            w.low = Math.min(w.low, lv);
+        }
+        boolean pastTrap = lv > w.low;
+        BlockPos.MutableBlockPos at = w.at.set(cur);
+        w.order.add(cur);
+        boolean open = escapes(w.level, w.others, at);
+        if (open && w.others != null && w.others.covered(at)) {
+            w.foreign = true; // open in its own frame, but under another's roof
+            open = false;
+        }
+        Direction[] ways = DIRECTIONS;
+        if (w.worldY(at) >= w.surfaceAt(at)) {
+            w.clean.add(cur); // clean air already: walked for the room's shape, never held
+            if (open) {
+                w.vented = true;
+                ways = DOWN_ONLY; // out in the open air: only back down into whatever is below
+            } else if (++w.above > w.aboveBudget) {
+                w.vented = true; // a building this big is as good as the open air
+                return null;
+            }
+        } else {
+            AirFill done = hold(w, cur, lv, pastTrap, open);
+            if (done != null) {
+                return done;
+            }
+        }
+        return spread(w, cur, ways, pastTrap);
+    }
+
+    // Holds a cell under the surface, unless it opens to the murk outside or the compressors' capacity is
+    // used up: then the fill ends with what it holds above that, returned.
+    private static AirFill hold(Walk w, long cur, int lv, boolean pastTrap, boolean open) {
+        if (open) {
+            byte murk = opensToMurk(w, w.at);
+            if (murk < 0) {
+                return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, cur);
+            }
+            if (murk > 0) {
+                // Out into the murk: the air holds above here, or above the trap it got past to come here.
+                long up = BlockPos.offset(cur, Direction.UP);
+                LongArrayList kept = pastTrap ? w.airAboveTrap(w.low) : w.airAbove(lv);
+                if (kept.isEmpty()) {
+                    return new AirFill(Result.LEAK, w, kept, cur, up);
+                }
+                w.spilled = true;
+                return new AirFill(Result.PARTIAL, w, kept, cur, up);
+            }
+        }
+        w.perLevel.addTo(lv, 1);
+        int fromHere = 0;
+        for (it.unimi.dsi.fastutil.ints.Int2IntMap.Entry e : w.perLevel.int2IntEntrySet()) {
+            if (e.getIntKey() >= lv) {
+                fromHere += e.getIntValue();
+            }
+        }
+        if (fromHere > w.capacity || ++w.held > w.walkLimit) {
+            LongArrayList kept = w.airAbove(lv); // as much as the compressors hold, a whole layer at a time
+            if (kept.isEmpty()) {
+                return new AirFill(Result.OVERSIZE, w, kept, cur, cur);
+            }
+            w.capped = true;
+            return new AirFill(Result.PARTIAL, w, kept, cur, cur);
+        }
+        w.airCells.add(cur);
+        w.airLevels.add(lv);
+        if (pastTrap) {
+            w.pastTrap.add(cur);
+        }
+        return null;
+    }
+
+    // Queues the open neighbours of w.at (cell cur) along `ways`; returns the fill's end if one leaks it.
+    private static AirFill spread(Walk w, long cur, Direction[] ways, boolean pastTrap) {
+        Level level = w.level;
+        Others others = w.others;
+        BlockPos.MutableBlockPos at = w.at;
+        BlockPos.MutableBlockPos next = w.next;
+        BlockState here = stateAt(level, others, at);
+        for (Direction d : ways) {
+            if (closes(level, at, here, d)) {
+                continue;
+            }
+            next.setWithOffset(at, d);
+            long key = next.asLong();
+            if (w.parent.containsKey(key)) {
+                continue;
+            }
+            if (w.tooBig != null && w.tooBig.test(key)) {
+                return new AirFill(Result.OVERSIZE, w, new LongArrayList(), cur, key);
+            }
+            if (next.getY() < level.getMinBuildHeight()) {
+                return new AirFill(Result.LEAK, w, new LongArrayList(), cur, key);
+            }
+            if (next.getY() >= level.getMaxBuildHeight()) {
+                w.vented = true; // out of the top of the world: the open air
+                continue;
+            }
+            if (!loaded(level, others, next)) {
+                return new AirFill(Result.UNLOADED, w, new LongArrayList(), cur, key);
+            }
+            if (closes(level, next, stateAt(level, others, next), d.getOpposite())) {
+                continue;
+            }
+            if (others != null && others.occupied(next)) {
+                // Another ship's block in the room holds no murk, so it is the room's, though the air walks
+                // no further through it; left out, the renderer drew the surface round it.
+                w.foreign = true;
+                w.parent.put(key, cur);
+                holdForeign(w, next.immutable(), pastTrap);
+                continue;
+            }
+            if (others != null && others.blocks(at, next)) {
+                w.foreign = true;
+                continue;
+            }
+            w.parent.put(key, cur);
+            w.queue.add(key, w.levelOf(next));
+        }
+        return null;
+    }
+
+    /**
+     * Whether the murk over open cell {@code pos} is the murk outside: spread through the murk's top layer,
+     * walled in within SURFACE_ENCLOSURE_LIMIT cells is a shaft's. 1 outside, 0 walled in, -1 unloaded.
      */
     private static byte opensToMurk(Walk w, BlockPos pos) {
         Level level = w.level;
@@ -649,11 +619,8 @@ public final class AirFill {
     }
 
     /**
-     * Another frame's block in the room, {@code pos}: the room's, if any of it is under the surface. And
-     * so, on along the room's own walls, is each of that frame's blocks that rests on one -- a roof set
-     * on another ship's walls, flipped or turned, rarely meets them flush: the slit between, thinner
-     * than a block and walled at both ends by solid blocks, is sealed, as is the room's own. Left out,
-     * the surface showed through the roof's glass along the tops of the walls, in cells no fill came to.
+     * Another frame's block in the room is the room's if any of it dips under the surface, and so is each of
+     * its blocks resting on the room's walls, as a roof never meets walls flush and the slit is sealed.
      */
     private static void holdForeign(Walk w, BlockPos pos, boolean pastTrap) {
         LongArrayFIFOQueue todo = new LongArrayFIFOQueue();
@@ -697,13 +664,8 @@ public final class AirFill {
         return others == null || others.ownHas(pos) ? level.isLoaded(pos) : others.loaded(pos);
     }
 
-    // Open air: a cell with nothing above it that stops movement is under the open sky, and outside
-    // whatever else surrounds it. Asked of the MOTION_BLOCKING heightmap, not canSeeSky: that one
-    // answers by sky light, which glass lets straight through, so every cell under a glass roof read
-    // as open sky and no glass room could seal. A dimension without a sky (the Nether) never reports
-    // this, and leans on the capacity alone. Past a ship's plot its own frame has nothing overhead (and
-    // its heightmap is never asked there, which would load a chunk out in plot space): only the other
-    // frames can cover it, which the fill asks of them next.
+    // Open sky by the MOTION_BLOCKING heightmap, not canSeeSky, which sees through glass roofs. Past a ship's
+    // plot only other frames can cover a cell, so the heightmap is not asked there.
     private static boolean escapes(Level level, Others others, BlockPos pos) {
         if (!level.dimensionType().hasSkyLight()) {
             return false;
@@ -713,11 +675,8 @@ public final class AirFill {
     }
 
     /**
-     * Whether the block at {@code pos} closes its {@code face} to air. It does when its collision
-     * shape covers that face whole, or makes a whole wall across the cell anywhere along the face's
-     * axis -- a door whose panel stands in the middle of its block (Create's sliding doors) shuts the
-     * way through as surely as one flush against a face. A block tagged
-     * {@link ModTags#LETS_AIR_THROUGH} never closes anything.
+     * Whether the block closes {@code face} to air: its collision shape covers the face, or walls the cell
+     * across that axis anywhere (a sliding door's panel). Never for {@link ModTags#LETS_AIR_THROUGH}.
      */
     public static boolean closes(Level level, BlockPos pos, BlockState state, Direction face) {
         if (state.isAir()) {
