@@ -14,7 +14,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -64,10 +63,7 @@ public final class AirPocketTests {
         BlockPos box = new BlockPos(base.getX() + 11, t.yb - 1, base.getZ() + 3);
         buildBellAndBox(level, bell, box);
         // The search runs about players, so one stands by.
-        // Deprecated for removal with no replacement in 1.21.1 that gives a ServerPlayer in the level.
-        @SuppressWarnings("removal")
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.CREATIVE);
+        ServerPlayer player = TestPlayers.join(helper, "fogged-rooms");
         player.moveTo(base.getX() + 8.5, t.yb + 6.0, base.getZ() + 5.5);
         t.player = player;
         t.bellTop = bell.offset(2, 3, 2); // highest air cell, under the roof's middle
@@ -179,10 +175,7 @@ public final class AirPocketTests {
         }
         java.util.List<com.fogged.debug.PocketTestMap.Probe> probes =
                 com.fogged.debug.PocketTestMap.buildAt(level, feet, yb, Mth.ceil(high) + 3);
-        // Deprecated for removal with no replacement in 1.21.1 that gives a ServerPlayer in the level.
-        @SuppressWarnings("removal")
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.CREATIVE);
+        ServerPlayer player = TestPlayers.join(helper, "fogged-map");
         player.moveTo(feet.getX() + 30.5, yb + 8.0, feet.getZ() + 8.5);
 
         helper.startSequence()
