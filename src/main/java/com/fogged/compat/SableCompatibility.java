@@ -571,13 +571,8 @@ public final class SableCompatibility {
     }
 
     /**
-     * Lay dissolve discs along the part of every sub-level that meets the surface, so the plane dithers
-     * open around a hull the way it does around a crossing entity. A sub-level is not an entity and so
-     * never turns up in the renderer's entity query -- this is that query's other half.
-     *
-     * <p>One disc per {@code spacing} blocks of the hull's footprint, wherever the hull is actually
-     * there: a lattice, not one disc over the whole bounding box, or a pointed bow would open a round
-     * hole in the murk well off the ship.
+     * Lays dissolve discs where every sub-level meets the surface, as the plane does round a crossing entity
+     * (a sub-level is no entity): one per {@code spacing} blocks where the hull is, not one over its box.
      */
     public static void sampleHoles(Level level, double surfaceY, double vertRange, double spacing, double radius,
             double camX, double camZ, double range, HoleSink sink) {
@@ -588,7 +583,6 @@ public final class SableCompatibility {
         Vector3d a = new Vector3d();
         Vector3d b = new Vector3d();
         BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();
-
         for (SubLevel sub : container.getAllSubLevels()) {
             // The pose the hull is drawn with this frame, not the logical one (where it will be at the
             // end of the tick): the discs went on ahead of a moving ship and caught up once a tick.
@@ -622,52 +616,62 @@ public final class SableCompatibility {
             // The hull's own height nearest the surface: a hull just clear of it is still asked about
             // at the row facing it, which is what its disc is then faded out by.
             double probeY = Mth.clamp(surfaceY, bb.minY() + sy, bb.maxY() + sy);
-            // The lattice is laid on the ship's own grid, across the two of its axes that lie flattest,
-            // and each point carried along the third to where it meets probeY. Laid on the world's grid
-            // (as it was) a moving or turning hull slid under it, and its discs popped in and out.
-            pose.transformPosition(b.set(0.0, 0.0, 0.0), a);
+            // The lattice lies on the ship's own grid across its two flattest axes, each point carried along
+            // the third to probeY; on the world's grid a moving hull slid under it and its discs popped.
             double[] rise = new double[3];
-            for (int k = 0; k < 3; k++) {
-                pose.transformPosition(b.set(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0), b);
-                rise[k] = b.y - a.y;
-            }
-            int up = 0;
-            for (int k = 1; k < 3; k++) {
-                if (Math.abs(rise[k]) > Math.abs(rise[up])) {
-                    up = k;
-                }
-            }
-            // The axis it was laid across last time stays the one until another rises clearly past it:
-            // at the tie, rolling through 45 degrees, it flipped back and forth and the whole lattice
-            // jumped between two sets of axes with every flip.
-            Integer was = HOLE_UP.get(sub);
-            if (was != null && was != up && Math.abs(rise[was]) * UP_HYSTERESIS >= Math.abs(rise[up])) {
-                up = was;
-            }
-            HOLE_UP.put(sub, up);
-            if (Math.abs(rise[up]) < 1.0e-6) {
+            int up = upAxis(sub, pose, rise, a, b);
+            if (up < 0) {
                 continue;
             }
-            int u = up == 0 ? 1 : 0;
-            int v = up == 2 ? 1 : 2;
-            double[] p = new double[3];
-            for (double cu = lo[u] + 0.5 * spacing; cu < hi[u]; cu += spacing) {
-                for (double cv = lo[v] + 0.5 * spacing; cv < hi[v]; cv += spacing) {
-                    p[u] = cu;
-                    p[v] = cv;
-                    p[up] = 0.0;
-                    pose.transformPosition(a.set(p[0], p[1], p[2]), b);
-                    p[up] = (probeY - b.y) / rise[up];
-                    if (p[up] < lo[up] || p[up] >= hi[up]) {
-                        continue;
-                    }
-                    local.set(Mth.floor(p[0]), Mth.floor(p[1]), Mth.floor(p[2]));
-                    if (!com.fogged.Solidity.blocksMotion(subLevel.getBlockState(local))) {
-                        continue;
-                    }
-                    pose.transformPosition(a.set(p[0], p[1], p[2]), b);
-                    sink.accept(b.x, b.z, radius, gap);
+            layLattice(subLevel, pose, lo, hi, up, rise, probeY, spacing, local, a, b, radius, gap, sink);
+        }
+    }
+
+    // The ship axis that rises most in the world, into rise its rise per block along each; it stays the
+    // same until another rises clearly past it, or at 45 degrees of roll the lattice jumps. -1 when level.
+    private static int upAxis(SubLevel sub, Pose3dc pose, double[] rise, Vector3d a, Vector3d b) {
+        pose.transformPosition(b.set(0.0, 0.0, 0.0), a);
+        for (int k = 0; k < 3; k++) {
+            pose.transformPosition(b.set(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0), b);
+            rise[k] = b.y - a.y;
+        }
+        int up = 0;
+        for (int k = 1; k < 3; k++) {
+            if (Math.abs(rise[k]) > Math.abs(rise[up])) {
+                up = k;
+            }
+        }
+        Integer was = HOLE_UP.get(sub);
+        if (was != null && was != up && Math.abs(rise[was]) * UP_HYSTERESIS >= Math.abs(rise[up])) {
+            up = was;
+        }
+        HOLE_UP.put(sub, up);
+        return Math.abs(rise[up]) < 1.0e-6 ? -1 : up;
+    }
+
+    // A disc every `spacing` blocks across the two axes other than `up`, where the hull has a solid block
+    // at probeY; bounds lo..hi in the ship's own blocks.
+    private static void layLattice(Level subLevel, Pose3dc pose, int[] lo, int[] hi, int up, double[] rise, double probeY,
+            double spacing, BlockPos.MutableBlockPos local, Vector3d a, Vector3d b, double radius, double gap, HoleSink sink) {
+        int u = up == 0 ? 1 : 0;
+        int v = up == 2 ? 1 : 2;
+        double[] p = new double[3];
+        for (double cu = lo[u] + 0.5 * spacing; cu < hi[u]; cu += spacing) {
+            for (double cv = lo[v] + 0.5 * spacing; cv < hi[v]; cv += spacing) {
+                p[u] = cu;
+                p[v] = cv;
+                p[up] = 0.0;
+                pose.transformPosition(a.set(p[0], p[1], p[2]), b);
+                p[up] = (probeY - b.y) / rise[up];
+                if (p[up] < lo[up] || p[up] >= hi[up]) {
+                    continue;
                 }
+                local.set(Mth.floor(p[0]), Mth.floor(p[1]), Mth.floor(p[2]));
+                if (!com.fogged.Solidity.blocksMotion(subLevel.getBlockState(local))) {
+                    continue;
+                }
+                pose.transformPosition(a.set(p[0], p[1], p[2]), b);
+                sink.accept(b.x, b.z, radius, gap);
             }
         }
     }

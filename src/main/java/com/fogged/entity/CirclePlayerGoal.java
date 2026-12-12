@@ -222,11 +222,9 @@ public final class CirclePlayerGoal extends Goal {
             mob.getNavigation().stop();
             heading = Math.toRadians(mob.getYRot() + 90);
         }
-
         double radius = 4 + mob.getBbWidth() * 2;
         double dx = mob.getX() - player.getX();
         double dz = mob.getZ() - player.getZ();
-
         if (m.facing()) {
             // Facing the player, its own right is a step round the circle; forward/back holds the radius.
             mob.getNavigation().stop();
@@ -237,7 +235,12 @@ public final class CirclePlayerGoal extends Goal {
             strafe(forward, right ? -1 : 1, STRAFE_SPEED * speed(m)); // positive strafe is to the mob's left
             return;
         }
+        circle(m, dx, dz, radius);
+    }
 
+    // Walks the circle: the tangent in the chosen direction, bent toward or away from the player to hold the
+    // radius (right, as it sees it facing the player, shrinks the angle round them); round obstacles by path.
+    private void circle(Mode m, double dx, double dz, double radius) {
         if (detour > 0) {
             // Pathfinding round something; steering resumes once it arrives or runs out of time.
             if (--detour == 0 || mob.getNavigation().isDone()) {
@@ -246,9 +249,6 @@ public final class CirclePlayerGoal extends Goal {
             }
             return;
         }
-
-        // The circle's tangent in the chosen direction, bent toward or away from the player to hold the
-        // radius. Going right (as the mob sees it facing the player) is the angle round the player shrinking.
         double dist = Math.max(1e-3, Math.sqrt(dx * dx + dz * dz));
         double outX = dx / dist, outZ = dz / dist;
         double side = right ? 1 : -1;
@@ -256,7 +256,6 @@ public final class CirclePlayerGoal extends Goal {
         double pull = Math.max(-1, Math.min(1, (dist - radius) * RADIUS_PULL));
         double wanted = Math.atan2(tanZ - outZ * pull, tanX - outX * pull);
         heading += Math.max(-MAX_TURN, Math.min(MAX_TURN, Math.IEEEremainder(wanted - heading, 2 * Math.PI)));
-
         double hx = Math.cos(heading), hz = Math.sin(heading);
         jumpUp(hx, hz);
         stuck = mob.horizontalCollision ? stuck + 1 : 0;

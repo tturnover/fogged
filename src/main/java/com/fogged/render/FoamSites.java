@@ -12,18 +12,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.phys.Vec3;
 
-// Where the waterline actually touches something, cached per chunk, so foam particles can be thrown
-// anywhere in the loaded world rather than inside a radius around the camera.
-//
-// The waterline map (WaterlineMap) is a camera-centred grid capped at 192 blocks, and emitting from it
-// meant foam stopped a short way out and visibly travelled with the player. This is the same idea
-// Particular uses for waterfall spray: find the interesting columns once, remember them per chunk, and
-// emit from the remembered set. A site is an OPEN column (the surface exists there) with at least one
-// closed neighbour -- exactly the block edge the painted foam ring is drawn around.
-//
-// Scanning is spread over ticks and each chunk is refreshed on a slow rotation, so nothing here is a
-// frame cost: a chunk's waterline only changes when someone builds at the surface, or when the
-// surface itself drifts a whole block, and the latter clears the cache outright.
+// Where the waterline touches something, cached per chunk (an open column with a closed neighbour), so
+// foam is thrown across the loaded world, not only inside the camera-centred map. Scanned a few chunks a
+// tick on a slow rotation; a surface that moves a whole block clears it.
 public final class FoamSites {
 
     // How far out sites are kept, bounded by the render distance -- past that the chunks are not
@@ -130,40 +121,7 @@ public final class FoamSites {
         if (chunk == null) {
             return false;
         }
-        int baseX = chunkX << 4;
-        int baseZ = chunkZ << 4;
-
-
-        // How strongly each column blocks the surface, over the chunk plus a one-block border so a
-        // column on the chunk edge can see the neighbour it borders without a second lookup per side.
-        // 1 where the surface row itself is closed, and the band row's lesser weight where only that
-        // is -- so something sitting just clear of the surface still rings it, just more faintly.
-        float[] closed = new float[18 * 18];
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int z = -1; z <= 16; z++) {
-            for (int x = -1; x <= 16; x++) {
-                // The surface row first, at full weight; then the rest of the band, and only while a
-                // row could still raise the answer -- a full-weight hit ends the column outright.
-                // Each column at its own surface, as the foam map takes it (WaterlineMap.reseedColumn).
-                double sy = MurkSurfaces.at(baseX + x + 0.5, baseZ + z + 0.5, MurkSurfaces.eyeY(), surfaceY);
-                int by = sy == surfaceY ? surfaceRow : MurkSurfaces.row(sy);
-                float w = 0.0F;
-                for (int y = WaterlineMap.bandLow(sy, band); y <= WaterlineMap.bandHigh(sy, band) && w < 1.0F; y++) {
-                    float rowWeight = y == by
-                            ? 1.0F
-                            : WaterlineMap.bandFalloff(WaterlineMap.rowGap(sy, y), band);
-                    if (rowWeight <= w) {
-                        continue;
-                    }
-                    pos.set(baseX + x, y, baseZ + z);
-                    if (WaterlineMap.columnClosed(level.getBlockState(pos))) {
-                        w = rowWeight;
-                    }
-                }
-                closed[(z + 1) * 18 + (x + 1)] = w;
-            }
-        }
-
+        float[] closed = closedColumns(level, chunkX << 4, chunkZ << 4, surfaceRow, surfaceY, band);
         short[] sites = new short[256];
         int count = 0;
         for (int z = 0; z < 16; z++) {
@@ -194,6 +152,33 @@ public final class FoamSites {
     }
 
     private static final short[] EMPTY = new short[0];
+
+    // How strongly each column blocks the surface, over the chunk and a one-block border: 1 where its
+    // surface row is closed, the band's lesser weight where only a row near it is, each at its own surface.
+    private static float[] closedColumns(Level level, int baseX, int baseZ, int surfaceRow, double surfaceY, double band) {
+        float[] closed = new float[18 * 18];
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = -1; z <= 16; z++) {
+            for (int x = -1; x <= 16; x++) {
+                double sy = MurkSurfaces.at(baseX + x + 0.5, baseZ + z + 0.5, MurkSurfaces.eyeY(), surfaceY);
+                int by = sy == surfaceY ? surfaceRow : MurkSurfaces.row(sy);
+                float w = 0.0F;
+                // Only rows that could still raise the answer; a full-weight hit ends the column.
+                for (int y = WaterlineMap.bandLow(sy, band); y <= WaterlineMap.bandHigh(sy, band) && w < 1.0F; y++) {
+                    float rowWeight = y == by ? 1.0F : WaterlineMap.bandFalloff(WaterlineMap.rowGap(sy, y), band);
+                    if (rowWeight <= w) {
+                        continue;
+                    }
+                    pos.set(baseX + x, y, baseZ + z);
+                    if (WaterlineMap.columnClosed(level.getBlockState(pos))) {
+                        w = rowWeight;
+                    }
+                }
+                closed[(z + 1) * 18 + (x + 1)] = w;
+            }
+        }
+        return closed;
+    }
 
     // Throw a few particles from remembered sites. Chunks are drawn from uniformly rather than
     // positions from the whole area, so the budget lands on waterline instead of mostly on open ground

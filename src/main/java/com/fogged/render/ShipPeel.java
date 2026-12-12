@@ -41,23 +41,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where the sealed rooms on Sable ships hold air, as the camera sees it this frame: per pixel, the depth
- * where its line of sight first goes into a room's air and where it first comes out again. The murk's
- * plane and volume leave out what lies between (fog_plane.fsh, murk_composite.fsh).
- *
- * <p>Sable keeps water out of its ships' hulls the same way (its water occlusion): each room's air is a
- * mesh of its outer faces, built once in the ship's own blocks and drawn every frame through the pose
- * Sable drew the ship with, its front faces into one depth buffer and its back faces into another. The
- * cut follows the hull exactly, whatever the ship's turn, with no grid of the world's to step along and
- * no limit on how many rooms there are -- where the per-block lookup it stands in for (ShipRooms'
- * textures) is a matrix of floats into a 64-block square, for four rooms at most, and stairs at every
- * tilted edge.
- *
- * <p>A room's air stops under the surface, while the surface runs through the block over it: each mesh
- * takes in the block over every top block of air too, so the plane is cut where it crosses that block.
- * Over the surface that block is clean air anyway; a roof there hides the plane itself.
- *
- * <p>Not under a shader pack, whose world is drawn by its own programs: there the lookup stays.
+ * Where the sealed rooms on Sable ships hold air as the camera sees it: per pixel, the depth where the line
+ * of sight goes into a room's air and comes out, drawn from each room's face mesh through the ship's pose
+ * (as Sable's water occlusion does), so the murk's plane and volume skip what lies between. Each mesh takes
+ * in the block over its top air, where the surface runs; not under a shader pack.
  */
 @net.neoforged.fml.common.EventBusSubscriber(modid = Fogged.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class ShipPeel {
@@ -133,10 +120,16 @@ public final class ShipPeel {
         lastRooms = meshes.size();
         lastInside = cameraInside;
         lastState = "drawn";
+        drawDepths(meshes, poses, projection, cameraInside);
+        active = true;
+    }
+
+    // Where each line of sight goes into the rooms (faces toward the camera, from the eye on when inside
+    // one) and comes out (faces away), into close and far; puts back the framebuffer that was bound.
+    private static void drawDepths(List<Mesh> meshes, List<Matrix4f> poses, Matrix4f projection, boolean cameraInside) {
         int bound = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         var main = Minecraft.getInstance().getMainRenderTarget();
         ensureTargets(main.width, main.height);
-
         RenderSystem.colorMask(false, false, false, false);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
@@ -145,20 +138,14 @@ public final class ShipPeel {
         // Faces nearer than the near plane still count: from just outside a wall, or inside the room.
         GL11.glEnable(GL32.GL_DEPTH_CLAMP);
         ShaderInstance shader = GameRenderer.getPositionShader();
-
-        // Where each line of sight goes in: the faces toward the camera. From inside a room it is in
-        // already, from the eye on.
         draw(close, cameraInside ? 0.0 : 1.0, GL11.GL_BACK, meshes, poses, projection, shader);
-        // Where it comes out: the faces away from it.
         draw(far, 1.0, GL11.GL_FRONT, meshes, poses, projection, shader);
-
         GL11.glDisable(GL32.GL_DEPTH_CLAMP);
         GL11.glCullFace(GL11.GL_BACK);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.colorMask(true, true, true, true);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
         GlStateManager._viewport(0, 0, main.width, main.height);
-        active = true;
     }
 
     private static void draw(TextureTarget target, double clear, int cull, List<Mesh> meshes, List<Matrix4f> poses,

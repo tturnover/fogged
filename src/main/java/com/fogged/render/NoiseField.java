@@ -24,21 +24,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
-// The surface's noise fields baked into a texture: the vapour's terrace field and the plane's spot
-// field (see fogged_field.glsl), one texel per pixel-snap cell, over a square of the world centred
-// on the camera. Both fields are functions of the world position and a slow clock, and every one of
-// the mist's ten sheets evaluated the same field for its pixel -- two fbm passes of four octaves
-// each, per sheet, per pixel, which was most of what the mod spent on the GPU. Now the field is
-// evaluated once per cell, a few times a second, and each pixel fetches its texel.
-//
-// World-anchored the way the shaders are: the fields tile at NOISE_ANCHOR blocks, so baking them
-// with the same anchor-relative coordinates the shaders use gives the same values, and an anchor
-// flip changes nothing in the texture. Rebaked when the camera drifts far enough from the texture's
-// centre, when the map's cell resolution changes, and every BAKE_INTERVAL_MS for the boil -- at its
-// rate (one reshuffle per ten seconds) that is more than smooth enough.
-//
-// Baked at the start of the frame (RenderFrameEvent.Pre), before the world render: under an Iris
-// shader pack that is the one window where this mod's own shaders draw (see IrisCompatibility).
+// The surface's noise fields (fogged_field.glsl) baked into a camera-centred texture a few times a second,
+// so each pixel of the mist's ten sheets fetches a texel instead of running two fbm passes. Baked at the
+// frame's start, before the world render, the one window where this mod's shaders draw under Iris.
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class NoiseField {
 
@@ -128,11 +116,15 @@ public final class NoiseField {
         }
         lastBakeMs = now;
         time = FogShaders.animTimeSeconds();
+        bake(mc, shader, cam);
+        valid = true;
+    }
 
-        // Anchor-relative, as the readers' worldXZ is (see FogPlaneRenderer.NOISE_ANCHOR).
+    // Draws the noise into the texture, anchor-relative as the readers' worldXZ is
+    // (FogPlaneRenderer.NOISE_ANCHOR), and puts back the framebuffer that was bound.
+    private static void bake(Minecraft mc, ShaderInstance shader, Vec3 cam) {
         double ax = Math.rint(cam.x / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         double az = Math.rint(cam.z / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
-
         int previousFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int mainW = mc.getMainRenderTarget().width;
         int mainH = mc.getMainRenderTarget().height;
@@ -159,6 +151,5 @@ public final class NoiseField {
         RenderSystem.enableDepthTest();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, previousFbo);
         GlStateManager._viewport(0, 0, mainW, mainH);
-        valid = true;
     }
 }

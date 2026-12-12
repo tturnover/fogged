@@ -50,10 +50,8 @@ public final class FogDebugOverlay {
         if (mc.getDebugOverlay().showDebugScreen()) {
             return;
         }
-
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
         boolean fogged = MurkField.foggedView(mc.level, cam);
-
         List<Line> lines = new ArrayList<>();
         lines.add(new Line("Fogged  view=" + Config.DEBUG_VIEW.get(), PLAIN));
         lines.add(new Line(String.format("surface %.2f  here %.2f  camera %.2f", MurkField.openSurface(mc.level),
@@ -85,6 +83,25 @@ public final class FogDebugOverlay {
                 : "ship peel: " + ShipPeel.lastState, ShipPeel.lastRooms > 0 ? OK : PLAIN));
         lines.add(new Line("entity holes " + FogPlaneRenderer.lastHoles + "/32  water boxes "
                 + com.fogged.render.WaterProxies.lastBoxes + " of " + WaterlineMap.flowingColumnCount() + " columns", PLAIN));
+        timingLines(lines);
+        lines.add(new Line("foam sites in " + FoamSites.cachedChunks() + " chunks", PLAIN));
+        lines.add(new Line("vapor " + (Config.VAPOR_STRENGTH.get() > 0.0
+                ? FogVapor.SHEETS + " sheets"
+                        + (FogVapor.UNDERSIDE ? " both sides" : "")
+                        + (FogVapor.UNDERWATER ? " x2 (under water)" : "")
+                : "off (vaporStrength 0)"), PLAIN));
+        lines.add(fogLine());
+        lines.add(mixinLine());
+        int y = MARGIN;
+        GuiGraphics g = event.getGuiGraphics();
+        for (Line line : lines) {
+            g.drawString(mc.font, line.text, MARGIN, y, line.color);
+            y += LINE_HEIGHT;
+        }
+    }
+
+    // What the plane, vapour, composite and foam map cost, CPU and GPU, and the map's size.
+    private static void timingLines(List<Line> lines) {
         lines.add(new Line(String.format("cpu plane stage %.2f ms = map %.2f + depth copy %.2f + water boxes %.2f + rest",
                 FogPlaneRenderer.lastStageMs, FogPlaneRenderer.lastMapMs, FogPlaneRenderer.lastCaptureMs,
                 FogPlaneRenderer.lastProxyMs), PLAIN));
@@ -97,29 +114,10 @@ public final class FogDebugOverlay {
         lines.add(new Line(String.format("waterline %d blk @ %d cells/blk  tex %d  fade %.0f..%.0f blk",
                 WaterlineMap.size(), WaterlineMap.cellsPerBlock(), WaterlineMap.textureId(),
                 fade[0], fade[1]), PLAIN));
-        lines.add(new Line("foam sites in " + FoamSites.cachedChunks() + " chunks", PLAIN));
-        lines.add(new Line("vapor " + (Config.VAPOR_STRENGTH.get() > 0.0
-                ? FogVapor.SHEETS + " sheets"
-                        + (FogVapor.UNDERSIDE ? " both sides" : "")
-                        + (FogVapor.UNDERWATER ? " x2 (under water)" : "")
-                : "off (vaporStrength 0)"), PLAIN));
-        lines.add(fogLine());
-        lines.add(mixinLine());
-
-        int y = MARGIN;
-        GuiGraphics g = event.getGuiGraphics();
-        for (Line line : lines) {
-            g.drawString(mc.font, line.text, MARGIN, y, line.color);
-            y += LINE_HEIGHT;
-        }
     }
 
-    // What the terrain shaders were actually handed at the last terrain draw, against what the config
-    // asks for. This is the line that separates "the murk reaches too far because nothing fogged the
-    // terrain" from "the murk reaches too far even though the terrain was fogged correctly" -- the
-    // first is a hook that lost (see FogModifier, SodiumCompatibility), the second is the screen-space
-    // pass. Shape matters as much as distance: a cylinder reaches 1.41x further looking down than a
-    // sphere of the same radius (see FogModifier.onRenderFog).
+    // The fog the terrain shaders were handed at the last terrain draw against what the config asks: it
+    // tells a hook that lost (FogModifier, SodiumCompatibility) from the screen-space pass. Shape matters too.
     private static Line fogLine() {
         String path = FogModifier.lastPath;
         if (path == null) {

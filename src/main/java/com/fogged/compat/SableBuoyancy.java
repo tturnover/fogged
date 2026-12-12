@@ -248,7 +248,6 @@ public final class SableBuoyancy {
         if (hull == null) {
             return;
         }
-
         Pose3dc pose = sub.logicalPose();
         Vector3d gravity = DimensionPhysicsData.getGravity(sub.getLevel(), pose.position());
         double g = gravity.length();
@@ -256,7 +255,6 @@ public final class SableBuoyancy {
             return; // nothing to float against
         }
         Vector3d up = gravity.div(-g); // world-space up: the way the displaced murk pushes
-
         double density = Config.SABLE_MURK_DENSITY.get();
         // The debug force overlay keeps whatever vectors it is handed, so it gets copies; with the
         // overlay off nothing is retained and one pair of scratch vectors does for the whole hull.
@@ -267,29 +265,14 @@ public final class SableBuoyancy {
         Vector3d impulse = new Vector3d();
         net.minecraft.core.BlockPos.MutableBlockPos cell = new net.minecraft.core.BlockPos.MutableBlockPos();
         double displaced = 0.0;
-
         for (int i = 0; i < hull.size; i++) {
             point.set(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5);
             pose.transformPosition(point, world);
-            // Down a well a fog_clearing block holds open the murk's top is the well's floor: the air in
-            // it holds nothing up.
-            double depth = MurkField.surface(sub.getLevel(), world.x, world.z) - world.y; // never over the open surface
+            double depth = murkDepth(sub, hull, i, world, cell);
             if (depth <= 0.0) {
                 continue;
             }
-            // Nor in a sealed room's pumped air on board: a float block standing in it displaces air,
-            // not murk (AirPockets.keptFromMurk).
-            if (AirPockets.keptFromMurk(sub.getLevel(), cell.set(hull.x[i], hull.y[i], hull.z[i]))) {
-                continue;
-            }
-            // Nor where the whole ship stands in a sealed space of the world -- a pumped hangar, a bell
-            // under the murk: the block is in that room's air. keptFromMurk only knows the ship's own
-            // rooms, asked in its plot, so a ship parked in one floated as if in open murk.
-            if (AirPockets.worldBodyAt(sub.getLevel(), new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null) {
-                continue;
-            }
-            // Eased over the block that straddles the surface, so a hull rising out of the murk loses
-            // its lift smoothly instead of a block's worth at a time.
+            // Eased over the block straddling the surface, so a rising hull loses its lift smoothly.
             double share = Math.min(1.0, depth) * hull.lift[i];
             displaced += share;
             if (density <= 0.0) {
@@ -305,6 +288,24 @@ public final class SableBuoyancy {
         if (submerged > 0.0) {
             drag(sub, handle, pose, mass, submerged, timeStep);
         }
+    }
+
+    // How deep hull block i (at world) sits in murk, 0 or less where it displaces none: over the surface
+    // or a well's floor, in a pumped room aboard, or with the ship in a sealed space of the world.
+    private static double murkDepth(ServerSubLevel sub, Hull hull, int i, Vector3d world,
+            net.minecraft.core.BlockPos.MutableBlockPos cell) {
+        double depth = MurkField.surface(sub.getLevel(), world.x, world.z) - world.y;
+        if (depth <= 0.0) {
+            return 0.0;
+        }
+        if (AirPockets.keptFromMurk(sub.getLevel(), cell.set(hull.x[i], hull.y[i], hull.z[i]))) {
+            return 0.0;
+        }
+        // keptFromMurk knows only the ship's own rooms, asked in its plot.
+        if (AirPockets.worldBodyAt(sub.getLevel(), new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null) {
+            return 0.0;
+        }
+        return depth;
     }
 
     // The murk's viscosity: bleed a share of the submerged hull's speed and spin per second. Capped at
@@ -370,7 +371,6 @@ public final class SableBuoyancy {
             // the coarsest lattice that keeps the scan within MAX_SCAN_CELLS
         }
         double latticeShare = (double) stride * stride * stride; // blocks each scanned cell stands in for
-
         // First pass: how many float blocks there are, and how much lift they carry between them.
         int found = 0;
         double liftTotal = 0.0;
@@ -389,17 +389,17 @@ public final class SableBuoyancy {
         if (found == 0) {
             return new Hull(0, tick, mass);
         }
-
-        // Second pass: keep every keepEvery-th of them, each carrying ITS OWN lift rather than an equal
-        // share of the hull's. A block that floats harder than its neighbour has to pull harder at its
-        // own place, or the wool at one end and the rope at the other come out the same and the hull
-        // has no reason to sit the way it is built. Where the sampling thins the blocks out, what is
-        // kept is scaled by what was dropped, so the hull's total lift is the same either way.
-        int budget = PROBES;
-        int keepEvery = (found + budget - 1) / budget;
+        int keepEvery = (found + PROBES - 1) / PROBES;
         Hull hull = new Hull((found + keepEvery - 1) / keepEvery, tick, mass);
         hull.liftTotal = liftTotal;
-        double thinned = latticeShare * (double) found / (double) hull.size;
+        sample(level, bounds, stride, hull, keepEvery, latticeShare * (double) found / (double) hull.size);
+        return hull;
+    }
+
+    // Every keepEvery-th float block into the hull, each with its own lift (so the hull sits as it is
+    // built), scaled by `thinned` so the total stays the same however thinly it is sampled.
+    private static void sample(Level level, BoundingBox3ic bounds, int stride, Hull hull, int keepEvery, double thinned) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int seen = 0;
         int kept = 0;
         for (int y = bounds.minY(); y <= bounds.maxY() && kept < hull.size; y += stride) {
@@ -420,7 +420,6 @@ public final class SableBuoyancy {
                 }
             }
         }
-        return hull;
     }
 
     /**
@@ -460,51 +459,61 @@ public final class SableBuoyancy {
                 out.add("sub-level: no hull");
                 continue;
             }
-            Pose3dc pose = server.logicalPose();
-            Vector3d world = new Vector3d();
-            BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
             out.add("sub-level " + hull.size + " float blocks, level " + server.getLevel().dimension().location()
                     + " same as server level " + (server.getLevel() == level));
-            int lx = Integer.MAX_VALUE, ly = Integer.MAX_VALUE, lz = Integer.MAX_VALUE, hx = Integer.MIN_VALUE, hy = Integer.MIN_VALUE, hz = Integer.MIN_VALUE;
-            for (int i = 0; i < hull.size; i++) {
-                lx = Math.min(lx, hull.x[i]); hx = Math.max(hx, hull.x[i]);
-                ly = Math.min(ly, hull.y[i]); hy = Math.max(hy, hull.y[i]);
-                lz = Math.min(lz, hull.z[i]); hz = Math.max(hz, hull.z[i]);
-            }
-            for (BlockPos b : BlockPos.betweenClosed(lx - 3, ly - 3, lz - 3, hx + 3, hy + 3, hz + 3)) {
-                if (server.getLevel().getBlockEntity(b) instanceof com.fogged.block.CompressorHost host) {
-                    long[] path = host.core().debugLeakPath();
-                    StringBuilder ps = new StringBuilder();
-                    for (long c : path) {
-                        BlockPos q = BlockPos.of(c);
-                        ps.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ())
-                                .append('=').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
-                                        server.getLevel().getBlockState(q).getBlock()).getPath());
-                    }
-                    out.add("  compressor at " + b.toShortString() + " state " + host.core().state()
-                            + " last " + host.core().debugLast() + " leak path" + ps);
-                }
-            }
-            for (int i = 0; i < hull.size; i++) {
-                pose.transformPosition(new Vector3d(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5), world);
-                double depth = MurkField.surface(server.getLevel(), world.x, world.z) - world.y;
-                cell.set(hull.x[i], hull.y[i], hull.z[i]);
-                boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell)
-                        || AirPockets.worldBodyAt(server.getLevel(),
-                                new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null; // as buoy() asks
-                StringBuilder faces = new StringBuilder();
-                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
-                    BlockPos n = cell.relative(d);
-                    AirBody p = AirPockets.at(server.getLevel(), n);
-                    faces.append(d.getName().charAt(0)).append(p != null ? (p.airAt(n.getY() + 0.5) ? 'A' : 'a')
-                            : com.fogged.Solidity.blocksMotion(server.getLevel().getBlockState(n)) ? 'S' : 'M');
-                }
-                out.add(String.format(java.util.Locale.ROOT, "  %d %d %d %s depth %.2f %s faces %s",
-                        hull.x[i], hull.y[i], hull.z[i], server.getLevel().getBlockState(cell).getBlock(),
-                        depth, depth <= 0 ? "dry" : kept ? "KEPT" : "LIFTS", faces));
-            }
+            describeCompressors(server, hull, out);
+            describeBlocks(server, hull, out);
         }
         return out;
+    }
+
+    // Each compressor within three blocks of the hull's float blocks: its state, last fill and leak path.
+    private static void describeCompressors(ServerSubLevel server, Hull hull, List<String> out) {
+        int lx = Integer.MAX_VALUE, ly = Integer.MAX_VALUE, lz = Integer.MAX_VALUE, hx = Integer.MIN_VALUE, hy = Integer.MIN_VALUE, hz = Integer.MIN_VALUE;
+        for (int i = 0; i < hull.size; i++) {
+            lx = Math.min(lx, hull.x[i]); hx = Math.max(hx, hull.x[i]);
+            ly = Math.min(ly, hull.y[i]); hy = Math.max(hy, hull.y[i]);
+            lz = Math.min(lz, hull.z[i]); hz = Math.max(hz, hull.z[i]);
+        }
+        for (BlockPos b : BlockPos.betweenClosed(lx - 3, ly - 3, lz - 3, hx + 3, hy + 3, hz + 3)) {
+            if (server.getLevel().getBlockEntity(b) instanceof com.fogged.block.CompressorHost host) {
+                long[] path = host.core().debugLeakPath();
+                StringBuilder ps = new StringBuilder();
+                for (long c : path) {
+                    BlockPos q = BlockPos.of(c);
+                    ps.append(' ').append(q.getX()).append(',').append(q.getY()).append(',').append(q.getZ())
+                            .append('=').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                                    server.getLevel().getBlockState(q).getBlock()).getPath());
+                }
+                out.add("  compressor at " + b.toShortString() + " state " + host.core().state()
+                        + " last " + host.core().debugLast() + " leak path" + ps);
+            }
+        }
+    }
+
+    // Each float block: its depth in the murk, whether it lifts (as buoy asks), and what each face touches.
+    private static void describeBlocks(ServerSubLevel server, Hull hull, List<String> out) {
+        Pose3dc pose = server.logicalPose();
+        Vector3d world = new Vector3d();
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < hull.size; i++) {
+            pose.transformPosition(new Vector3d(hull.x[i] + 0.5, hull.y[i] + 0.5, hull.z[i] + 0.5), world);
+            double depth = MurkField.surface(server.getLevel(), world.x, world.z) - world.y;
+            cell.set(hull.x[i], hull.y[i], hull.z[i]);
+            boolean kept = AirPockets.keptFromMurk(server.getLevel(), cell)
+                    || AirPockets.worldBodyAt(server.getLevel(),
+                            new net.minecraft.world.phys.Vec3(world.x, world.y, world.z)) != null; // as buoy() asks
+            StringBuilder faces = new StringBuilder();
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos n = cell.relative(d);
+                AirBody p = AirPockets.at(server.getLevel(), n);
+                faces.append(d.getName().charAt(0)).append(p != null ? (p.airAt(n.getY() + 0.5) ? 'A' : 'a')
+                        : com.fogged.Solidity.blocksMotion(server.getLevel().getBlockState(n)) ? 'S' : 'M');
+            }
+            out.add(String.format(java.util.Locale.ROOT, "  %d %d %d %s depth %.2f %s faces %s",
+                    hull.x[i], hull.y[i], hull.z[i], server.getLevel().getBlockState(cell).getBlock(),
+                    depth, depth <= 0 ? "dry" : kept ? "KEPT" : "LIFTS", faces));
+        }
     }
 
     private static final class Hull {
