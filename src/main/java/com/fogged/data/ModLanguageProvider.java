@@ -160,7 +160,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.tooltip.fog_walker.behaviour3", "_Fits_ one, swapping out the one in. Any _intake filter_ goes, but those the config forbids.");
         add("fogged.tooltip.fog_walker.condition4", "When R-clicked with an empty hand");
         add("fogged.tooltip.fog_walker.behaviour4", "_Takes the filter out_, as polluted as it is.");
-        add("fogged.tooltip.filter.polluted", "Polluted: %s/%s");
+        add("fogged.tooltip.filter.polluted", "Murk held: %s/%s blocks");
         add("fogged.tooltip.filter.summary", "A _filter_ holding _murk_. Wash it and it _clears_ for use again.");
         add("fogged.tooltip.filter.condition1", "When soaked in water");
         add("fogged.tooltip.filter.behaviour1", "Sheds the _murk_ a little every second: _dropped in_ water, or set down with water _against a side_.");

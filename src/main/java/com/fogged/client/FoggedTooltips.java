@@ -33,9 +33,11 @@ public final class FoggedTooltips {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         int polluted = stack.getOrDefault(com.fogged.registry.ModDataComponents.POLLUTION.get(), 0);
         if (polluted > 0) {
-            if (event.getFlags().isAdvanced()) {
+            int capacity = com.fogged.AirConfig.filterCapacity(stack);
+            if (event.getFlags().isAdvanced() && capacity > 0) {
+                int held = Math.round((float) polluted / com.fogged.registry.ModDataComponents.MAX_POLLUTION * capacity);
                 event.getToolTip().add(net.minecraft.network.chat.Component.translatable("fogged.tooltip.filter.polluted",
-                        polluted, com.fogged.registry.ModDataComponents.MAX_POLLUTION).withStyle(net.minecraft.ChatFormatting.GRAY));
+                        held, capacity).withStyle(net.minecraft.ChatFormatting.GRAY));
             }
             boolean ownPrompt = FoggedTooltip.hasShiftHint(event.getToolTip()); // Create's filter: its summary stays
             FoggedTooltip.appendShiftSections(event.getToolTip(), id, ownPrompt,
