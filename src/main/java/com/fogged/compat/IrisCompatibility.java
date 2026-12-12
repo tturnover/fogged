@@ -194,13 +194,13 @@ public final class IrisCompatibility {
     }
 
     /** The projection the pack rendered the world with this frame (what its depth encodes). */
-    public static Matrix4f gbufferProjection() {
-        return Api.gbufferProjection();
+    public static Matrix4f gbufferProjection(Matrix4f out) {
+        return Api.gbufferProjection(out);
     }
 
     /** The camera view the pack rendered the world with this frame. */
-    public static Matrix4f gbufferModelView() {
-        return Api.gbufferModelView();
+    public static Matrix4f gbufferModelView(Matrix4f out) {
+        return Api.gbufferModelView(out);
     }
 
     // The only class here that names Iris; the JVM does not load it until a method is called, and
@@ -214,12 +214,12 @@ public final class IrisCompatibility {
             return IrisApi.getInstance().isRenderingShadowPass();
         }
 
-        static Matrix4f gbufferProjection() {
-            return new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferProjection());
+        static Matrix4f gbufferProjection(Matrix4f out) {
+            return out.set(CapturedRenderingState.INSTANCE.getGbufferProjection());
         }
 
-        static Matrix4f gbufferModelView() {
-            return new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferModelView());
+        static Matrix4f gbufferModelView(Matrix4f out) {
+            return out.set(CapturedRenderingState.INSTANCE.getGbufferModelView());
         }
     }
 }

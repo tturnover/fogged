@@ -10,7 +10,6 @@ import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -57,11 +56,16 @@ public final class SableClientCompat {
     }
 
     public static Matrix4d plotToWorld(Level level, BlockPos anchor, float partialTick) {
+        return plotToWorld(level, anchor, partialTick, new Matrix4d());
+    }
+
+    /** {@link #plotToWorld(Level, BlockPos, float)} into {@code out}; null, and out untouched, when not found. */
+    public static Matrix4d plotToWorld(Level level, BlockPos anchor, float partialTick, Matrix4d out) {
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null || !container.inBounds(anchor)) {
             return null;
         }
-        LevelPlot plot = container.getPlot(new ChunkPos(anchor));
+        LevelPlot plot = container.getPlot(anchor.getX() >> 4, anchor.getZ() >> 4);
         SubLevel sub = plot == null ? null : plot.getSubLevel();
         if (sub == null) {
             return null;
@@ -73,6 +77,6 @@ public final class SableClientCompat {
         // Sable's orientation is a hair off unit length, so invert() took the transpose -- a mistake
         // of one part in ten million, times a plot tens of millions of blocks out: three blocks off, the
         // camera put outside a room it stood in.
-        return pose.bakeIntoMatrix(new Matrix4d()).determineProperties();
+        return pose.bakeIntoMatrix(out).determineProperties();
     }
 }

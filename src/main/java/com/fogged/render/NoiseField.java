@@ -83,7 +83,7 @@ public final class NoiseField {
             valid = false;
             return;
         }
-        ShaderInstance shader = FogShaders.NOISE_FIELD;
+        ShaderInstance shader = FogShaders.noiseField();
         if (shader == null) {
             valid = false;
             return;
@@ -133,7 +133,7 @@ public final class NoiseField {
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
-        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShader(FogShaders::noiseField);
         shader.safeGetUniform("NoiseOrigin").set((float) (originX - ax), (float) (originZ - az));
         shader.safeGetUniform("NoiseCellsPerBlock").set((float) cellsPerBlock);
         shader.safeGetUniform("Time").set(time);

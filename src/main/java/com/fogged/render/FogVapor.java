@@ -163,7 +163,7 @@ public final class FogVapor {
 
     private static void renderCore(Matrix4f view, Vec3 cam, double surfaceY, float relY, float fogFar,
             boolean below, double timeSeconds, SceneDepth depth, Far far) {
-        ShaderInstance shader = FogShaders.FOG_VAPOR;
+        ShaderInstance shader = FogShaders.fogVapor();
         int sheets = SHEETS;
         if (shader == null || sheets <= 0) {
             return;
@@ -181,7 +181,7 @@ public final class FogVapor {
                 : handsOver ? fogFar : Math.min(mc.options.getEffectiveRenderDistance() * 16.0F, fogFar);
 
         float depthValid = beginState(far, depth);
-        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShader(FogShaders::fogVapor);
         bindUniforms(shader, mc, cam, relY, far, depthValid, fadeFrom, fadeTo);
         float savedFogStart = RenderSystem.getShaderFogStart();
         float savedFogEnd = RenderSystem.getShaderFogEnd();

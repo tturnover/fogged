@@ -97,7 +97,7 @@ public final class SceneDepth {
             copyFixedFunction(depthTex, mw, mh, resized);
             return;
         }
-        ShaderInstance shader = FogShaders.DEPTH_COPY;
+        ShaderInstance shader = FogShaders.depthCopy();
         if (shader == null) {
             depthAvailable = false; // shader not loaded/compiled yet; nothing to draw with this frame
             return;
@@ -123,7 +123,7 @@ public final class SceneDepth {
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
         RenderSystem.disableCull();
         RenderSystem.setShaderTexture(0, depthTex);
-        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShader(FogShaders::depthCopy);
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         bb.addVertex(-1.0F, -1.0F, 0.0F);

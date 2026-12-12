@@ -114,7 +114,7 @@ public final class SableCompatibility {
         if (container == null || !container.inBounds(pos)) {
             return Double.NaN;
         }
-        LevelPlot plot = container.getPlot(new ChunkPos(pos));
+        LevelPlot plot = container.getPlot(pos.getX() >> 4, pos.getZ() >> 4);
         if (plot == null) {
             return Double.NaN;
         }
@@ -134,7 +134,7 @@ public final class SableCompatibility {
         if (container == null || !container.inBounds(pos)) {
             return null;
         }
-        LevelPlot plot = container.getPlot(new ChunkPos(pos));
+        LevelPlot plot = container.getPlot(pos.getX() >> 4, pos.getZ() >> 4);
         if (plot == null) {
             return null;
         }
@@ -409,7 +409,7 @@ public final class SableCompatibility {
         if (container == null || !container.inBounds(pos)) {
             return null;
         }
-        LevelPlot plot = container.getPlot(new ChunkPos(pos));
+        LevelPlot plot = container.getPlot(pos.getX() >> 4, pos.getZ() >> 4);
         return plot == null ? null : plot.getSubLevel();
     }
 

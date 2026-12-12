@@ -19,6 +19,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -42,6 +43,13 @@ public final class ShipRooms {
 
     /** The most ship rooms given the exact per-block path at once, nearest first. Must match the shaders' loop bound. */
     static final int MAX = 4;
+    // Render thread scratch for update, reused every frame.
+    private static final List<Ship> NEAR = new ArrayList<>();
+    private static final double TAKEN = Double.POSITIVE_INFINITY; // past any distance, MAX_VALUE included
+    private static double[] dist = new double[16];
+    private static final Matrix4d TO_WORLD = new Matrix4d();
+    private static final Matrix4d TO_SQUARE = new Matrix4d();
+    private static final Vector3d CORNER = new Vector3d();
     /** Edge of each room's square of the texture, in blocks. */
     public static final int TILE = 64;
     private static final int REBUILD_TICKS = 20;
@@ -50,7 +58,9 @@ public final class ShipRooms {
     // plot, and the faces of its air line (x, y, z, neighbour bits, in fours, in plot coordinates).
     // And its sides: where its air meets open murk across a block's side, as a room whose floor opens
     // at two heights does at the step between them (x, y, z, the side as SIDES, neighbour bits, in fives).
-    public record Ship(BlockPos anchor, LongOpenHashSet cells, int ox, int oy, int oz, IntArrayList faces, IntArrayList sides) {}
+    // bounds: the cells' box in the plot, x0 y0 z0 x1 y1 z1 (max exclusive); first: one of its cells.
+    public record Ship(BlockPos anchor, LongOpenHashSet cells, int ox, int oy, int oz, IntArrayList faces, IntArrayList sides,
+            int[] bounds, long first) {}
 
     /** The four sides a block of air can meet the murk across, round clockwise from north. */
     static final Direction[] SIDES = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST };
@@ -81,30 +91,14 @@ public final class ShipRooms {
             builtTime = time;
             rebuild(level, nearby, room);
         }
-        // The nearest MAX, by how far the camera is from their box, get the squares.
-        List<Ship> near = new ArrayList<>(ships);
-        java.util.Map<Ship, Double> dist = new java.util.IdentityHashMap<>();
-        for (Ship s : ships) {
-            Matrix4d m = SableClientCompat.plotToWorld(level, s.anchor(), partial);
-            double d = Double.MAX_VALUE;
-            if (m != null && !s.cells().isEmpty()) {
-                long c = s.cells().iterator().nextLong();
-                Vector3d w = m.transformPosition(new Vector3d(BlockPos.getX(c) + 0.5, BlockPos.getY(c) + 0.5, BlockPos.getZ(c) + 0.5));
-                d = w.distanceSquared(cam.x, cam.y, cam.z);
-            }
-            dist.put(s, d);
-        }
-        near.sort(java.util.Comparator.comparingDouble(dist::get));
-        if (near.size() > MAX) {
-            near = new ArrayList<>(near.subList(0, MAX));
-        }
+        List<Ship> near = nearest(level, cam, partial);
         if (!sameShips(near, tiled)) {
             tiled = List.copyOf(near);
             buildTiles(tiled);
         }
         for (int i = 0; i < tiled.size(); i++) {
             Ship s = tiled.get(i);
-            Matrix4d toWorld = SableClientCompat.plotToWorld(level, s.anchor(), partial);
+            Matrix4d toWorld = SableClientCompat.plotToWorld(level, s.anchor(), partial, TO_WORLD);
             int at = i * 16;
             count = i + 1;
             box(s, toWorld, cam, i * 6);
@@ -117,14 +111,59 @@ public final class ShipRooms {
             }
             // camera-relative world -> plot -> this room's square, worked out in doubles: the plot sits
             // tens of millions of blocks out, far past what a float can place to the block.
-            Matrix4d m = new Matrix4d().translation(-s.ox(), -s.oy(), -s.oz())
-                    .mul(new Matrix4d(toWorld).invert())
-                    .mul(new Matrix4d().translation(cam.x, cam.y, cam.z));
+            Matrix4d m = TO_SQUARE.translation(-s.ox(), -s.oy(), -s.oz())
+                    .mul(toWorld.invert())
+                    .translate(cam.x, cam.y, cam.z);
             MATS[at] = (float) m.m00(); MATS[at + 1] = (float) m.m01(); MATS[at + 2] = (float) m.m02(); MATS[at + 3] = (float) m.m03();
             MATS[at + 4] = (float) m.m10(); MATS[at + 5] = (float) m.m11(); MATS[at + 6] = (float) m.m12(); MATS[at + 7] = (float) m.m13();
             MATS[at + 8] = (float) m.m20(); MATS[at + 9] = (float) m.m21(); MATS[at + 10] = (float) m.m22(); MATS[at + 11] = (float) m.m23();
             MATS[at + 12] = (float) m.m30(); MATS[at + 13] = (float) m.m31(); MATS[at + 14] = (float) m.m32(); MATS[at + 15] = (float) m.m33();
         }
+    }
+
+    // The nearest MAX ships by the camera's distance to one of their cells, nearest first (ties in list
+    // order), into NEAR: these get the squares.
+    private static List<Ship> nearest(net.minecraft.world.level.Level level, Vec3 cam, float partial) {
+        int n = ships.size();
+        if (dist.length < n) {
+            dist = new double[Math.max(n, dist.length * 2)]; // grows to the most ships seen, then reused
+        }
+        for (int i = 0; i < n; i++) {
+            Ship s = ships.get(i);
+            Matrix4d m = SableClientCompat.plotToWorld(level, s.anchor(), partial, TO_WORLD);
+            long c = s.first();
+            dist[i] = m == null ? Double.MAX_VALUE : m.transformPosition(CORNER.set(BlockPos.getX(c) + 0.5,
+                    BlockPos.getY(c) + 0.5, BlockPos.getZ(c) + 0.5)).distanceSquared(cam.x, cam.y, cam.z);
+        }
+        NEAR.clear();
+        for (int k = 0; k < Math.min(MAX, n); k++) {
+            int best = -1;
+            for (int i = 0; i < n; i++) {
+                if (dist[i] < TAKEN && (best < 0 || dist[i] < dist[best])) {
+                    best = i;
+                }
+            }
+            NEAR.add(ships.get(best));
+            dist[best] = TAKEN;
+        }
+        return NEAR;
+    }
+
+    // The box of a room's cells in its plot: x0 y0 z0 x1 y1 z1, the max ends exclusive.
+    private static int[] bounds(LongOpenHashSet cells) {
+        int[] b = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
+                Integer.MIN_VALUE };
+        LongIterator it = cells.iterator();
+        while (it.hasNext()) {
+            long c = it.nextLong();
+            b[0] = Math.min(b[0], BlockPos.getX(c));
+            b[1] = Math.min(b[1], BlockPos.getY(c));
+            b[2] = Math.min(b[2], BlockPos.getZ(c));
+            b[3] = Math.max(b[3], BlockPos.getX(c) + 1);
+            b[4] = Math.max(b[4], BlockPos.getY(c) + 1);
+            b[5] = Math.max(b[5], BlockPos.getZ(c) + 1);
+        }
+        return b;
     }
 
     // The world box around a room's cells as its ship stands now, camera-relative, into BOXES at `at`.
@@ -134,30 +173,21 @@ public final class ShipRooms {
             java.util.Arrays.fill(BOXES, at + 3, at + 6, 0.0F);
             return;
         }
-        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
-        for (long c : s.cells()) {
-            x0 = Math.min(x0, BlockPos.getX(c));
-            y0 = Math.min(y0, BlockPos.getY(c));
-            z0 = Math.min(z0, BlockPos.getZ(c));
-            x1 = Math.max(x1, BlockPos.getX(c) + 1);
-            y1 = Math.max(y1, BlockPos.getY(c) + 1);
-            z1 = Math.max(z1, BlockPos.getZ(c) + 1);
-        }
-        double[] lo = { Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE };
-        double[] hi = { -Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE };
-        Vector3d v = new Vector3d();
+        int[] b = s.bounds();
+        double lx = Double.MAX_VALUE, ly = Double.MAX_VALUE, lz = Double.MAX_VALUE;
+        double hx = -Double.MAX_VALUE, hy = -Double.MAX_VALUE, hz = -Double.MAX_VALUE;
+        Vector3d v = CORNER;
         for (int k = 0; k < 8; k++) {
-            toWorld.transformPosition((k & 1) == 0 ? x0 : x1, (k & 2) == 0 ? y0 : y1, (k & 4) == 0 ? z0 : z1, v);
-            lo[0] = Math.min(lo[0], v.x); lo[1] = Math.min(lo[1], v.y); lo[2] = Math.min(lo[2], v.z);
-            hi[0] = Math.max(hi[0], v.x); hi[1] = Math.max(hi[1], v.y); hi[2] = Math.max(hi[2], v.z);
+            toWorld.transformPosition((k & 1) == 0 ? b[0] : b[3], (k & 2) == 0 ? b[1] : b[4], (k & 4) == 0 ? b[2] : b[5], v);
+            lx = Math.min(lx, v.x); ly = Math.min(ly, v.y); lz = Math.min(lz, v.z);
+            hx = Math.max(hx, v.x); hy = Math.max(hy, v.y); hz = Math.max(hz, v.z);
         }
-        BOXES[at] = (float) (lo[0] - cam.x);
-        BOXES[at + 1] = (float) (lo[1] - cam.y);
-        BOXES[at + 2] = (float) (lo[2] - cam.z);
-        BOXES[at + 3] = (float) (hi[0] - cam.x);
-        BOXES[at + 4] = (float) (hi[1] - cam.y);
-        BOXES[at + 5] = (float) (hi[2] - cam.z);
+        BOXES[at] = (float) (lx - cam.x);
+        BOXES[at + 1] = (float) (ly - cam.y);
+        BOXES[at + 2] = (float) (lz - cam.z);
+        BOXES[at + 3] = (float) (hx - cam.x);
+        BOXES[at + 4] = (float) (hy - cam.y);
+        BOXES[at + 5] = (float) (hz - cam.z);
     }
 
     private static void rebuild(ClientLevel level, List<AirtightSync.ClientRoom> nearby, AirtightSync.ClientRoom room) {
@@ -195,7 +225,8 @@ public final class ShipRooms {
             IntArrayList faces = faces(level, r.cells(), others);
             IntArrayList sides = sides(level, r.cells(), others);
             steps(faces, sides);
-            out.add(new Ship(r.anchor(), r.cells(), ox, oy, oz, faces, sides));
+            out.add(new Ship(r.anchor(), r.cells(), ox, oy, oz, faces, sides, bounds(r.cells()),
+                    r.cells().iterator().nextLong()));
         }
         ships = List.copyOf(out);
         tiled = null; // new rooms: their squares are drawn afresh for whichever are nearest

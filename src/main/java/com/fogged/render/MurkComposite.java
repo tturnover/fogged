@@ -76,7 +76,7 @@ public final class MurkComposite {
 
     /** Whether the volumetric murk is to be drawn: asked for, and no shader pack in the way. */
     static boolean volume(boolean pack) {
-        return !pack && Config.VOLUMETRIC_MURK.getAsBoolean() && FogShaders.MURK_COMPOSITE != null;
+        return !pack && Config.VOLUMETRIC_MURK.getAsBoolean() && FogShaders.murkComposite() != null;
     }
 
     // Whether the last frame's pass drew the volumetric murk. Until it has, and as soon as it fails to,
@@ -118,7 +118,7 @@ public final class MurkComposite {
         if (inside && !pack && !volume && darkness <= 0.0F) {
             return false; // without a pack the vanilla fog uniforms fog the inside, and nothing is left to dim
         }
-        ShaderInstance shader = FogShaders.MURK_COMPOSITE;
+        ShaderInstance shader = FogShaders.murkComposite();
         if (shader == null) {
             return false;
         }
@@ -145,7 +145,7 @@ public final class MurkComposite {
         RenderSystem.disableCull();
         RenderSystem.setShaderTexture(0, depth);
         RenderSystem.setShaderTexture(1, opaqueValid ? SceneDepth.OPAQUE.depthTextureId() : depth);
-        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShader(FogShaders::murkComposite);
         bindUniforms(shader, mc, camera, pack, volume, inside, darkness, opaqueValid);
         Tesselator tess = Tesselator.getInstance();
         BufferBuilder bb = tess.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
@@ -162,16 +162,20 @@ public final class MurkComposite {
         return volume;
     }
 
+    private static final Matrix4f INV_PROJ = new Matrix4f(); // render thread scratch
+    private static final Matrix4f INV_VIEW = new Matrix4f();
+    private static final float[] MAGENTA = { 1.0F, 0.0F, 1.0F, 1.0F };
+
     // The composite's uniforms. The projection on RenderSystem is still the world's here, and the view is
     // the camera's rotation (LevelRenderer builds from its conjugate); under a pack, the matrices Iris captured.
     private static void bindUniforms(ShaderInstance shader, Minecraft mc, Camera camera, boolean pack, boolean volume,
             boolean inside, float darkness, boolean opaqueValid) {
-        Matrix4f invProj = (pack ? IrisCompatibility.gbufferProjection() : new Matrix4f(RenderSystem.getProjectionMatrix())).invert();
-        Matrix4f invView = pack ? IrisCompatibility.gbufferModelView().invert() : new Matrix4f().rotation(camera.rotation());
+        Matrix4f invProj = (pack ? IrisCompatibility.gbufferProjection(INV_PROJ) : INV_PROJ.set(RenderSystem.getProjectionMatrix())).invert();
+        Matrix4f invView = pack ? IrisCompatibility.gbufferModelView(INV_VIEW).invert() : INV_VIEW.rotation(camera.rotation());
         float relY = (float) (MurkField.openSurface(mc.level) - camera.getPosition().y);
         float[] c = Config.planeColor();
         if (Config.DEBUG_VIEW.get() != Config.DebugView.OFF) {
-            c = new float[] { 1.0F, 0.0F, 1.0F, 1.0F }; // any debug view paints this pass magenta
+            c = MAGENTA; // any debug view paints this pass magenta
         }
         float far = Config.synced(Config.FOG_DISTANCE);
         shader.safeGetUniform("OpaqueValid").set(opaqueValid ? 1.0F : 0.0F);

@@ -16,16 +16,37 @@ import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogShaders {
 
-    // Set once the shaders have loaded; read by FogPlaneRenderer / FogVapor. Null until loaded.
-    public static ShaderInstance FOG_PLANE;
-    public static ShaderInstance FOG_VAPOR;
-    // Copies the main render target's depth by sampling it (see SceneDepth) instead of glBlitFramebuffer,
-    // so it never depends on the source/destination depth formats matching.
-    public static ShaderInstance DEPTH_COPY;
-    // Lays the murk fog over the finished frame under an Iris shader pack (see MurkComposite).
-    public static ShaderInstance MURK_COMPOSITE;
-    // Bakes the surface's noise fields into a texture (see NoiseField).
-    public static ShaderInstance NOISE_FIELD;
+    // Null until loaded, replaced on every resource reload; read through the getters below.
+    private static ShaderInstance fogPlane;
+    private static ShaderInstance fogVapor;
+    private static ShaderInstance depthCopy;   // copies depth by sampling, so formats need not match
+    private static ShaderInstance murkComposite;
+    private static ShaderInstance noiseField;
+
+    /** The plane's shader, or null before it loads. */
+    public static ShaderInstance fogPlane() {
+        return fogPlane;
+    }
+
+    /** The mist's shader, or null before it loads. */
+    public static ShaderInstance fogVapor() {
+        return fogVapor;
+    }
+
+    /** SceneDepth's depth-copy shader, or null before it loads. */
+    public static ShaderInstance depthCopy() {
+        return depthCopy;
+    }
+
+    /** MurkComposite's shader, or null before it loads. */
+    public static ShaderInstance murkComposite() {
+        return murkComposite;
+    }
+
+    /** NoiseField's bake shader, or null before it loads. */
+    public static ShaderInstance noiseField() {
+        return noiseField;
+    }
 
     // Monotonic clock for the surface boil: partial ticks can slip backward between frames, which ran the
     // noise back and forth.
@@ -41,26 +62,26 @@ public class FogShaders {
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "fog_plane"),
                         DefaultVertexFormat.POSITION_COLOR),
-                shader -> FOG_PLANE = shader);
+                shader -> fogPlane = shader);
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "fog_vapor"),
                         DefaultVertexFormat.POSITION_TEX_COLOR), // UV: a room sheet's place in its block
-                shader -> FOG_VAPOR = shader);
+                shader -> fogVapor = shader);
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "depth_copy"),
                         DefaultVertexFormat.POSITION),
-                shader -> DEPTH_COPY = shader);
+                shader -> depthCopy = shader);
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "murk_composite"),
                         DefaultVertexFormat.POSITION),
-                shader -> MURK_COMPOSITE = shader);
+                shader -> murkComposite = shader);
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "noise_field"),
                         DefaultVertexFormat.POSITION),
-                shader -> NOISE_FIELD = shader);
+                shader -> noiseField = shader);
     }
 }

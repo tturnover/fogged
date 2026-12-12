@@ -10,6 +10,7 @@ import com.fogged.compat.SableClientCompat;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -62,6 +63,16 @@ public final class ShipPeel {
 
     // Per room's cells (the set as the server last sent it, so a new one means new air), its mesh.
     private static final Map<LongOpenHashSet, Mesh> MESHES = new IdentityHashMap<>();
+    private static final int MAX_MESHES = 1024; // prune's walk; a room's mesh is one entry
+    // Render thread scratch, reused every frame.
+    private static final List<AirtightSync.ClientRoom> ROOMS = new ArrayList<>();
+    private static final List<Mesh> DRAWN = new ArrayList<>();
+    private static final List<Matrix4f> POSES = new ArrayList<>();
+    private static final Map<LongOpenHashSet, Boolean> LIVE = new IdentityHashMap<>();
+    private static final Matrix4d TO_WORLD = new Matrix4d();
+    private static final Matrix4d MESH_TO_CAMERA = new Matrix4d();
+    private static final Matrix4f POSE_F = new Matrix4f();
+    private static final Vector3d CAM = new Vector3d();
     private static TextureTarget close;
     private static TextureTarget far;
     private static boolean active;
@@ -89,26 +100,27 @@ public final class ShipPeel {
             lastState = rooms.isEmpty() ? "no ship rooms" : "off under a shader pack";
             return;
         }
-        List<Matrix4f> poses = new ArrayList<>(rooms.size());
-        List<Mesh> meshes = new ArrayList<>(rooms.size());
+        List<Matrix4f> poses = POSES;
+        List<Mesh> meshes = DRAWN;
+        meshes.clear();
         boolean cameraInside = false;
         for (AirtightSync.ClientRoom room : rooms) {
-            Matrix4d toWorld = SableClientCompat.plotToWorld(level, room.anchor(), partial);
-            if (toWorld == null) {
-                continue;
-            }
-            Mesh mesh = MESHES.computeIfAbsent(room.cells(), cells -> build(level, cells));
+            Matrix4d toWorld = SableClientCompat.plotToWorld(level, room.anchor(), partial, TO_WORLD);
+            Mesh mesh = toWorld == null ? null : mesh(level, room.cells());
             if (mesh == null) {
                 continue;
             }
             // Mesh blocks -> plot -> world -> camera-relative, in doubles: the plot is tens of millions
             // of blocks out. What is left for the float is a few blocks and a turn.
-            Matrix4d m = new Matrix4d().translation(-cam.x, -cam.y, -cam.z).mul(toWorld)
+            Matrix4d m = MESH_TO_CAMERA.translation(-cam.x, -cam.y, -cam.z).mul(toWorld)
                     .translate(mesh.origin().getX(), mesh.origin().getY(), mesh.origin().getZ());
-            poses.add(new Matrix4f(view).mul(new Matrix4f(m)));
+            if (poses.size() <= meshes.size()) {
+                poses.add(new Matrix4f()); // grows to the most rooms ever drawn at once, then reused
+            }
+            poses.get(meshes.size()).set(view).mul(POSE_F.set(m));
             meshes.add(mesh);
             if (!cameraInside) {
-                Vector3d p = new Matrix4d(toWorld).invert().transformPosition(new Vector3d(cam.x, cam.y, cam.z));
+                Vector3d p = toWorld.invert().transformPosition(CAM.set(cam.x, cam.y, cam.z));
                 cameraInside = mesh.volume().contains(BlockPos.asLong((int) Math.floor(p.x), (int) Math.floor(p.y),
                         (int) Math.floor(p.z)));
             }
@@ -183,17 +195,32 @@ public final class ShipPeel {
 
     // The ship rooms near the local player: every one the server has told of, and the one they stand in.
     private static List<AirtightSync.ClientRoom> rooms() {
-        List<AirtightSync.ClientRoom> out = new ArrayList<>();
+        List<AirtightSync.ClientRoom> out = ROOMS;
+        out.clear();
+        AirtightSync.ClientRoom own = AirtightSync.clientRoom;
+        boolean ownListed = false;
         for (AirtightSync.ClientRoom r : AirtightSync.nearbyShips) {
             if (!r.cells().isEmpty()) {
                 out.add(r);
+                ownListed |= r.anchor().equals(own.anchor());
             }
         }
-        AirtightSync.ClientRoom own = AirtightSync.clientRoom;
-        if (own.plot() && !own.cells().isEmpty() && out.stream().noneMatch(r -> r.anchor().equals(own.anchor()))) {
+        if (own.plot() && !own.cells().isEmpty() && !ownListed) {
             out.add(own);
         }
         return out;
+    }
+
+    // The room's mesh, built the first time it is asked for (null when it has none).
+    private static Mesh mesh(ClientLevel level, LongOpenHashSet cells) {
+        Mesh mesh = MESHES.get(cells);
+        if (mesh == null) {
+            mesh = build(level, cells); // a room with no mesh yet is tried again next frame
+            if (mesh != null) {
+                MESHES.put(cells, mesh);
+            }
+        }
+        return mesh;
     }
 
     // Free the meshes of rooms no longer about.
@@ -201,19 +228,22 @@ public final class ShipPeel {
         if (MESHES.isEmpty()) {
             return;
         }
-        Map<LongOpenHashSet, Boolean> live = new IdentityHashMap<>();
+        Map<LongOpenHashSet, Boolean> live = LIVE;
+        live.clear();
         for (AirtightSync.ClientRoom r : rooms) {
             live.put(r.cells(), Boolean.TRUE);
         }
-        MESHES.entrySet().removeIf(e -> {
+        Iterator<Map.Entry<LongOpenHashSet, Mesh>> it = MESHES.entrySet().iterator();
+        for (int n = 0; n < MAX_MESHES && it.hasNext(); n++) {
+            Map.Entry<LongOpenHashSet, Mesh> e = it.next();
             if (live.containsKey(e.getKey())) {
-                return false;
+                continue;
             }
             if (e.getValue() != null) {
                 e.getValue().buffer().close();
             }
-            return true;
-        });
+            it.remove();
+        }
     }
 
     // The outer faces of a room's air and the block over each top block of it, wound to face out. Not

@@ -308,12 +308,12 @@ public class FogPlaneRenderer {
             float depthValid, float fadeStart, float fadeEnd) {
         RenderSystem.setShaderTexture(0, WaterlineMap.textureId());
         RenderSystem.setShaderTexture(3, SceneDepth.SCENE.depthTextureId());
-        ShaderInstance shader = FogShaders.FOG_PLANE;
+        ShaderInstance shader = FogShaders.fogPlane();
         if (shader == null) {
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             return null;
         }
-        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShader(FogShaders::fogPlane);
         setSurfaceUniforms(shader, mc, cam, fadeStart, fadeEnd, depthValid, below ? 1.0F : 0.0F, below ? 0.0F : 1.0F);
         shader.safeGetUniform("EntityHoleCount").set(holes);
         shader.safeGetUniform("EntityHoles").set(EntityHoles.BUF);
@@ -386,7 +386,7 @@ public class FogPlaneRenderer {
 
     // The surface past where LODs begin, opaque and depth-written into DH's buffers so DH fogs it as terrain.
     public static void drawFar(Minecraft mc, Vec3 cam, float inner, float outer) {
-        ShaderInstance shader = FogShaders.FOG_PLANE;
+        ShaderInstance shader = FogShaders.fogPlane();
         if (shader == null) {
             return;
         }
@@ -399,7 +399,7 @@ public class FogPlaneRenderer {
         RenderSystem.disableCull();
         RenderSystem.setShaderTexture(0, WaterlineMap.textureId());
         RenderSystem.setShaderTexture(3, SceneDepth.SCENE.depthTextureId());
-        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShader(FogShaders::fogPlane);
 
         // Its rim only matters with DH's own fade off, where it keeps the sheet from ending in a line.
         setSurfaceUniforms(shader, mc, cam, outer * 0.9F, outer, 0.0F, 0.0F, 0.0F);
