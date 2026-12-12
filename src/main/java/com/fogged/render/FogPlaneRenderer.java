@@ -220,7 +220,7 @@ public class FogPlaneRenderer {
     }
 
     /**
-     * Into RIM: the quad's half-size and its fade. In the murk it fades over the last fifth of what can be seen;
+     * Into RIM: the quad's half-size and its fade. Below the surface it does not fade;
      * on the dry side only past the last terrain and the fog's end, and inside the far plane, which would cut it.
      */
     static void rim(Minecraft mc, Camera camera, boolean below) {
@@ -232,9 +232,10 @@ public class FogPlaneRenderer {
         lastFogShape = RenderSystem.getShaderFogShape().getIndex();
         System.arraycopy(RenderSystem.getShaderFogColor(), 0, lastFogColor, 0, 4);
         if (below) {
+            // Solid to its edge: it is murk-coloured long before any rim, and a fade only dithered holes in it.
             RIM[RIM_SIZE] = mc.options.getEffectiveRenderDistance() * 16.0F + 32.0F;
-            RIM[RIM_FADE_START] = MurkFog.rimStart(reach);
-            RIM[RIM_FADE_END] = reach;
+            RIM[RIM_FADE_START] = RIM[RIM_SIZE];
+            RIM[RIM_FADE_END] = RIM[RIM_SIZE] + 1.0F;
         } else if (DistantHorizonsCompatibility.lodsThisFrame()) {
             // Vanilla's world ends about here, so the quad's only job past it is done, and it stops. Its
             // colour has been DH's own since lodStart (see the shader), so there is no edge to soften.
