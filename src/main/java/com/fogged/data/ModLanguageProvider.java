@@ -144,7 +144,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.tooltip.air_intake.condition1", "When out of the murk");
         add("fogged.tooltip.air_intake.behaviour1", "Draws _clean air_.");
         add("fogged.tooltip.air_intake.condition2", "When in the murk");
-        add("fogged.tooltip.air_intake.behaviour2", "Needs a _filter_ block fitted, which _clogs_ in time and must be changed.");
+        add("fogged.tooltip.air_intake.behaviour2", "Needs a _filter_ fitted, which _clogs_ in time: take it out and _wash_ it in water.");
         add("fogged.tooltip.air_duct.summary", "Joins its _neighbours_ on its own and runs on straight, just like a _fluid pipe_.");
         add("fogged.tooltip.air_duct.condition1", "When laid from a compressor's outlet");
         add("fogged.tooltip.air_duct.behaviour1", "Carries the air out of its _open ends_.");
@@ -160,6 +160,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.tooltip.fog_walker.behaviour3", "_Fits_ one, swapping out the one in. Any _intake filter_ goes, but those the config forbids.");
         add("fogged.tooltip.fog_walker.condition4", "When R-clicked with an empty hand");
         add("fogged.tooltip.fog_walker.behaviour4", "_Takes the filter out_, as polluted as it is.");
+        add("fogged.tooltip.filter.polluted", "Polluted: %s%%");
+        add("fogged.tooltip.filter.summary", "A _filter_ holding _murk_. Wash it and it _clears_ for use again.");
+        add("fogged.tooltip.filter.condition1", "When soaked in water");
+        add("fogged.tooltip.filter.behaviour1", "Sheds the _murk_ a little every second: _dropped in_ water, or set down with water _against a side_.");
+        add("fogged.tooltip.filter.condition2", "When mixed with water (Create)");
+        add("fogged.tooltip.filter.behaviour2", "Comes out _clean_ at once. The _water_ is given back.");
     }
 
     private void datapackTranslations() {

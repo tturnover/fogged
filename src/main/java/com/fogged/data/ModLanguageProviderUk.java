@@ -143,7 +143,7 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.tooltip.air_intake.condition1", "Коли поза каламуттю");
         add("fogged.tooltip.air_intake.behaviour1", "Бере _чисте повітря_.");
         add("fogged.tooltip.air_intake.condition2", "Коли в каламуті");
-        add("fogged.tooltip.air_intake.behaviour2", "Потребує вставленого блока-_фільтра_, що з часом _забивається_ й потребує заміни.");
+        add("fogged.tooltip.air_intake.behaviour2", "Потребує вставленого _фільтра_, що з часом _забивається_: вийміть його й _виперіть_ у воді.");
         add("fogged.tooltip.air_duct.summary", "Сам з'єднується з _сусідами_ й тягнеться прямо, точнісінько як _труба для рідин_.");
         add("fogged.tooltip.air_duct.condition1", "Коли прокладений від виходу компресора");
         add("fogged.tooltip.air_duct.behaviour1", "Несе повітря до своїх _відкритих кінців_.");
@@ -159,6 +159,12 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.tooltip.fog_walker.behaviour3", "_Вставляє_ фільтр, виймаючи той, що всередині. Годиться будь-який _фільтр забору_, крім заборонених у налаштуваннях.");
         add("fogged.tooltip.fog_walker.condition4", "ПКМ порожньою рукою по ньому");
         add("fogged.tooltip.fog_walker.behaviour4", "_Виймає фільтр_ таким забрудненим, яким він є.");
+        add("fogged.tooltip.filter.polluted", "Забруднено: %s%%");
+        add("fogged.tooltip.filter.summary", "_Фільтр_, що тримає _каламуть_. Виперіть його, і він знову _очиститься_.");
+        add("fogged.tooltip.filter.condition1", "Коли мокне у воді");
+        add("fogged.tooltip.filter.behaviour1", "Щосекунди трохи віддає _каламуть_: _кинутий_ у воду або поставлений так, щоб вода _торкалася боку_.");
+        add("fogged.tooltip.filter.condition2", "Коли змішаний з водою (Create)");
+        add("fogged.tooltip.filter.behaviour2", "Одразу виходить _чистим_. _Воду_ повертає назад.");
     }
 
     private void datapackTranslations() {

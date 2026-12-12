@@ -1,6 +1,5 @@
 package com.fogged.murk;
 
-import com.fogged.Config;
 import com.fogged.AirConfig;
 import com.fogged.Fogged;
 import com.fogged.air.AirtightSync;
@@ -80,7 +79,7 @@ public final class FilterPollution {
     }
 
     // --- Set down as a block, a polluted filter keeps its pollution in the chunk (ModAttachments), as
-    // blocks of murk, and sheds it out of the murk as one in an intake does (Config#FILTER_CLEAN_RATE).
+    // blocks of murk, and sheds it while water touches one of its sides (Config#FILTER_CLEAN_RATE).
 
     private static java.util.Map<Long, Integer> placed(net.minecraft.world.level.LevelAccessor level,
             net.minecraft.core.BlockPos pos) {
@@ -96,9 +95,11 @@ public final class FilterPollution {
 
     // A filter's capacity in blocks of murk, to turn steps into blocks and back; one that never clogs is
     // reckoned at a nominal size, so its steps still come back as they went down.
+    static final int NOMINAL_CAPACITY = 1000;
+
     private static int capacityOf(net.minecraft.world.item.Item item) {
         int capacity = AirConfig.filterCapacity(item);
-        return capacity > 0 ? capacity : 1000;
+        return capacity > 0 ? capacity : NOMINAL_CAPACITY;
     }
 
     // The loaded chunks, per level, holding polluted filters to clean.
@@ -185,7 +186,7 @@ public final class FilterPollution {
         }
     }
 
-    // Once a second: each polluted filter out of the murk sheds Config#FILTER_CLEAN_RATE blocks of it;
+    // Once a second: each polluted filter with water beside it sheds Config#FILTER_CLEAN_RATE blocks of it;
     // clean, it is forgotten. A record whose block is no filter any more (changed without an event) goes.
     @SubscribeEvent
     static void onLevelTick(net.neoforged.neoforge.event.tick.LevelTickEvent.Post event) {
@@ -220,7 +221,7 @@ public final class FilterPollution {
                     dirty = true;
                     continue;
                 }
-                if (shed <= 0 || MurkField.inMurk(level, PlaneSensor.worldCenter(level, pos))) { // clean air, a room's or a sphere's too, airs it out
+                if (shed <= 0 || !besideWater(level, pos)) {
                     continue;
                 }
                 int left = e.getValue() - shed;
@@ -239,6 +240,19 @@ public final class FilterPollution {
                 it.remove();
             }
         }
+    }
+
+    // Whether water stands against any side of the block at pos: the filter soaks in it.
+    private static boolean besideWater(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        assert level != null && pos != null : "no block to soak";
+        net.minecraft.core.BlockPos.MutableBlockPos at = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            at.setWithOffset(pos, d);
+            if (level.getFluidState(at).is(net.minecraft.tags.FluidTags.WATER)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // --- Seen set down: how worn each placed filter of a chunk is, sent to the players watching it ---

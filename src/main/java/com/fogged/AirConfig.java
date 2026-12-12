@@ -176,9 +176,9 @@ public final class AirConfig {
                     o -> o instanceof String s && parseFilter(s) != null);
 
     public static final ModConfigSpec.DoubleValue FILTER_CLEAN_RATE = COMMON
-            .comment("Blocks of murk a filter sheds per second out of the murk -- in an intake whose mouth is",
-                    "out of it, or set down as a block above it: pollution degrades in clean air, and a",
-                    "clogged filter clears and lets air through again. 0 = filters stay as dirty as they are.")
+            .comment("Blocks of murk a filter sheds per second soaking in water: dropped in it, or set down",
+                    "as a block with water against a side. Create's mixer washes one at once, with water it",
+                    "gives back. 0 = only the mixer cleans filters.")
             .defineInRange("intakeFilterCleanRate", 5.0, 0.0, 100_000.0);
 
     /**

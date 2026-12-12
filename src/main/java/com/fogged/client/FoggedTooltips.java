@@ -31,6 +31,16 @@ public final class FoggedTooltips {
         assert event.getToolTip() != null : "no tooltip list";
         ItemStack stack = event.getItemStack();
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        int polluted = stack.getOrDefault(com.fogged.registry.ModDataComponents.POLLUTION.get(), 0);
+        if (polluted > 0) {
+            int percent = polluted * 100 / com.fogged.registry.ModDataComponents.MAX_POLLUTION;
+            event.getToolTip().add(net.minecraft.network.chat.Component.translatable("fogged.tooltip.filter.polluted", percent)
+                    .withStyle(net.minecraft.ChatFormatting.GOLD));
+            FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.filter.summary",
+                    "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
+                    "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
+            return;
+        }
 
         if (CREATE_NOZZLE.equals(id)) {
             // Under Create's own summary and sections, as one more of them.

@@ -3,7 +3,6 @@ package com.fogged.block;
 import com.fogged.murk.MurkField;
 
 
-import com.fogged.air.AirFill;
 import com.fogged.air.AirFillFaces;
 import com.fogged.Config;
 import com.fogged.AirConfig;
@@ -302,33 +301,18 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
-    /**
-     * Once a second, server side: a filter whose intake draws out of the murk sheds its pollution
-     * ({@link Config#FILTER_CLEAN_RATE}), clogged or not -- a clogged one clears and lets air by again.
-     */
-    static void cleanTick(Level level, BlockPos pos, BlockState state, AirCompressorIntakeBlockEntity be) {
+    // Server side: keeps the intake's record of what it is fed current. Its filter cleans only taken
+    // out and washed (FilterSoak, or Create's mixer).
+    static void tick(Level level, BlockPos pos, AirCompressorIntakeBlockEntity be) {
+        assert level != null && pos != null && be != null : "intake tick without its block";
         be.checkFeed(level.getGameTime());
-        if (level.getGameTime() % 20 != Math.floorMod(pos.asLong(), 20) || !state.getValue(FILTERED)
-                || be.worn() <= 0.0) {
-            return;
-        }
-        double rate = AirConfig.FILTER_CLEAN_RATE.get();
-        BlockPos mouth = mouth(pos, state);
-        if (rate <= 0.0 || !level.isLoaded(mouth) || murkAt(level, mouth)) {
-            return;
-        }
-        be.wear(-rate);
-        int step = be.pollutionStep();
-        if (step != state.getValue(POLLUTION)) {
-            level.setBlock(pos, state.setValue(POLLUTION, step), 3);
-        }
     }
 
     @Override
     public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(Level level,
             BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
         return level.isClientSide || type != com.fogged.registry.ModBlockEntities.AIR_COMPRESSOR_INTAKE.get() ? null
-                : (l, p, s, be) -> cleanTick(l, p, s, (AirCompressorIntakeBlockEntity) be);
+                : (l, p, s, be) -> tick(l, p, (AirCompressorIntakeBlockEntity) be);
     }
 
     @Override
