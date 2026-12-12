@@ -166,6 +166,8 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("fogged.tooltip.filter.behaviour1", "Щосекунди трохи віддає _каламуть_: _кинутий_ у воду або поставлений так, щоб вода _торкалася боку_.");
         add("fogged.tooltip.filter.condition2", "Коли промитий вентилятором (Create)");
         add("fogged.tooltip.filter.behaviour2", "Одразу виходить _чистим_. Вовна виходить _білою_.");
+        add("fogged.tooltip.filter.condition3", "Коли з нього крафтять фільтр");
+        add("fogged.tooltip.filter.behaviour3", "Новий фільтр бере найгіршу _каламуть_ зі складників: крафт не _пере_.");
     }
 
     private void datapackTranslations() {

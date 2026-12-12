@@ -89,7 +89,8 @@ public final class FoggedTooltips {
         boolean ownPrompt = FoggedTooltip.hasShiftHint(lines); // Create's filter: its own summary stays
         FoggedTooltip.appendShiftSections(lines, id, ownPrompt, ownPrompt ? null : "fogged.tooltip.filter.summary",
                 "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
-                "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
+                "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2",
+                "fogged.tooltip.filter.condition3", "fogged.tooltip.filter.behaviour3");
     }
 
     // Where vanilla's advanced registry-id line is, else the end: durability sits just above it.
