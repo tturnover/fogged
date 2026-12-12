@@ -7,6 +7,7 @@ import com.fogged.client.AirParticle;
 import com.fogged.client.FoamParticle;
 import com.fogged.client.FogDetectorLogModel;
 import com.fogged.client.FogWalkerHud;
+import com.fogged.client.MurkOverlay;
 import com.fogged.client.FogWalkerLayer;
 import com.fogged.client.FogWalkerModels;
 import com.fogged.client.PuffParticle;
@@ -58,6 +59,7 @@ public class FoggedClient {
         modEventBus.addListener(FoggedClient::registerRenderers);
         modEventBus.addListener((EntityRenderersEvent.AddLayers e) -> FogWalkerLayer.addLayers(e));
         modEventBus.addListener(FogWalkerHud::registerLayer);
+        modEventBus.addListener(MurkOverlay::registerLayer);
         modEventBus.addListener(FoggedClient::registerReloadListeners);
         modEventBus.addListener(FilterPollution.Client::registerDecorations);
         AirtightDebugRenderer.init(); // hooks the airtight payloads up to the client
