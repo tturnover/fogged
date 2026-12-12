@@ -23,34 +23,10 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /**
- * Groups of stone towers raised from bedrock to around the murk's high-water mark, so a group breaks
- * the surface as a cluster of islands.
- *
- * <p>Two references, mixed per tower rather than averaged, so a group holds both kinds. Ha Long Bay
- * gives the karst tower: round, lumpy, undercut at the waterline, domed on top. Cape Pillar gives the
- * dolerite column: sheer, flat-faced, polygonal in section, flat on top. A tower rolls its own place
- * on that scale -- {@code facetStrength} both flattens its faces into a polygon and smooths away the
- * karst lumpiness -- so neighbours read as the same rock weathered differently.
- *
- * <p>The shape is the point. A cylinder reads as a pipe, so a tower here is a cylinder only in the
- * sense that it has an axis: its radius varies with height (bulges, a taper, a cap) AND with the angle
- * round the axis (a cross-section that is fluted or faceted, and turns slowly as it rises), and the
- * whole axis may lean a few degrees off vertical. The signature undercut -- the notch real karst wears
- * where the water works at it -- is cut at the murk's own high-water mark, so the towers look eaten by
- * the thing they stand in. Flat benches jut from the flanks, and those, with the cap, are the only
- * ground level enough to hold grass.
- *
- * <p><b>Towers are not built by the chunk that owns them.</b> A worldgen feature may only write within
- * a block or so of its own chunk, and one of these leans far further than that: at the maximum tilt a
- * 190-block tower's top lands some 70 blocks from its foot, and everything past the limit would be
- * quietly discarded, leaving towers sheared off mid-air. So a tower is instead DEFINED deterministically
- * -- every one of its parameters is derived from the world seed and its cell on a fixed grid, and from
- * nothing else -- and each chunk independently builds only the slice of any nearby tower that falls
- * inside its own 16x16 column. Neighbouring chunks derive identical towers and their slices meet
- * exactly, so a tower crosses as many chunks as it likes without a seam and without an illegal write.
- *
- * <p>Takes no feature config: everything is read from {@link Config}, so towers are tuned in the same
- * config screen as the rest of the mod rather than by writing datapack JSON.
+ * Groups of stone towers from bedrock to the murk's high-water mark, mixing Ha Long karst (round, undercut
+ * at the waterline) and Cape Pillar dolerite (sheer, faceted). A tower is a pure function of the seed and
+ * its grid cell, so each chunk builds only its own slice of any tower and leaning towers cross chunks
+ * without an illegal write.
  */
 public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     /** Shortest a ridge runs, end to end, in blocks. */
@@ -82,20 +58,12 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // far a tower can possibly reach so the candidate search never misses one.
     private static final double LUMP_MAX = 1.0 + 0.20 + 0.13 + 0.07 + 0.04;
 
-    // How fast the cross-section rotates as it rises, in radians per block, at zero facet strength.
-    // Kept small and switched off entirely for a columnar tower: a groove that winds as it climbs
-    // smears the whole flank into a spiral, and what makes rock look CARVED is that its flutes run
-    // straight up. The old value turned a tower through 2.7 radians over its height, which is most of
-    // why the sides read as blobs rather than as a cut face.
+    // How fast the cross-section turns as it rises, at zero facet strength: kept small, as flutes that
+    // wind smear the flank into a spiral where straight ones read as carved.
     private static final double TWIST_PER_BLOCK_MAX = 0.004;
 
-    // Strata: the tower widens DOWNWARD in steps and never inward, so every joint is a shoulder the
-    // rock sits back on rather than a lip it hangs off. Stone that juts out over open air is the one
-    // thing that reads as a blob stuck to the side instead of a face cut into it -- and a band given a
-    // free +/- offset overhangs exactly half the time, which is what the first attempt at strata did.
-    //
-    // Two scales of banding are summed, at deliberately incommensurate heights, so the steps fall at
-    // irregular intervals. One band height per tower stacked into a column of identical slabs.
+    // Strata widen the tower downward in steps, never inward, so every joint is a shoulder and not an
+    // overhang. Two band scales at incommensurate heights make the steps irregular.
     private static final double STRATA_TOTAL_MIN = 0.45;  // how much wider the foot is than the crown
     private static final double STRATA_TOTAL_MAX = 1.10;
     private static final double STRATA_FINE_MIN = 6.0;    // band heights, in blocks
@@ -109,11 +77,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // actually sees rather than being spread evenly over a hundred blocks of buried rock.
     private static final double STRATA_CROWN_BIAS = 0.55;
 
-    // Ribs. Each band pushes out over a sector or two of its own, and because the support clamp carries
-    // whatever juts out all the way down, a bump started at one height becomes a buttress running from
-    // there to the foot. That is where the flank gets its relief: the clamp that removes overhangs also
-    // erases anything that merely narrows, so detail has to be built by ADDING material, never by
-    // cutting it away.
+    // Ribs: the support clamp carries anything jutting out down to the foot as a buttress, so relief is
+    // built by adding rock, never by cutting it away.
     private static final int RIBS_PER_BAND = 2;
     private static final double RIB_EXTRA_MAX = 0.30;      // as a share of the tower's radius
     private static final double RIB_HALF_WIDTH_MIN = 0.35; // radians
@@ -190,14 +155,15 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
             return topY - bottomY;
         }
 
-        /**
-         * The furthest this tower's surface can be from its base column, horizontally.
-         *
-         * <p>Additive, because that is what the geometry does: the strata widen the radius, and the
-         * benches and ribs then add to it. Multiplying the three together, as this once did, roughly
-         * doubled the answer -- harmless where it only widens a search, but it also sets how much room
-         * is kept around a structure, and there it was enough to rule out the whole world.
-         */
+        // Whether any of the tower can fall inside the chunk at chunkMinX, chunkMinZ.
+        boolean reaches(int chunkMinX, int chunkMinZ) {
+            double reach = maxReach();
+            return baseX + reach >= chunkMinX && baseX - reach <= chunkMinX + 15
+                    && baseZ + reach >= chunkMinZ && baseZ - reach <= chunkMinZ + 15;
+        }
+
+        // The furthest this tower's surface reaches from its base column: additive, as the geometry is;
+        // multiplying once doubled it and ruled out structures over the whole world.
         double maxReach() {
             return Math.hypot(driftX, driftZ) * height()
                     + radius * (1.0 + strataTotal) * LUMP_MAX
@@ -218,36 +184,18 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         BlockPos origin = context.origin();
         int chunkMinX = origin.getX() & ~15;
         int chunkMinZ = origin.getZ() & ~15;
-
         double waterMark = com.fogged.murk.MurkSchedule.peakHeight();
         BlockState stone = pillarBlock();
         long seed = level.getSeed();
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight();
 
-        // The natural surface of this chunk, read BEFORE a single tower block is placed. Once one is
-        // up it is itself the highest thing in the column, so asking later would put every skirt on top
-        // of the tower rather than round its foot.
         int erosion = BASE_EROSION;
-        // Wanted by the skirt (where to pile it, and what to blend it into) and by the dressing (which
-        // only belongs above the surface), so it is gathered whenever any of the three is switched on.
-        boolean needGround = erosion > 0 || Config.PILLAR_GREENERY.get() || Config.PILLAR_CLIMATE.get();
+        // The chunk's natural ground, read before any tower block is up, or every skirt would sit on a tower.
         int[] groundY = new int[256];
         BlockState[] groundBlock = new BlockState[256];
-        if (needGround) {
-            BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) {
-                    int column = x + z * 16;
-                    int wx = chunkMinX + x;
-                    int wz = chunkMinZ + z;
-                    groundY[column] = solidGround(level, probe, wx, wz);
-                    // The block the ground actually presents here -- grass, sand, gravel, whatever --
-                    // so the skirt can dither into it instead of ending as a rim of bare stone.
-                    probe.set(wx, groundY[column] - 1, wz);
-                    groundBlock[column] = level.getBlockState(probe);
-                }
-            }
+        if (erosion > 0 || Config.PILLAR_GREENERY.get() || Config.PILLAR_CLIMATE.get()) {
+            readGround(level, chunkMinX, chunkMinZ, groundY, groundBlock);
         }
 
         // Everything needed to ask what biome a point is in without touching its chunk.
@@ -261,7 +209,6 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         int centreGx = Math.floorDiv(chunkMinX, spacing);
         int centreGz = Math.floorDiv(chunkMinZ, spacing);
         BlockPos spawn = spawnAnchor(seed, sampler);
-
         boolean placedAny = false;
         for (int gz = centreGz - search; gz <= centreGz + search; gz++) {
             for (int gx = centreGx - search; gx <= centreGx + search; gx++) {
@@ -275,9 +222,7 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
                     if (tower == null) {
                         continue;
                     }
-                    double reach = tower.maxReach();
-                    if (tower.baseX() + reach < chunkMinX || tower.baseX() - reach > chunkMinX + 15
-                            || tower.baseZ() + reach < chunkMinZ || tower.baseZ() - reach > chunkMinZ + 15) {
+                    if (!tower.reaches(chunkMinX, chunkMinZ)) {
                         continue;
                     }
                     KarstDressing.Climate climate = Config.PILLAR_CLIMATE.get()
@@ -292,11 +237,22 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         return placedAny;
     }
 
+    // Each column's solid ground and the block it shows (grass, sand), which the skirt dithers into.
+    private static void readGround(WorldGenLevel level, int chunkMinX, int chunkMinZ, int[] groundY,
+            BlockState[] groundBlock) {
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+        for (int column = 0; column < 256; column++) {
+            int wx = chunkMinX + (column & 15);
+            int wz = chunkMinZ + (column >> 4);
+            groundY[column] = solidGround(level, probe, wx, wz);
+            probe.set(wx, groundY[column] - 1, wz);
+            groundBlock[column] = level.getBlockState(probe);
+        }
+    }
+
     /**
-     * One group of towers. Laid out from its own midpoint rather than inside a patch of a grid, which
-     * is what lets a ridge be longer than the distance between one group and the next -- a long crest
-     * runs straight past its neighbours, and that overlap is what makes it read as a coastline instead
-     * of a clump. Everything about it comes from the world seed and its cell on the group grid.
+     * One group of towers, laid out from its own midpoint so a ridge can run longer than the grid spacing
+     * and read as a coastline. Everything comes from the seed and its cell.
      */
     private record Group(double anchorX, double anchorZ, boolean ridge, double dirX, double dirZ,
             double halfLength, double isleRadius, long key) {
@@ -328,15 +284,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // How close to the world spawn the guaranteed first group is planted.
     private static final double SPAWN_RADIUS = 100.0;
 
-    // Where vanilla is going to put the world spawn, as far as that can be known before any chunk
-    // exists. MinecraftServer.setInitialSpawn starts from the climate sampler's findSpawnPosition --
-    // a search over the noise alone, a pure function of the seed -- and then only walks a few chunks
-    // out from there for solid ground. So this is the spawn to within a hundred blocks or so, and it
-    // is the same answer from every chunk, which is what worldgen needs. The origin used to stand in
-    // for it on the grounds that the two are close; in the world this was found on, the spawn had
-    // walked 576 blocks from the origin, and the "spawn group" stood 644 blocks from the player.
-    //
-    // Cached on the seed: the climate search is a spiral of samples, far too much to redo per chunk.
+    // Where vanilla will put the world spawn, to within a hundred blocks: the climate sampler's spawn
+    // search, a pure function of the seed. Cached on the seed, as that search is far too costly per chunk.
     private record SpawnAnchor(long seed, int x, int z) {}
 
     private static volatile SpawnAnchor spawnAnchor;
@@ -352,13 +301,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         return new BlockPos(cached.x(), 0, cached.z());
     }
 
-    // The group whose cell this is. One per cell, its middle jittered well inside so the grid never
-    // shows in where groups sit.
-    //
-    // Crests are free to run through one another. They are laid out from their own middles and pay no
-    // attention to where the grid divides the world, so at close spacing they cross constantly -- but
-    // the answer to that is to make groups RARE rather than to forbid the crossing, because a pair that
-    // does meet is worth coming across. Spacing is the setting that governs it.
+    // The group whose cell this is, jittered well inside it so the grid never shows. Crests may cross;
+    // groups are made rare instead, and spacing governs it.
     private static Group groupAt(long seed, int gx, int gz, int spacing, BlockPos spawn) {
         RandomSource rnd = RandomSource.create(mix(seed, gx, gz, 0x6C0A9DL));
         double margin = spacing * 0.2;
@@ -404,10 +348,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         return Math.max(4.0, mean * RIDGE_STEP_OF_DIAMETER);
     }
 
-    // The group's i-th tower, or null where it skips one. Note that a ridge tower rolls its own build
-    // exactly as a lone isle does -- same radius range, same lean, same weathering. Smoothing them
-    // along the crest would make a fin of one thickness, and the point of a ridge here is a run of
-    // individual towers that happen to have grown into each other.
+    // The group's i-th tower, or null where it skips one. A ridge tower rolls its own build as a lone
+    // isle does, so a crest is a run of towers grown together and not a fin.
     private static Tower towerOf(long seed, Group group, int index, double waterMark,
             int minBuildHeight, int maxBuildHeight) {
         RandomSource rnd = RandomSource.create(mix(group.key(), index, 0, 0x70B3E5L));
@@ -561,17 +503,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
-    // The tower's slice at height y, or null where it has none. Writes into the supplied table so the
-    // per-layer loop can keep two of them alive without allocating each time round.
-    //
-    // {@code support} carries the finished outline of the slice ABOVE this one, and no spoke here is
-    // allowed to come in shorter than its counterpart there. That single clamp is what guarantees the
-    // rock never hangs over open air: whatever juts out at one height is carried by at least as much
-    // rock all the way down, so a bench grows its own buttress and a stratum its own shoulder. Shapes
-    // alone cannot promise this -- a protruding shelf is unsupported by definition, and the earlier
-    // attempt to slope its underside only tilted the overhang instead of removing it.
-    //
-    // The undercut is the deliberate exception, and the only one.
+    // The tower's slice at height y into the given table, or null. No spoke is shorter than in the slice
+    // above (support), so rock never hangs over air; the undercut is the only exception.
     private static Layer layer(Tower tower, int y, double waterMark, double[] angular, double[] support) {
         if (y < tower.bottomY() || y > tower.topY()) {
             return null;
@@ -671,166 +604,181 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         return boost;
     }
 
-    // Build the part of one tower that falls inside this chunk.
-    //
-    // Walked from the crown DOWN, not up, because the support clamp in layer() only makes sense in that
-    // direction: each slice has to know what it is holding up before it can be widened to hold it.
+    // What carving one tower in one chunk works from, made once for it: the chunk's columns, the dressing
+    // lines, and soil owed to each column (carving runs down, so grass leaves dirt for the layers below).
+    private static final class Carve {
+        final WorldGenLevel level;
+        final Tower tower;
+        final BlockState stone;
+        final int chunkMinX;
+        final int chunkMinZ;
+        final int[] groundY;
+        final BlockState[] groundBlock;
+        final int erosion;
+        final KarstDressing.Climate climate;
+        final int[] soilOwed = new int[256];
+        final double[] apron = new double[256]; // the skirt's reach per column, wobbled to heap unevenly
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        final boolean greenery = Config.PILLAR_GREENERY.get();
+        final double greenLine;
+        final double faceLine; // ice and vines run further down the open face than greenery on level ground
+        final long seed;
+        final boolean bands;
+        final Bedding bedding; // bed fields depend on x and z only, so they are worked out once a chunk
+
+        Carve(WorldGenLevel level, Tower tower, BlockState stone, double waterMark, int chunkMinX, int chunkMinZ,
+                int[] groundY, BlockState[] groundBlock, int erosion, KarstDressing.Climate climate) {
+            this.level = level;
+            this.tower = tower;
+            this.stone = stone;
+            this.chunkMinX = chunkMinX;
+            this.chunkMinZ = chunkMinZ;
+            this.groundY = groundY;
+            this.groundBlock = groundBlock;
+            this.erosion = erosion;
+            this.climate = climate;
+            this.greenLine = waterMark - GREENERY_DEPTH;
+            this.faceLine = waterMark - FACE_DRESS_DEPTH;
+            this.seed = level.getSeed();
+            this.bands = Config.PILLAR_STONE_BANDS.get() && stone.is(Blocks.STONE);
+            this.bedding = bands ? rollBedding(tower, stone) : null;
+            for (int column = 0; erosion > 0 && column < 256; column++) {
+                apron[column] = erosion * (0.45 + 1.1 * bedNoise3(tower.strataSeed() + 29L,
+                        chunkMinX + (column & 15), 0, chunkMinZ + (column >> 4), APRON_NOISE_CELL));
+            }
+        }
+    }
+
+    // Builds the part of one tower inside this chunk, from the crown down: the support clamp in layer()
+    // needs each slice to know what it holds up. Three outline tables rotate, as a level surface needs both
+    // neighbouring slices.
     private static boolean carve(WorldGenLevel level, Tower tower, BlockState stone, double waterMark,
             int chunkMinX, int chunkMinZ, int[] groundY, BlockState[] groundBlock, int erosion,
             KarstDressing.Climate climate) {
-        // Three rotating outline tables, because deciding whether a surface is level needs the slice
-        // below it as well as the one above: below says how far the ground drops away, above says
-        // whether this is a surface at all.
+        Carve c = new Carve(level, tower, stone, waterMark, chunkMinX, chunkMinZ, groundY, groundBlock, erosion,
+                climate);
         double[][] tables = { new double[ANGULAR_STEPS], new double[ANGULAR_STEPS], new double[ANGULAR_STEPS] };
         double[] support = new double[ANGULAR_STEPS]; // the finished outline of the slice just above
-        // Blocks of soil still owed to each column of this chunk. Carving runs downward, so a column
-        // that grows grass cannot lay the dirt beneath it there and then -- those blocks have not been
-        // reached yet, and writing them early would only be overwritten on the way past. It leaves a
-        // count behind instead, and the layers below spend it.
-        int[] soilOwed = new int[256];
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         boolean placedAny = false;
-
-        boolean greenery = Config.PILLAR_GREENERY.get();
-        double greenLine = waterMark - GREENERY_DEPTH;
-        // The flanks are dressed further down than the level ground is: greenery belongs near the top
-        // where the light is, but ice and vines run right down the visible face of the rock.
-        double faceLine = waterMark - FACE_DRESS_DEPTH;
-        long seed = level.getSeed();
-        boolean bands = Config.PILLAR_STONE_BANDS.get() && stone.is(Blocks.STONE);
-        // The bed fields depend only on x and z, so they are worked out once for the chunk's columns
-        // rather than per block -- a tower is some tens of thousands of blocks over 256 columns.
-        Bedding bedding = bands ? rollBedding(tower, stone) : null;
-
-
-        // How far the skirt reaches at each column, wobbled so it heaps unevenly round the foot.
-        double[] apron = new double[256];
-        if (erosion > 0) {
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) {
-                    apron[x + z * 16] = erosion * (0.45 + 1.1
-                            * bedNoise3(tower.strataSeed() + 29L, chunkMinX + x, 0, chunkMinZ + z,
-                                    APRON_NOISE_CELL));
-                }
-            }
-        }
-
         int slot = 0;
         Layer above = null;
         Layer current = layer(tower, tower.topY(), waterMark, tables[slot], support);
         carrySupport(support, current);
-
         for (int y = tower.topY(); y >= tower.bottomY(); y--) {
             int nextSlot = (slot + 1) % tables.length;
             Layer below = layer(tower, y - 1, waterMark, tables[nextSlot], support);
             carrySupport(support, below);
-
             if (current != null) {
-                // Clip the layer's own bounding box to this chunk, so a tower crossing a chunk line
-                // costs each side only the columns it actually owns.
-                double scan = current.widest() + erosion * 1.6;
-                int x0 = Math.max(chunkMinX, Mth.floor(current.cx() - scan));
-                int x1 = Math.min(chunkMinX + 15, Mth.floor(current.cx() + scan));
-                int z0 = Math.max(chunkMinZ, Mth.floor(current.cz() - scan));
-                int z1 = Math.min(chunkMinZ + 15, Mth.floor(current.cz() + scan));
-                for (int x = x0; x <= x1; x++) {
-                    for (int z = z0; z <= z1; z++) {
-                        int column = (x - chunkMinX) + (z - chunkMinZ) * 16;
-                        boolean inTower = current.contains(x, z);
-                        // The skirt: a cone of scree that is widest where the tower meets the ground
-                        // and has thinned to nothing a few blocks up it.
-                        double slack = 0.0;
-                        if (!inTower && erosion > 0) {
-                            double aboveGround = y - groundY[column];
-                            double rise = apron[column] * APRON_RISE_PER_BLOCK;
-                            if (aboveGround >= 0.0 && aboveGround < rise && rise > 0.0) {
-                                double t = 1.0 - aboveGround / rise;
-                                slack = apron[column] * t * t;
-                            }
-                        }
-                        if (!inTower && (slack <= 0.0 || !current.within(x, z, slack))) {
-                            continue;
-                        }
-                        pos.set(x, y, z);
-                        if (level.getBlockState(pos).is(Blocks.BEDROCK)) {
-                            continue; // never punch through the floor of the world
-                        }
-                        boolean ground = inTower && greenery && y >= greenLine
-                                && y >= groundY[column]
-                                && (above == null || !above.contains(x, z))
-                                && isLevel(current, below, x, z);
-                        if (ground && plantable(level, x, y + 1, z)) {
-                            dress(level, climate, seed, x, y, z);
-                            soilOwed[column] = SOIL_DEPTH;
-                        } else if (soilOwed[column] > 0) {
-                            soilOwed[column]--;
-                            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), 2);
-                        } else {
-                            BlockState rock = stone;
-                            if (bands) {
-                                double ox = x + 0.5 - current.cx();
-                                double oz = z + 0.5 - current.cz();
-                                double widest = current.widest();
-                                double distFrac = (ox * ox + oz * oz) / Math.max(1.0e-6, widest * widest);
-                                rock = rockAt(tower, bedding, x, y, z, distFrac, stone);
-                            }
-                            // Out on the skirt, dither between the tower's rock and whatever the ground
-                            // here is made of, weighted so the scree is pure rock against the cliff and
-                            // has given way to the local surface by its outer edge. A skirt of unbroken
-                            // stone ends at a rim you can trace with your eye; interleaving the two
-                            // makes the pile read as something the ground swallowed.
-                            if (!inTower && slack > 0.0 && groundBlock[column] != null) {
-                                double into = Mth.clamp(current.beyond(x, z) / slack, 0.0, 1.0);
-                                if (dither(seed, x, y, z) < into * into) {
-                                    rock = groundBlock[column];
-                                }
-                            }
-                            level.setBlock(pos, rock, 2);
-                        }
-                        placedAny = true;
-
-                        // Anything hung off the rock goes on last, once this block is known to be
-                        // there for it to hang from.
-                        // Dressing sits on the part of the tower that is out in the open. The height
-                        // bands alone were not enough: a tower driven through a cave has bare air
-                        // against its flank down there, and grew vines and ice in the dark.
-                        if (inTower && y >= faceLine && y >= groundY[column]
-                                && climate != KarstDressing.Climate.TEMPERATE) {
-                            boolean cold = climate == KarstDressing.Climate.COLD;
-                            // Decided once for the block, not once per face: which patch of rock this
-                            // is, or which seam runs through it, has nothing to do with which way a
-                            // given face happens to point.
-                            boolean allowed = cold ? icy(tower, x, y, z) : vineLine(tower, x, y, z);
-                            if (!allowed) {
-                                continue;
-                            }
-                            // A true ceiling is rare -- the support rule leaves the undercut as very
-                            // nearly the only one -- so ice mostly grips the faces instead.
-                            if (cold && (below == null || !below.contains(x, z))) {
-                                KarstDressing.icicle(level, positional(seed, x, y, z, 0x1C1CL), x, y, z);
-                            }
-                            for (Direction face : HORIZONTAL) {
-                                if (current.contains(x + face.getStepX(), z + face.getStepZ())) {
-                                    continue; // not an exposed face
-                                }
-                                RandomSource faceRnd = positional(seed, x, y, z,
-                                        0x71E5L + face.get2DDataValue());
-                                if (cold) {
-                                    KarstDressing.frost(level, faceRnd, x, y, z, face);
-                                } else {
-                                    KarstDressing.drape(level, faceRnd, x, y, z, face);
-                                }
-                            }
-                        }
-                    }
-                }
+                placedAny |= carveLayer(c, y, above, current, below);
             }
-
             above = current;
             current = below;
             slot = nextSlot;
         }
         return placedAny;
+    }
+
+    // One slice, over its box clipped to this chunk so a tower across a chunk line costs each side only its columns.
+    private static boolean carveLayer(Carve c, int y, Layer above, Layer current, Layer below) {
+        double scan = current.widest() + c.erosion * 1.6;
+        int x0 = Math.max(c.chunkMinX, Mth.floor(current.cx() - scan));
+        int x1 = Math.min(c.chunkMinX + 15, Mth.floor(current.cx() + scan));
+        int z0 = Math.max(c.chunkMinZ, Mth.floor(current.cz() - scan));
+        int z1 = Math.min(c.chunkMinZ + 15, Mth.floor(current.cz() + scan));
+        boolean placedAny = false;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                placedAny |= carveBlock(c, x, y, z, above, current, below);
+            }
+        }
+        return placedAny;
+    }
+
+    // The skirt's reach at a column and height: a cone of scree widest at the ground, gone a few blocks up.
+    private static double skirtSlack(Carve c, int column, int y) {
+        double aboveGround = y - c.groundY[column];
+        double rise = c.apron[column] * APRON_RISE_PER_BLOCK;
+        if (aboveGround < 0.0 || aboveGround >= rise || rise <= 0.0) {
+            return 0.0;
+        }
+        double t = 1.0 - aboveGround / rise;
+        return c.apron[column] * t * t;
+    }
+
+    // One block of the tower or its skirt: grass and its soil, else rock; then the face's dressing.
+    private static boolean carveBlock(Carve c, int x, int y, int z, Layer above, Layer current, Layer below) {
+        int column = (x - c.chunkMinX) + (z - c.chunkMinZ) * 16;
+        boolean inTower = current.contains(x, z);
+        double slack = !inTower && c.erosion > 0 ? skirtSlack(c, column, y) : 0.0;
+        if (!inTower && (slack <= 0.0 || !current.within(x, z, slack))) {
+            return false;
+        }
+        BlockPos.MutableBlockPos pos = c.pos.set(x, y, z);
+        if (c.level.getBlockState(pos).is(Blocks.BEDROCK)) {
+            return false; // never punch through the floor of the world
+        }
+        boolean ground = inTower && c.greenery && y >= c.greenLine && y >= c.groundY[column]
+                && (above == null || !above.contains(x, z)) && isLevel(current, below, x, z);
+        if (ground && plantable(c.level, x, y + 1, z)) {
+            dress(c.level, c.climate, c.seed, x, y, z);
+            c.soilOwed[column] = SOIL_DEPTH;
+        } else if (c.soilOwed[column] > 0) {
+            c.soilOwed[column]--;
+            c.level.setBlock(pos, Blocks.DIRT.defaultBlockState(), 2);
+        } else {
+            c.level.setBlock(pos, rockFor(c, x, y, z, column, current, inTower, slack), 2);
+        }
+        // Dressing hangs only off rock now placed, and only in the open: a tower through a cave grew
+        // vines and ice in the dark.
+        if (inTower && y >= c.faceLine && y >= c.groundY[column] && c.climate != KarstDressing.Climate.TEMPERATE) {
+            dressFaces(c, x, y, z, current, below);
+        }
+        return true;
+    }
+
+    // The tower's rock, banded if beds are on; out on the skirt dithered into the ground's own block, pure
+    // rock at the cliff and ground by the edge, so the pile has no traceable rim.
+    private static BlockState rockFor(Carve c, int x, int y, int z, int column, Layer current, boolean inTower,
+            double slack) {
+        BlockState rock = c.stone;
+        if (c.bands) {
+            double ox = x + 0.5 - current.cx();
+            double oz = z + 0.5 - current.cz();
+            double widest = current.widest();
+            double distFrac = (ox * ox + oz * oz) / Math.max(1.0e-6, widest * widest);
+            rock = rockAt(c.tower, c.bedding, x, y, z, distFrac, c.stone);
+        }
+        if (!inTower && slack > 0.0 && c.groundBlock[column] != null) {
+            double into = Mth.clamp(current.beyond(x, z) / slack, 0.0, 1.0);
+            if (dither(c.seed, x, y, z) < into * into) {
+                rock = c.groundBlock[column];
+            }
+        }
+        return rock;
+    }
+
+    // Ice or vines on a block's open faces, decided once a block (its patch or seam, not the face's way);
+    // an icicle under a true ceiling, which the support rule leaves rare.
+    private static void dressFaces(Carve c, int x, int y, int z, Layer current, Layer below) {
+        boolean cold = c.climate == KarstDressing.Climate.COLD;
+        boolean allowed = cold ? icy(c.tower, x, y, z) : vineLine(c.tower, x, y, z);
+        if (!allowed) {
+            return;
+        }
+        if (cold && (below == null || !below.contains(x, z))) {
+            KarstDressing.icicle(c.level, positional(c.seed, x, y, z, 0x1C1CL), x, y, z);
+        }
+        for (Direction face : HORIZONTAL) {
+            if (current.contains(x + face.getStepX(), z + face.getStepZ())) {
+                continue; // not an exposed face
+            }
+            RandomSource faceRnd = positional(c.seed, x, y, z, 0x71E5L + face.get2DDataValue());
+            if (cold) {
+                KarstDressing.frost(c.level, faceRnd, x, y, z, face);
+            } else {
+                KarstDressing.drape(c.level, faceRnd, x, y, z, face);
+            }
+        }
     }
 
     /** What became of one group's towers, for the {@code /fogged pillars} diagnostic. */
@@ -858,13 +806,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         return new GroupReport(group.ridge(), group.anchorX(), group.anchorZ(), count, chance, placed);
     }
 
-    // The height of the real floor in this column -- the bed a scree slope could actually rest on.
-    //
-    // Neither heightmap answers this on its own. WORLD_SURFACE is merely "not air", so it counts the
-    // sea surface and the ice on top of it, and the skirt was left heaped over open water. OCEAN_FLOOR
-    // is "blocks motion", which drops water but NOT ice, because ice blocks motion perfectly well -- so
-    // over a frozen sea it still lands on the lid. Hence starting from the ocean floor and then walking
-    // down through any ice, and the water beneath it, to whatever is actually holding all that up.
+    // The real floor a scree slope can rest on: from the ocean floor heightmap, down through ice (which
+    // blocks motion) and the water under it.
     private static int solidGround(WorldGenLevel level, BlockPos.MutableBlockPos probe, int x, int z) {
         int y = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
         int floor = level.getMinBuildHeight() + 1;
@@ -888,17 +831,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         System.arraycopy(layer.angular(), 0, support, 0, support.length);
     }
 
-    // Whether the tower's surface here is level enough to hold soil: every neighbouring column has to
-    // carry ground within a block of this one. A cap or a bench passes; the lip of the undercut and any
-    // face that falls away by two blocks or more does not, and stays bare stone.
-    //
-    // Note what this does NOT ask: that the neighbours be solid at the SAME height. Nothing on a
-    // rounded cap ever is -- each ring of it ends one block lower than the last, so requiring that left
-    // every domed tower completely bald. Asking about the drop instead is what "flat" actually means.
-    //
-    // Tested against the geometry rather than against blocks already placed, so it gives the same
-    // answer for a column on a chunk border as for one in the middle -- otherwise the grass would stop
-    // dead at every chunk line.
+    // Level enough for soil: every neighbouring column has ground within a block of this one, asked of
+    // the geometry so grass doesn't stop at chunk lines. Same-height solids would leave domes bald.
     private static boolean isLevel(Layer current, Layer below, int x, int z) {
         return supported(current, below, x - 1, z) && supported(current, below, x + 1, z)
                 && supported(current, below, x, z - 1) && supported(current, below, x, z + 1);
@@ -922,11 +856,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     private static final Direction[] HORIZONTAL = {
             Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST };
 
-    // The level ground of a tower and whatever stands on it, according to its climate. The soil beneath
-    // is left to the carve loop -- see soilOwed.
-    //
-    // Every roll comes from the position, not from the chunk's generator, so the same seed grows the
-    // same thing on the same block however the world was explored.
+    // A tower's level ground and what stands on it, by climate; soil is left to carveBlock. Every roll
+    // is positional, so the same seed grows the same thing however the world is explored.
     private static void dress(WorldGenLevel level, KarstDressing.Climate climate, long seed,
             int x, int y, int z) {
         level.setBlock(new BlockPos(x, y, z), KarstDressing.ground(climate), 2);
@@ -1002,14 +933,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * The nearest tower to {@code (fromX, fromZ)} within {@code maxBlocks}, or {@code null} when there
-     * is none in range. Returns its base column and top Y packed as a {@link BlockPos}. {@code want}
-     * narrows the search to ridges or to isles.
-     *
-     * <p>Loads nothing. Every group, and every tower in it, is a pure function of the seed and the
-     * group's cell (see {@link Group}), so finding one is arithmetic over the group grid rather than a
-     * chunk-by-chunk search -- which is why this can answer instantly at any range, where locating a
-     * real structure cannot.
+     * The nearest tower within {@code maxBlocks}, its base column and top Y as a BlockPos, or null; {@code
+     * want} narrows to ridges or isles. Arithmetic over the group grid, so it loads nothing and is instant.
      */
     public static BlockPos findNearest(long seed, BlockPos spawn, int fromX, int fromZ, int maxBlocks,
             double waterMark, int minBuildHeight, int maxBuildHeight, Layout want) {
@@ -1023,11 +948,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
         double bestDistSqr = (double) maxBlocks * maxBlocks;
 
         for (int ring = 0; ring <= maxRing; ring++) {
-            // Stop on distance, never on ring count. The grid is square and the distance is not, so a
-            // group several rings further out can still hold the nearer tower; what CAN be relied on is
-            // that nothing in ring r sits closer than r*spacing - (spacing-1), less the reach a group
-            // has beyond its own cell. Once even that floor beats the best found, no later ring can
-            // improve on it.
+            // Stop on distance, not ring count: nothing in ring r sits closer than this floor, less a group's
+            // reach past its cell, so once it beats the best no later ring can.
             double ringFloor = (double) ring * spacing - (spacing - 1) - slack;
             if (best != null && ringFloor > 0.0 && ringFloor * ringFloor > bestDistSqr) {
                 break;
@@ -1070,21 +992,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     // it like a collar.
     private static final double APRON_NOISE_CELL = 11.0;
 
-    // --- bedding, after Create's LayeredOreFeature (com.simibubi.create.infrastructure.worldgen) ---
-    //
-    // Five things there that a plain stack of horizontal bands does not do, and between them they are
-    // the whole difference in how it reads:
-    //
-    //  1. the layers stack along a TILTED axis, so bedding dips across the rock instead of lying flat;
-    //  2. every layer rolls its own thickness, so the banding has no rhythm to it;
-    //  3. a layer is never the same rock as the one before it, so bands always show against each other;
-    //  4. the boundaries are displaced by 3D noise, so they wander in all three axes, not just two;
-    //  5. each layer reaches only so far out from the middle, and that cutoff is roughened per block,
-    //     so layers pinch out at the surface at different distances.
-    //
-    // The one deliberate departure: Create's deposits are small blobs, so any dip reads fine on them.
-    // Over a tower a hundred and ninety blocks tall a shallow axis would turn the bedding on its side
-    // into vertical stripes, so the axis is held near enough upright to stay bedding.
+    // Bedding after Create's LayeredOreFeature: layers along a tilted axis, each its own thickness and
+    // rock, boundaries wandering in 3D and pinching out. The axis stays near upright, or a tall tower's beds become stripes.
     private static final double AXIS_MIN_VERTICALITY = 0.60;
     private static final int LAYER_THICKNESS_MIN = 1;
     private static final int LAYER_THICKNESS_MAX = 5;
@@ -1093,13 +1002,8 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
     private static final double LAYER_RADIAL_MIN = 0.5;      // Create: randomBetween(0.5, 1.0)
     private static final double LAYER_ROUGH_MIN = 0.75;      // Create: map(noise, -1, 1, 0.75, 1.0)
 
-    // The rocks a layer may be, and how often. Stone stays the commonest single answer, but every layer
-    // is a real roll from this -- not "plain rock, with the occasional variant" -- because that, plus
-    // never repeating the previous layer, is what makes the banding read all the way up.
-    //
-    // Index 0 stands for whatever pillarBlock is set to and is resolved per tower; the rest are fixed.
-    // Nothing here is mutable, deliberately: chunks generate on several threads at once, and an earlier
-    // version filled a shared array on first use, which one thread could read half-written.
+    // The rocks a layer may be, and how often; index 0 is pillarBlock, resolved per tower. Immutable, as
+    // chunks generate on several threads at once.
     private static final BlockState[] PALETTE_VARIANT = {
             Blocks.TUFF.defaultBlockState(),
             Blocks.ANDESITE.defaultBlockState(),
@@ -1200,18 +1104,13 @@ public class KarstPillarsFeature extends Feature<NoneFeatureConfiguration> {
 
     // --- where the dressing goes -------------------------------------------------------------------
 
-    // Ice gathers in patches rather than evenly over a face, and the patches are held to about a
-    // quarter of the rock. The threshold had to be measured, not reasoned about: trilinear value noise
-    // crowds around its own middle, whose median here is 0.612 rather than 0.5, so the value that looks
-    // like it should pass a quarter passes half. Measured over a sampled tower face: 0.605 -> 52%,
-    // 0.65 -> 39%, 0.71 -> 25%, 0.75 -> 17%.
+    // Ice in patches over about a quarter of the rock; the threshold is measured, as this noise's median
+    // is 0.612 (0.71 gave 25% on a sampled face).
     private static final double FROST_PATCH_CELL = 15.0;
     private static final double FROST_PATCH_THRESHOLD = 0.71;
 
-    // Vines run in lines, not speckle: this is the cell size of a Voronoi field whose CELL BORDERS the
-    // growth follows, and how wide a border counts as. Borders form continuous, branching seams over
-    // the rock, which is what a creeper actually does -- it finds a crack and follows it.
-    // Measured on the same face: width 0.6 -> 26% of it on a seam, 0.75 -> ~31%, 1.15 -> 45%.
+    // Vines follow the borders of a Voronoi field, continuous seams as a creeper follows cracks. Border
+    // width measured on the same face: 0.75 gives ~31% of it.
     private static final double VINE_CELL = 9.0;
     private static final double VINE_LINE_WIDTH = 0.75;
 
