@@ -39,11 +39,8 @@ public final class FilterPollution {
         return stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
     }
 
-    // One filter right-clicked onto a stack of the same filter at another pollution step: it joins the
-    // stack, at the average step over all of it. Only right-click, and one at a time: a left-click is
-    // how a player swaps two stacks, and merging there made a swap of two worn filters come out as two
-    // equally worn ones -- and, rounded up each time, wore them further with every "swap".
-    // Both sides run it, as the click itself does.
+    // A filter right-clicked onto a stack of the same filter joins it at the average wear. Right-click only,
+    // one at a time: merging on left-click wore swapped stacks further each time.
     @SubscribeEvent
     static void onStackedOnOther(ItemStackedOnOtherEvent event) {
         ItemStack carried = event.getCarriedItem();
@@ -243,8 +240,8 @@ public final class FilterPollution {
     // --- Seen set down: how worn each placed filter of a chunk is, sent to the players watching it ---
 
     /**
-     * Every polluted filter set down in one chunk, each with how worn it is (1..255 of clogged), for the
-     * client to shade it by. Sent whole: a chunk holds only a few. Empty when it holds none any more.
+     * Every polluted filter placed in one chunk with its wear (1..255), for the client to tint; sent whole,
+     * empty when none are left.
      */
     public record PlacedTint(long chunk, long[] cells, byte[] wear)
             implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {

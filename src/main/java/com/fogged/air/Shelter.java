@@ -10,11 +10,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The one question the murk's rules ask: is this spot in breathable air? Either a nozzle filter's
- * sphere ({@link BreatheSpheres}), or a body of air under the murk ({@link AirPockets}) -- a room an air
- * compressor pumps, or air the rising murk trapped on its own.
- * Breathing, mob suppression and the world changes all ask here, so the kinds of shelter can never
- * disagree about what they spare.
+ * The one question the murk's rules ask: is this spot in breathable air, a filter's sphere or an air body?
+ * Breathing, mobs and the scour all ask here, so they never disagree.
  */
 public final class Shelter {
 
@@ -25,9 +22,8 @@ public final class Shelter {
     }
 
     /**
-     * True when {@code entity} is breathing clean air at its eyes. For a player, a sealed room's air
-     * is smoothed ({@link AirtightSync}): they keep breathing it for a moment after stepping out, so a
-     * doorway or a door swinging shut does not flicker their air bar. Anything else is asked as a point.
+     * True when entity breathes clean air at its eyes; a player's room air is smoothed (AirtightSync), so
+     * doorways don't flicker the bar.
      */
     public static boolean breathes(Entity entity) {
         if (BreatheSpheres.isBreathable(entity.level(), entity.getEyePosition())

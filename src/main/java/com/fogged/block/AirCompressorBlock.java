@@ -23,17 +23,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
 /**
- * An air compressor: a fan in a casing, set into the wall of a room. It draws air in at its back
- * ({@code FACING.getOpposite()}) from an {@link AirCompressorIntakeBlock} set right behind it or at the
- * far end of a duct run from there -- without one it does nothing -- and pushes it out of its outlet
- * ({@code FACING}) into the room, which it then holds airtight -- see
- * {@link AirCompressorBlockEntity} for the fill and {@link com.fogged.air.AirFill} for what seals.
- *
- * <p>Placed with the outlet toward whoever places it: you stand in the room and set it into the wall.
- * Several opening into one room work it together, their capacity and fill rate adding up (see
- * {@link AirCompressorCore}).
- *
- * <p>The casing is a full cube, so it is part of the room's shell like any wall block.
+ * An air compressor set in a room's wall: it draws air at its back from an intake (directly or by duct) and
+ * pushes it out of its outlet into the room, then holds it airtight. Placed facing the placer; several into
+ * one room add their capacity.
  */
 public final class AirCompressorBlock extends BaseEntityBlock implements CompressorBlock {
     public static final MapCodec<AirCompressorBlock> CODEC = simpleCodec(AirCompressorBlock::new);
@@ -62,12 +54,8 @@ public final class AirCompressorBlock extends BaseEntityBlock implements Compres
     }
 
     /**
-     * Which way a compressor of block {@code self} placed in {@code context} faces.
-     *
-     * <p>Set against the side of another of the same compressor, it faces the way that one does, so a
-     * wall of them all face the room however steeply the placer had to look to reach the top row.
-     * Otherwise the outlet faces the placer. Sneaking opts out of the first and turns the second round,
-     * for one set from outside.
+     * Which way a compressor faces when placed: against another of its kind it copies that one, so a wall of
+     * them all faces the room; otherwise toward the placer. Sneaking skips the copy and turns it round.
      */
     public static Direction placementFacing(BlockPlaceContext context, Block self) {
         Player player = context.getPlayer();

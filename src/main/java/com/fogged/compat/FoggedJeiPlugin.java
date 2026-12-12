@@ -34,13 +34,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 
 /**
- * Shows the murk's block conversions as JEI recipes -- the ones in {@link Config#RECIPE_TRANSFORMS},
- * which is the list that exists to be seen. {@link Config#SILENT_TRANSFORMS} stays out of it: a pack
- * may well transform hundreds of blocks through a tag, and a category full of them is noise, not
- * documentation.
- *
- * <p>This class is loaded by JEI itself, which finds it through {@link JeiPlugin}, so nothing here is
- * touched when JEI is absent. It is also the only place in the mod that names a JEI type.
+ * Shows the murk's RECIPE_TRANSFORMS as JEI recipes, leaving SILENT_TRANSFORMS out as noise. Loaded only by
+ * JEI; the one place that names a JEI type.
  */
 @JeiPlugin
 public class FoggedJeiPlugin implements IModPlugin {
@@ -211,10 +206,8 @@ public class FoggedJeiPlugin implements IModPlugin {
         private static final int IN_X = PAD + 1;                        // +1: the 18x18 frame's inset
         private static final int OUT_X = MARK_X + MARK_W + PAD + 5;     // +5: the 26x26 frame's inset
 
-        // The depth mark: the arrow is 6x8 and the number sits beside it on the same rows. It goes in
-        // the empty quarter of the mark itself -- under the surface line, left of the falling arrow --
-        // rather than in the corner of the category, so it reads as part of the picture: this far below
-        // that line. Nothing is drawn there by the art, so nothing is covered.
+        // The depth mark sits in the mark's own empty quarter, under the surface line and left of the arrow,
+        // so it reads as part of the picture.
         private static final int DEPTH_X = MARK_X;
         private static final int DEPTH_Y = 43;
         private static final int DEPTH_COLOR = 0xFF404040;

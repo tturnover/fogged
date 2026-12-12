@@ -20,16 +20,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Specks adrift inside the murk: the same {@code fogged:puff} the nozzle filter breathes out
- * ({@code NozzleFilterBlockEntity}), cast into the air around the camera while it is on the murk side,
- * so being under the surface reads as being inside something rather than as a colour over the lens.
- *
- * <p>Client only, and purely decorative -- nothing here is sent anywhere or affects the world.
- *
- * <p>Cast around the camera rather than seeded onto the world, because the murk is a volume and not a
- * surface: there is nothing for a speck to sit on, and what the camera can see of it moves with the
- * camera. Anything inside a block is dropped instead of relocated, so no speck is ever pushed
- * somewhere it was not going to be and the density falls off naturally in tight spaces.
+ * Specks adrift in the murk around the camera while it is on the murk side, so being under reads as being
+ * inside something. Cast round the camera, as the murk is a volume; specks inside blocks are dropped, not
+ * moved. Client only, decorative.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class MurkMotes {

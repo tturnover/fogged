@@ -10,14 +10,8 @@ import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.util.Mth;
 
 /**
- * Client-side render for {@code fogged:air}: a speck of clean air out of an air compressor. Unlike
- * the puff it is small and lives for a couple of seconds, coasting on the velocity it was given with
- * little friction, so a line of them reads as air flowing -- through a room as it fills, or down the
- * way to a leak and out of the hole. It collides with blocks, so it stops against a wall rather than
- * drawing through it; that also keeps the specks inside a sealed room.
- *
- * <p>Fades in and out over its life so a stream of them never pops. Only referenced from the client
- * provider registration (see {@code FoggedClient}).
+ * fogged:air, a speck of clean air out of a compressor: small, coasting for a couple of seconds, so a line
+ * reads as air flowing. It collides with blocks, so it stays inside a sealed room, and fades in and out.
  */
 public final class AirParticle extends TextureSheetParticle {
     private final SpriteSet sprites;

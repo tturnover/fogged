@@ -13,14 +13,8 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Small reusable helper for Create-style, Shift-expandable item tooltips, so every Fogged addition
- * (our own items and sections appended onto other mods' items) reads the same way: a subtle
- * "Hold [Shift]" prompt while collapsed, and a themed description while Shift is held.
- *
- * <p>The section is inserted <em>above</em> the advanced-tooltip trailer (the registry-id / component
- * lines the game appends last), so it sits with the description rather than dangling under the debug
- * info. Client-only in practice -- only ever called from {@link FoggedTooltips}, so {@link Screen} is
- * never touched on a dedicated server.
+ * Create-style Shift-expandable tooltips, so every fogged item and section reads the same. The section goes
+ * above the advanced-tooltip trailer; client only, called from FoggedTooltips.
  */
 public final class FoggedTooltip {
 
@@ -164,10 +158,8 @@ public final class FoggedTooltip {
                 .withStyle(ChatFormatting.DARK_GRAY);
     }
 
-    // Where our section slots in: just above the LAST trailing control hint (Create's "Hold [W] to
-    // Ponder", which sits after the summary) rather than the first one (the "Hold [Shift] for Summary"
-    // header, which stays above the summary). Falls back to the advanced-mode registry-id line, then the
-    // end. This keeps our lines with the description, below the summary and above the Ponder/debug lines.
+    // Our section goes above the last trailing control hint (Create's Ponder line), else the registry-id
+    // line, else the end.
     private static int insertIndex(List<Component> tooltip, ResourceLocation itemId) {
         String id = itemId.toString();
         int lastHint = -1;

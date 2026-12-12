@@ -26,14 +26,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-// The YACL config screen, isolated so nothing else in the mod ever names a YACL class. YACL is an
-// optional runtime mod: FoggedClient checks it is loaded before touching this class at all, so with
-// YACL absent none of these types are ever resolved and the NeoForge screen is used instead.
-//
-// Every option here binds straight to the ModConfigSpec values in Config -- the specs stay the single
-// source of truth, so the TOML files, NeoForge's screen and this one can never disagree. Names and
-// tooltips reuse the same fogged.configuration.* translation keys NeoForge's screen derives, so both
-// screens are translated by one set of lang entries.
+// The YACL config screen, the only place naming YACL types, used only when FoggedClient finds it loaded.
+// Every option binds to Config's spec values and reuses its translation keys, so the screens never disagree.
 public final class YaclCompatibility {
 
     private static final String KEY = "fogged.configuration.";
@@ -293,11 +287,8 @@ public final class YaclCompatibility {
                 .build();
     }
 
-    // ListOption is itself a group, so these are added with .group(...) rather than .option(...).
-    // ConfigValue<List<? extends String>> is copied in and out: YACL hands back its own mutable list.
-    // Long lists start folded: transforms alone runs to a dozen entries and more in a pack, and a
-    // screen that opens on a column of text fields buries every option under it. Anything short enough
-    // to read at a glance stays open.
+    // Lists are groups, copied in and out as YACL returns its own list; lists past COLLAPSE_FROM entries
+    // start folded so they don't bury the options.
     private static final int COLLAPSE_FROM = 5;
 
     private static ListOption<String> strings(String key, ModConfigSpec.ConfigValue<List<? extends String>> value) {

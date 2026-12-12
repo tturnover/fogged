@@ -21,14 +21,9 @@ import net.neoforged.neoforge.energy.EnergyStorage;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /**
- * The FE air compressor's block entity: an {@link AirCompressorCore} paid for in FE.
- *
- * <p>Pumping costs {@link Config#COMPRESSOR_FILTER_FE} per block of air pumped; holding a room's air
- * costs nothing. The FE comes in through the four sides
- * -- not the intake or the outlet -- of any member of the unit, into the one store the controller keeps
- * -- which holds no reserve: it takes in only what the next tick will use (see {@link Battery}), so it
- * runs straight off its supply and stops when the supply does. A unit short of its holding cost runs at
- * the share it can pay, and holds that share of its room.
+ * The FE compressor: pumping costs COMPRESSOR_FILTER_FE per block, holding costs nothing. FE comes in through
+ * any member's four sides into the controller's Battery, which holds no reserve, so a unit short of power
+ * holds that share of its room.
  */
 public class AirCompressorBlockEntity extends BlockEntity implements CompressorHost {
 
@@ -200,12 +195,8 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
     }
 
     /**
-     * Where FE comes in, at the controller. Not a store: it only takes in what the next tick will
-     * spend (resized every tick by {@link #limit}), so nothing is held back and the unit runs straight
-     * off its supply. Takes FE in, never hands it out.
-     *
-     * <p>A full room spends nothing, so what is in it can sit there for good: whether the unit has power
-     * is told by whether FE is still being offered, not by what is left over ({@link #fed}).
+     * Where FE comes in at the controller: it takes only what the next tick spends and never hands any out. A
+     * full room spends nothing, so power is told by whether FE is still offered (fed).
      */
     static final class Battery extends EnergyStorage {
         // Ticks since FE was last offered, counted up by the unit's tick.

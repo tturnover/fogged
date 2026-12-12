@@ -21,21 +21,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The murk's top per block column, as every shader reads it: one texture about the camera, a texel a
- * column, holding how many blocks the murk's top is cut down from its top layer's top there -- 0 where it
- * is not. Two things cut it, and the shaders cannot tell them apart:
- * <ul>
- *   <li>a {@link com.fogged.zone.MurkZone} (fog_clearing wells, worldgen, the zone tools), down to its floor
- *       ({@link ClearWells});</li>
- *   <li>a sealed room's air running up through the surface, a shaft pumped clear ({@link RoomAir}), down to
- *       where its air ends.</li>
- * </ul>
- * Red and green hold the depth (16 bits), blue marks the columns of the open surface within
- * {@code FOGGED_HOLE_REACH} (3) of a cut one, so the shaders look for an edge to foam only there.
- * Read through {@code fogged_columns.glsl}.
- *
- * <p>Client only. Rebuilt when what cuts it changes, the surface moves a block, or the camera wanders
- * off its middle.
+ * The murk's top per column as every shader reads it (fogged_columns.glsl): how far a zone or a room's air
+ * cuts it down, red and green the depth, blue marking open columns within 3 of a cut one so foam edges are
+ * looked for only there. Client only; rebuilt when the cuts change, the surface moves a block or the camera
+ * strays.
  */
 public final class MurkColumns {
 

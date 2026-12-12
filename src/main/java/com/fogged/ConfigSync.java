@@ -22,12 +22,9 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
- * Sends a client the server's values for the gameplay options it also reads (see
- * {@link Config#SYNCED}): on joining, and again whenever the server's config file is reloaded.
- *
- * <p>Common code on purpose: the receiving side touches nothing client-only. It ignores a payload
- * that arrived over the in-memory connection -- that is the integrated server's own client, which
- * already shares the server's spec -- and drops the values again on logout ({@code FoggedClient}).
+ * Sends a client the server's values for the gameplay options it also reads (Config.SYNCED), on joining and
+ * on every config reload. The receiver ignores the integrated server's own client, which shares the spec, and
+ * drops the values on logout.
  */
 public final class ConfigSync {
 

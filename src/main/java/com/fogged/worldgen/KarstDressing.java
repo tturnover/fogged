@@ -12,20 +12,8 @@ import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * What a karst tower wears, decided by the climate it stands in. The rock underneath is the same
- * everywhere; only the dressing changes, so a tower reads as belonging to the landscape it is part of
- * rather than as the same prop stamped into every biome.
- *
- * <p>Three climates, taken from the biome's own base temperature at the tower's foot:
- * <ul>
- *   <li><b>Cold</b> -- snow over the level ground, and icicles hung from whatever the rock overhangs.
- *   <li><b>Temperate</b> -- grass and meadow flowers, which is what the towers had before.
- *   <li><b>Warm</b> -- leaves clinging to the flanks with vines trailing off them, and jungle bushes on
- *       the flats.
- * </ul>
- *
- * <p>Warm asks for rainfall as well as heat, so a desert is not treated as a jungle: at 2.0 a desert is
- * the hottest biome there is, and hanging it with vines would look far stranger than leaving it bare.
+ * What a karst tower wears, by the climate at its foot: cold gets snow and icicles, temperate grass and
+ * flowers, warm leaves, vines and bushes. Warm also needs rainfall, so deserts stay bare.
  */
 public final class KarstDressing {
 
@@ -51,26 +39,16 @@ public final class KarstDressing {
 
     private static final float BUSH_CHANCE = 0.06F;
 
-    // Ice clinging to the flanks. The rock is built so that nothing overhangs anything -- see the
-    // support rule in KarstPillarsFeature -- so the only true ceiling on a tower is the lip of the
-    // undercut, and that sits up at the waterline. Icicles down the lower flanks therefore cannot be
-    // hung from a ceiling; they grip the face instead, exactly as the vines do on a warm tower.
-    // 0.7 within a patch that is itself about a quarter of the face, so ice ends up on roughly a sixth
-    // of the visible rock -- comfortably inside the quarter it is allowed.
+    // Ice gripping the flanks like vines, as nothing on a tower overhangs but the undercut's lip; about a
+    // sixth of the rock.
     private static final float FROST_CHANCE = 0.7F;
     private static final int FROST_MAX = 5;
 
     private KarstDressing() {}
 
     /**
-     * The climate at a tower's foot. Read once per tower, not per block.
-     *
-     * <p>Sampled from the biome SOURCE rather than from the level. A tower's foot is regularly in a
-     * different chunk from the one being generated -- they are wider than a chunk and stand where they
-     * like -- and asking the level for a biome there is asking it for a chunk it is not allowed to
-     * touch, which ends world generation on the spot with "Requested chunk unavailable". The source
-     * answers from the noise alone, so it needs no chunk and gives every chunk of a tower the same
-     * answer, which is also what stops one tower wearing two climates.
+     * The climate at a tower's foot, read once per tower from the biome source: the foot is often in another
+     * chunk, which the level may not be asked for during generation.
      */
     public static Climate at(BiomeSource source, net.minecraft.world.level.biome.Climate.Sampler sampler,
             int x, int y, int z) {

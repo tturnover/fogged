@@ -24,11 +24,8 @@ public final class RuleEntries {
     private static final String FLAG_SILENT = "!silent";
 
     /**
-     * One parsed line of {@code transforms}: "[N ]from=[M ]to [@depth] [!silent]".
-     *
-     * <p>{@code from} keeps its '#' (a tag) or its '*' wildcards; both ids have had a namespace filled
-     * in. Counts are 1 unless the line says otherwise, and are about stacks -- a placed block is one
-     * block and ignores them.
+     * One parsed transforms line, "[N ]from=[M ]to [@depth] [!silent]": from keeps its # or * wildcards, both
+     * ids namespaced. Counts default to 1 and apply to stacks only.
      */
     public record Transform(int fromCount, List<String> from, int toCount, String to, int depth, boolean silent) {}
 
@@ -191,17 +188,9 @@ public final class RuleEntries {
     private static final String FLOAT_MASS = "mass"; // Sable's own name for it, taken as a synonym
 
     /**
-     * One parsed line of {@link #SABLE_FLOAT_BLOCKS}: "block[=strength]", where block keeps its '#' (a
-     * tag) or its '*' wildcards and has had a namespace filled in.
-     *
-     * <p>Strength is how hard that block floats, as a multiple of the murk's own density; it is 1 when
-     * the line does not say. Zero is allowed -- it names a block the murk explicitly does not lift,
-     * which is how one entry is taken back out of a tag that covers it.
-     *
-     * <p>With {@code byWeight} the strength is instead that multiple of the block's OWN mass, as Sable
-     * weighs it, worked out per block when the hull is measured. A block then carries its own weight in
-     * the murk: one written "=weight" neither sinks nor lifts whatever it is made of, and the multiple
-     * says how much more than itself it holds up.
+     * One parsed SABLE_FLOAT_BLOCKS line, "block[=strength]" (tags and wildcards kept, namespaced): strength
+     * is a multiple of the murk's density, 1 by default, 0 to take a block out of a tag. With byWeight it is
+     * a multiple of the block's own Sable mass, so "=weight" neither sinks nor lifts.
      */
     public record FloatBlock(String id, double strength, boolean byWeight) {}
 

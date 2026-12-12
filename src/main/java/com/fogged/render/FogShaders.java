@@ -27,10 +27,8 @@ public class FogShaders {
     // Bakes the surface's noise fields into a texture (see NoiseField).
     public static ShaderInstance NOISE_FIELD;
 
-    // Monotonic wall clock for the surface boil. The game's per-frame partial tick can slip backward
-    // between frames (esp. at uncapped FPS), which made the time-driven noise morph run forward then
-    // backward. nanoTime never goes back, so the boil only ever evolves forward. Cosmetic-only, so it
-    // is fine that it keeps ticking while paused.
+    // Monotonic clock for the surface boil: partial ticks can slip backward between frames, which ran the
+    // noise back and forth.
     private static final long ANIM_EPOCH_NS = System.nanoTime();
 
     public static float animTimeSeconds() {

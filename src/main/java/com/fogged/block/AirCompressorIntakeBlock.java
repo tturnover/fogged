@@ -33,15 +33,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * An air intake: where an air compressor draws its air from. A block of its own -- set it right
- * behind a compressor, or anywhere along an air duct run from a compressor's back, and the compressor
- * draws through it. A compressor with no intake feeding it does nothing.
- *
- * <p>{@link #FACING} points at what it feeds (a compressor's back, or a duct); the air comes in at
- * its mouth, the open end the other way, from the cell beyond ({@link #mouth}). That air has to be
- * clean for the room: either the mouth is out of the murk, or the intake has a filter in it -- the
- * full block the config lists with a capacity ({@link Config#filterCapacity}, wool by default). A filter
- * goes in with a right-click and comes back out with an empty hand. See {@link #supply}.
+ * An air intake, where a compressor draws air: behind it or along a duct from its back. FACING points at what
+ * it feeds; the mouth draws clean air either out of the murk or through a filter (Config.filterCapacity, wool
+ * by default), fitted by right-click.
  */
 public final class AirCompressorIntakeBlock extends Block implements EntityBlock {
 
@@ -258,10 +252,8 @@ public final class AirCompressorIntakeBlock extends Block implements EntityBlock
     }
 
     /**
-     * Fit one of {@code stack} as the filter of the intake at {@code pos}, server side: by a player's
-     * (or a Deployer's) hand, or put in through its inventory by a Mechanical Arm, hopper or funnel.
-     * False, nothing done, when it is no filter (Config#filterCapacity) or a filter is in already. Takes nothing from
-     * {@code stack}; the caller does.
+     * Fits one of stack as the intake's filter, server side, by hand, Deployer, arm, hopper or funnel; false
+     * when it is no filter or one is in. The caller takes the item.
      */
     public static boolean fit(Level level, BlockPos pos, ItemStack stack) {
         BlockState state = level.getBlockState(pos);

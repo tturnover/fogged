@@ -34,18 +34,10 @@ final class EntityHoles {
     private static final double HULL_HOLE_SPACING = 3.0;
     private static final double HULL_HOLE_RADIUS = 2.4;
 
-    // Fill BUF with up to MAX_ENTITY_HOLES dissolve discs for entities near the plane, packed as
-    // (camera-relative X, camera-relative Z, horizontal radius, vertical gap). An entity qualifies when its
-    // hitbox is within ENTITY_HOLE_VERT of the plane vertically and ENTITY_HOLE_RANGE of the camera
-    // horizontally. On overflow the farthest disc is dropped so the nearest ones survive. Returns the count.
-    //
-    // Queried via an AABB bounded to ENTITY_HOLE_RANGE/ENTITY_HOLE_VERT (mirroring WaterlineMap's entity
-    // query) rather than level.entitiesForRendering(), which scans every rendering entity in the whole
-    // loaded world every frame regardless of how far it is from the surface.
-    //
-    // The camera's own entity is excluded. A disc centred on the player is a hole that follows them
-    // around -- the surface opening up wherever they stand, and closing behind them -- which is the one
-    // shape this is not for. Everything else crossing the surface still gets one.
+    // Fills BUF with up to MAX_ENTITY_HOLES discs (camera-relative X, Z, radius, vertical gap) for entities
+    // near the plane, dropping the farthest on overflow; returns the count. Queried by a bounded AABB rather
+    // than every rendering entity, and the camera's own entity is left out, or the surface opens wherever the
+    // player stands.
     static int gather(ClientLevel level, Vec3 cam, double surfaceY) {
         int count = 0;
         final double rangeSq = ENTITY_HOLE_RANGE * ENTITY_HOLE_RANGE;

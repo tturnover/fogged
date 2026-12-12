@@ -13,14 +13,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
-// Makes a mob caught in the murk run for air instead of standing there drowning: first for the nearest
-// nozzle-filter breathing sphere, and failing that away from the murk, towards the surface.
-//
-// Deliberately an ordinary vanilla Goal on the mob's own goalSelector, driving the mob's own
-// PathNavigation, so it works for modded mobs (whatever navigator, speed or malus they use) and loses
-// to nothing: other mods' goals, brains and overrides keep behaving as they do. Nothing is teleported
-// or nudged directly. MobSuppressor attaches one to every PathfinderMob that joins a level; the goal
-// itself decides, tick by tick, whether the mod is even switched on.
+// A mob caught in the murk runs for the nearest breathing sphere, failing that for the surface. A plain Goal
+// on its own navigator, so it suits modded mobs and loses to their own goals; MobSuppressor attaches it to
+// every PathfinderMob.
 public final class FogEscapeGoal extends Goal {
 
     // How far out a drowning mob will notice a breathing sphere, in blocks. Beyond this it just runs
@@ -36,11 +31,8 @@ public final class FogEscapeGoal extends Goal {
     // = a straighter run, at the cost of pathfinder probes for every suffocating mob.
     private static final int SEARCH_SAMPLES = 6;
 
-    // Ticks between escape searches. Both halves of canUse() are expensive -- a full createPath, or a
-    // handful of random-position probes -- and without a gate every suffocating mob pays that every
-    // tick, which is what stalls a server with a herd stuck in the murk. A mob that found nowhere to go
-    // waits the long interval before probing again; one that is running waits only the short one, so
-    // the legs of an escape chain together instead of visibly pausing between them.
+    // Ticks between escape searches, as each costs a path or several probes and a stuck herd otherwise stalls
+    // the server. A running mob waits only the short interval, so its legs chain together.
     private static final int STUCK_INTERVAL = 20;
     private static final int LEG_INTERVAL = 4;
 

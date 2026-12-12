@@ -10,12 +10,9 @@ import net.minecraft.world.level.Level;
 import static com.fogged.Config.synced;
 
 /**
- * The open murk's height over time: the configured schedule (planeHeightSchedule, a height per day,
- * optionally cycling) plus the offset that eases between noon and midnight, snapped to a quarter block.
- * {@link MurkField#openSurface} is the only thing most code needs; this is where it comes from.
- *
- * <p>The schedule's heights are what the config lists. The surface itself sits {@link #SURFACE_OFFSET}
- * under them, so the plane never lies on the eighth-block grid the game builds its thin blocks on.
+ * The open murk's height over time: planeHeightSchedule's height per day plus the noon-to-midnight offset,
+ * snapped to a quarter block (most code needs only MurkField.openSurface). The surface sits SURFACE_OFFSET
+ * under the listed heights, off the eighth-block grid of thin blocks.
  */
 public final class MurkSchedule {
 
@@ -61,13 +58,8 @@ public final class MurkSchedule {
     }
 
     /**
-     * The highest the schedule ever puts the murk, in the schedule's own heights (the surface lies
-     * {@link #SURFACE_OFFSET} under it): the tallest listed height plus the larger of the two overday
-     * offsets. The murk's high-water mark, which the karst towers are sized against.
-     *
-     * <p>Deliberately independent of the world clock. Worldgen happens once, whenever a chunk is first
-     * reached, so sizing towers against the current height would make them depend on how far into the
-     * game the player was when they walked that way; against the peak, every group is cut to one line.
+     * The highest the schedule ever puts the murk (tallest height plus the larger offset), which towers are
+     * sized against. Independent of the clock, so a tower doesn't depend on when its chunk was first reached.
      */
     public static double peakHeight() {
         ensureSchedule();

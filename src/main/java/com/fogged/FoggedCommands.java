@@ -32,26 +32,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * The {@code /fogged} command tree:
- * <ul>
- *   <li>{@code /fogged fogheight} -- report the current fog surface Y in this dimension.</li>
- *   <li>{@code /fogged depth [player]} -- report how far a player's eyes are below the fog surface.</li>
- *   <li>{@code /fogged pillars} -- why the towers near you came out as they did.</li>
- *   <li>{@code /fogged locate pillars|ridge|isle} -- the nearest karst tower of that kind, as a
- *       clickable position.</li>
- *   <li>{@code /fogged airtight} -- show or hide the airtight rooms near you (see {@link AirtightDebug}).</li>
- *   <li>{@code /fogged pockets} -- the air the murk has trapped near you (see {@link AirPockets}): where
- *       each pocket's air line and lip are, and how far its air is squeezed.</li>
- *   <li>{@code /fogged testmap} -- build a row of signed buildings to watch the murk trap air in (see
- *       {@link PocketTestMap}).</li>
- *   <li>{@code /fogged animTest} -- pick the one mob that circles you, and steer it from clickable
- *       chat buttons (see {@link AnimTestControl}).</li>
- * </ul>
- *
- * <p>Locating is here rather than under vanilla's {@code /locate} because that command only searches
- * structures, biomes and points of interest, and the towers are a worldgen feature -- no structure
- * tag can reach them. It loses nothing by it: towers are a pure function of the seed and their cell,
- * so this answers from arithmetic alone, without loading the chunks in between.
+ * The /fogged command tree: fogheight, depth, pillars, locate, airtight, pockets, testmap and animTest.
+ * Locate lives here because vanilla's /locate only finds structures, biomes and POIs, and towers are a pure
+ * function of seed and cell, answered without loading chunks.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class FoggedCommands {
@@ -158,11 +141,8 @@ public final class FoggedCommands {
         return Command.SINGLE_SUCCESS;
     }
 
-    // How far out to look before giving up. Cheap enough to be generous -- no chunk is touched -- but
-    // bounded, since nothing stops someone setting a spacing that leaves the world nearly empty.
-    // Scaled off the spacing rather than fixed: at the default one group per ten thousand blocks, a
-    // fixed ten-thousand-block range would routinely report nothing when there was simply a group a
-    // little further out.
+    // How far to look before giving up, scaled off the spacing so a group just past a fixed range isn't
+    // missed; bounded, as a spacing can leave the world nearly empty.
     private static int locateRange() {
         return Math.max(10000, Config.PILLAR_GROUP_SPACING.getAsInt() * 5);
     }

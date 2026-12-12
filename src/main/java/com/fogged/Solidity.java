@@ -3,11 +3,8 @@ package com.fogged;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Whether a block stops things moving through it: the one place fogged asks.
- *
- * <p>Mojang marks {@link BlockState#blocksMotion()} and {@link BlockState#isSolid()} deprecated, with no
- * replacement; they are still what the game itself uses for this (a block's collision, without a level or a
- * position). Every caller goes through here so the suppression sits in one spot.
+ * Whether a block stops movement: the one place fogged asks. Mojang deprecated blocksMotion and isSolid with
+ * no replacement, so the suppression sits here once.
  */
 public final class Solidity {
     private Solidity() {

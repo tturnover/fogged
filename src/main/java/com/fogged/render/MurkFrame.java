@@ -11,17 +11,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Everything the murk's shaders share about where the murk is this frame, made in one place and bound in
- * one place. Each renderer (the plane, the mist, the murk over the frame, the shader-pack path) calls
- * {@link #bind} or {@link #bindToPack} and nothing else, so a new way of cutting the murk is added here and
- * every renderer has it.
- *
- * <ul>
- *   <li>{@link MurkColumns}: the murk's top per column -- zones and rooms' air up through the surface;</li>
- *   <li>{@link ShipRooms}: the rooms on Sable ships, which move;</li>
- *   <li>{@link ShipPeel}: per pixel, where each line of sight runs through a ship room's air;</li>
- *   <li>{@link MurkAirMask}: the clear air the volumetric murk is marched around (the murk pass only).</li>
- * </ul>
+ * Everything the murk's shaders share about where it is this frame, bound in one place: each renderer calls
+ * bind or bindToPack, so a new way of cutting the murk is added here once (MurkColumns, ShipRooms, ShipPeel,
+ * MurkAirMask).
  */
 public final class MurkFrame {
 

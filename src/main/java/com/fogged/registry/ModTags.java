@@ -10,13 +10,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
 /**
- * The mod's own tags: what it ships as data rather than as code or as a config default, so another
- * mod or a datapack can join in without a player editing anything.
- *
- * <p>Most of them are named by the config options that read them ({@code scouredBlocks},
- * {@code snuffedDevices}, {@code allowedMobs}, {@code sableFloatBlocks}) and reach the game as tag
- * entries in those lists rather than through this class, so they are kept here only as the one place
- * the names are written down. The two constants are the tags the code asks about directly.
+ * The mod's own tags, so mods and datapacks join in without config edits. Most reach the game through the
+ * config lists that name them; the constants are the tags the code asks directly.
  */
 public final class ModTags {
     private ModTags() {}
@@ -25,19 +20,14 @@ public final class ModTags {
     public static final TagKey<Block> SCOURED = blockTag("scoured");
 
     /**
-     * Blocks the scour never touches, whatever else says otherwise: it beats both the
-     * {@code scouredBlocks} list and {@code scourAllPlants}, which judges by what a block IS and so
-     * cannot be argued with any other way. This is how a pack spares one plant without switching the
-     * whole rule off. Transforms are not affected -- those are conversions someone asked for by name.
+     * Blocks the scour never touches, beating scouredBlocks and scourAllPlants, so a pack spares one plant
+     * without switching the rule off. Transforms still apply.
      */
     public static final TagKey<Block> SCOUR_IMMUNE = blockTag("scour_immune");
 
     /**
-     * Blocks the murk simply puts out: they are removed, nothing drops. Fire and soul fire by default.
-     * This and {@link #KNOCKED_DOWN} are the built-in half of the extinguish -- what used to be block
-     * names in {@link com.fogged.murk.FogScour} -- so a mod whose flame the murk ought to douse can say so
-     * rather than ask for code. Lava is not here: what it freezes to depends on whether it is a source,
-     * which a tag cannot say.
+     * Blocks the murk puts out, removed without drops (fire by default), so a mod's flame can join by tag.
+     * Lava isn't here, as its result depends on being a source.
      */
     public static final TagKey<Block> DOUSED = blockTag("doused");
 

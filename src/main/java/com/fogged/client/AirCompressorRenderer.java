@@ -24,13 +24,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Draws an air compressor's two fan faces: the outlet (with its red lamp, the side that seals)
- * and the back, where it draws from its intake. While the compressor has power the face is the
- * animated sprite and spins; without, it draws nothing -- the block model already shows the still fan.
- *
- * <p>The art is Factory Blocks' fans (see textures/block/air_compressor/CREDITS.txt). Each face is laid out the way a viewer standing in front of it sees
- * it, up being world up (north for a face pointing up or down), so the intake turns the opposite way
- * to the outlet, as the far side of one fan does.
+ * Draws a compressor's two fan faces, outlet and back, spinning while powered (the block model shows the
+ * still fan). Art from Factory Blocks (see CREDITS.txt); each face is laid out as seen from in front, so the
+ * back turns opposite to the outlet.
  */
 public class AirCompressorRenderer implements BlockEntityRenderer<AirCompressorBlockEntity> {
 

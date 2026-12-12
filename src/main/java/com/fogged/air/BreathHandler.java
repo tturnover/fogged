@@ -25,14 +25,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
-// Makes players whose eyes are below the configured surface breathe as if underwater
-// (air bar drains, then drowning) even when there is no water.
-//
-// We do this through NeoForge's LivingBreatheEvent rather than by editing the air bar directly: that
-// is the same pipeline vanilla and diving-gear mods (e.g. Create's backtank) hook into. By forcing
-// canBreathe=false here, the drowning behaviour kicks in AND any gear that supplies air -- which only
-// acts when the pipeline reports "can't breathe" -- gets a chance to refill the bar. We run at HIGH
-// priority so that gear (listening at the default priority) runs after us and can override the result.
+// Players whose eyes are under the surface breathe as if underwater, through LivingBreatheEvent so air gear
+// (Create's backtank) still refills the bar. HIGH priority, so gear at default priority runs after and can
+// override.
 @EventBusSubscriber(modid = Fogged.MODID)
 public class BreathHandler {
 
@@ -57,18 +52,15 @@ public class BreathHandler {
             return;
         }
 
-        // Below the surface: drown as if underwater. NeoForge handles the air-bar decrement,
-        // drowning damage and bubble particles from here. Respiration gives the vanilla chance to skip
-        // the loss this tick; otherwise we drain at the configured rate.
+        // Under the surface: NeoForge drains the bar and drowns; Respiration may skip the loss, else drain at
+        // the configured rate.
         event.setCanBreathe(false);
         event.setConsumeAirAmount(skipLossFromRespiration(player) ? 0 : airLoss(player));
     }
 
     /**
-     * True when {@code player} is breathing the murk itself: dry, under the surface, in no shelter, with
-     * suffocation on and nothing (creative, water breathing) sparing them. Leaving out only a fog walker's
-     * filter, which works exactly then ({@link FogWalker}). Touching any of the others would wrongly drown a
-     * creative/spectator player, cancel a water-breathing potion, or change how real-water drowning behaves.
+     * True when player breathes the murk itself: dry, under the surface, unsheltered, suffocation on, and not
+     * spared by creative or water breathing. The fog walker's filter is left out, as it works exactly then.
      */
     // canBreatheUnderwater and isEyeInFluid(WATER) are NeoForge-deprecated for its fluid types; the vanilla
     // meaning (the entity type's own flag, the water tag) is the one wanted here, as the note above says.

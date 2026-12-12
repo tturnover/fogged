@@ -28,17 +28,8 @@ import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * Turns a {@code create:nozzle} into a {@code fogged:nozzle_filter}: right-click the nozzle while
- * holding at least {@link #REQUIRED} wool block(s) -- any dye colour, matched by the mod's own
- * {@code #fogged:filter_media} item tag, which holds {@code #minecraft:wool} and whatever a pack or
- * another mod has added to it -- and the nozzle block is replaced in place (inheriting its facing)
- * and the wool consumed. The filter remembers the wool's colour ({@link NozzleFilterBlock#COLOR}), so it
- * both renders in that colour and returns that same wool when broken. Replacing the block outright --
- * rather than layering on top -- is deliberate: it drops Create's own nozzle behaviour so the two air
- * sources never conflict.
- *
- * <p>Soft integration only: the nozzle is matched by registry id, so this compiles and runs whether or
- * not Create is installed (with Create absent, no nozzle ever exists and the handler never fires).
+ * Clicking a create:nozzle with REQUIRED wool (#fogged:filter_media) turns it into a nozzle filter in its
+ * colour, which it drops back when broken. Matched by registry id, so it runs with Create absent.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class NozzleFilterEvents {
@@ -112,11 +103,8 @@ public final class NozzleFilterEvents {
     }
 
     /**
-     * Breaking a filter returns the {@code create:nozzle} it was made from. The {@link #REQUIRED} wool
-     * comes back via the block's loot table ({@code ModBlockLoot}); the nozzle is dropped here
-     * instead because Create is a soft dependency, so its item can only be resolved by id at runtime.
-     * Creative breaks drop nothing (matching how loot tables skip creative), and non-player breaks
-     * (explosions) still return the nozzle.
+     * Breaking a filter returns its create:nozzle, by id here since Create is soft; the wool comes from the
+     * loot table. Nothing in creative.
      */
     @SubscribeEvent
     static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
@@ -143,9 +131,8 @@ public final class NozzleFilterEvents {
     }
 
     /**
-     * Revert a nozzle filter back into a plain {@code create:nozzle}, keeping {@code facing}, and drop
-     * the {@link #REQUIRED} wool that made it. Used when the attached fan spins too fast and the
-     * filter overloads (see {@link com.fogged.block.NozzleFilterBlockEntity}). Server-side only.
+     * Reverts a filter to a create:nozzle with its facing and drops its wool, when its fan overloads it.
+     * Server only.
      */
     public static void revertToNozzle(Level level, BlockPos pos, Direction facing) {
         if (level.isClientSide) {

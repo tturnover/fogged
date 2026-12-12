@@ -22,17 +22,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The clear air the volumetric murk is marched around (murk_composite.fsh): every block of a sealed
- * room's air in the world about the camera, and the nozzle filters' breathing spheres (the wells
- * fog_clearing blocks hold open are {@link ClearWells}'). Rooms on Sable
- * ships are {@link ShipRooms}' to give, in their own frame.
- *
- * <p>The rooms go in a texture, a bit per block: {@link #SIZE} x {@link #HEIGHT} x {@link #SIZE} blocks
- * about the camera, each texel holding 32 blocks of one column (8 to a channel), two texels side by side
- * per column. Rebuilt only when the rooms the server has sent change or the camera wanders off the middle
- * of it. The spheres go in as a uniform array, taken afresh every frame.
- *
- * <p>Client only.
+ * The clear air the volumetric murk is marched around (murk_composite.fsh): room air as a bit per block in a
+ * SIZE x HEIGHT x SIZE texture about the camera, rebuilt when rooms change or the camera strays, and the
+ * breathing spheres as a uniform array each frame. Client only; wells are ClearWells' and ship rooms
+ * ShipRooms'.
  */
 public final class MurkAirMask {
 

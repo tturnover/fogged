@@ -23,16 +23,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 /**
- * A look-alike of Create's backtank air indicator, drawn at our dry surface. Create's own
- * diving-gear overlay (RemainingAirOverlay) bails whenever the eye is in air, so it never shows below
- * the surface even though the backtank is feeding the player air server-side; {@link #onRenderGui}
- * draws one in exactly that case. Vanilla's own air bubbles already show up on their own (they trigger
- * off {@code getAirSupply() < getMaxAirSupply()}, not off real water), so there is no need to draw
- * those. Reads the backtank's air via its registered data component, so there is no compile dependency
- * on Create -- if it isn't installed the component is absent and nothing renders.
- *
- * <p>Client only, and kept apart from {@link CreateCompatibility}, which the nozzle filter calls on a
- * dedicated server.
+ * A look-alike of Create's backtank air indicator, drawn under the dry surface, where Create's own overlay
+ * bails as the eye is in air. Reads the backtank's data component, so it needs no compile dependency on
+ * Create; client only, apart from CreateCompatibility.
  */
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class CreateAirHud {

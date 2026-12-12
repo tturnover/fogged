@@ -30,19 +30,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * An air duct: carries an air compressor's output away from it, to come out somewhere else, or brings
- * it air from an intake set further off. It behaves as Create's fluid pipe does
- * (com.simibubi.create.content.fluids.pipes.FluidPipeBlock#updateBlockState):
- * <ul>
- * <li>it joins every duct beside it, a compressor's outlet or back, and an intake feeding it;
- * <li>joined on one side only, it opens the side across from it as well, so it runs on straight;
- * <li>joined to nothing, it runs straight along the way it was placed (or keeps the two ends it had);
- * <li>an open side with nothing to join -- an open end -- is where the air comes out ({@link #ends}).
- * </ul>
- * Each side is {@link Side#NONE} (closed), {@link Side#DUCT} (joined to another duct on a straight run: a collar), {@link Side#FLANGE} (joined to another duct where it bends or branches: a flange, as Create flanges its pipes there) or
- * {@link Side#RIM} (an open end, or fed into a compressor or intake: a rim), which picks its model the
- * way Create's pipe picks its attachments. Its outline is the tube, but it collides as a full block, so
- * a duct run through a wall is as tight as the wall.
+ * An air duct, joining like Create's fluid pipe: to ducts, compressors and intakes beside it, straight on
+ * when joined once, and venting at open ends. Each side is NONE, DUCT (collar), FLANGE (bend or branch) or
+ * RIM (open or fed), picking its model; it collides as a full block, so a duct through a wall seals.
  */
 public final class AirDuctBlock extends Block {
 
@@ -255,10 +245,8 @@ public final class AirDuctBlock extends Block {
     }
 
     /**
-     * The vents of the duct network that starts at {@code start}, entered from a compressor going
-     * {@code from}: its open ends, where the air comes out, each with the way it is travelling. Empty
-     * when {@code start} is not a duct joined to the compressor -- the air then goes straight out of
-     * the outlet. Every duct cell walked is added to {@code walked}, for the room to watch and to fill.
+     * The vents of the duct network from start, entered from a compressor going from, each with its
+     * direction; empty when start is no joined duct. Every duct walked goes into walked.
      */
     public static List<AirFill.Seed> ends(Level level, BlockPos start, Direction from, Set<BlockPos> walked) {
         List<AirFill.Seed> out = new ArrayList<>();

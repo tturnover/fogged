@@ -13,22 +13,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Registry of active "breathing spheres" opened by {@code nozzle_filter} blocks. Each
- * live {@link com.fogged.block.NozzleFilterBlockEntity} publishes its <em>world-space</em> centre and
- * current radius here every tick; {@link BreathHandler} (players) and {@link MobSuppressor} (mobs)
- * consult it so anything inside a sphere breathes normally under the fog instead of drowning.
- *
- * <p>The centre is stored explicitly rather than derived from the key, because a filter riding a Sable
- * contraption sits at far-off plot coordinates while its rider is an ordinary world-space entity -- the
- * publisher transforms the plot position to world space (see {@link PlaneSensor#worldCenter}) so the
- * two line up. The key stays the plot {@link BlockPos}, which is stable and unique per filter.
- *
- * <p>Spheres are keyed per dimension. The map is tiny in practice (a handful of nozzle filters), so a
- * linear scan per query is cheaper than any spatial index and keeps the lookup allocation-free.
- *
- * <p>Each side keeps its own map: the server's drives breathing, the client mirrors it only for
- * {@link #insideOther}. One shared map would let the sides -- same dimension keys and positions inside
- * an integrated server -- evict each other's entries when only one has a filter loaded.
+ * Breathing spheres opened by nozzle filters, each published with its world-space centre (a filter on a ship
+ * sits at plot coordinates) and radius, keyed per dimension by plot position. A linear scan suits the handful
+ * there are; each side keeps its own map, so an integrated server's sides don't evict each other.
  */
 public final class BreatheSpheres {
 
@@ -107,10 +94,8 @@ public final class BreatheSpheres {
     }
 
     /**
-     * World-space centre of the sphere nearest {@code point} -- for a column, its middle at
-     * {@code point}'s height -- or {@code null} when none has its centre within {@code maxDist}. Used by {@link FogEscapeGoal} to pick the shelter a drowning mob runs for.
-     * The centre, not the nearest point on the surface: a mob that stops on the rim drifts back out as
-     * the sphere breathes with depth, so it is aimed at the middle.
+     * The centre of the sphere nearest point (a column's middle at its height), or null past maxDist;
+     * FogEscapeGoal aims a mob at it, not the rim, which drifts as the sphere breathes.
      */
     public static Vec3 nearestCenter(Level level, Vec3 point, double maxDist) {
         Map<BlockPos, Sphere> dim = side(level).get(level.dimension());

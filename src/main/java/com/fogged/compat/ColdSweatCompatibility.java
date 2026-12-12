@@ -19,16 +19,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.IEventBus;
 
 /**
- * Everything this mod does with Cold Sweat. Names Cold Sweat classes freely: nothing here runs, and
- * the class is never loaded, unless {@link Fogged} found the mod present -- the SableCompatibility
- * arrangement, with the loaded check kept at the call sites.
- *
- * <p>Two things. The murk is cold: {@link MurkTempModifier} is registered as a temperature modifier
- * and handed to every player, and while their eyes are under the surface it takes a share of the
- * warmth out of the world temperature. And when the murk smothers a hearth (ColdSweatHearthMixin
- * holds its tick), {@link #ejectFuel} throws out what was in its fuel slot, as the sweep does a
- * furnace's -- the fuel already in the tank stays, that being the point of smothering rather than
- * dousing, but nothing new is fed to it while it is under.
+ * Everything fogged does with Cold Sweat, loaded only when Fogged found it. The murk is cold
+ * (MurkTempModifier takes warmth while the eyes are under), and a smothered hearth throws out its fuel slot
+ * but keeps its tank.
  */
 public final class ColdSweatCompatibility {
 
@@ -52,12 +45,8 @@ public final class ColdSweatCompatibility {
     private static final int FUEL_SLOT = 0;
 
     /**
-     * Throw the item out of a hearth's or boiler's fuel slot. True when there was one. The icebox is a
-     * hearth too, but a cold one; it is not a listed device and is left alone here regardless.
-     *
-     * <p>Emptying the slot BEFORE it is marked changed matters: the hearth's setChanged() runs its
-     * checkForFuel(), which would otherwise turn the item into fuel on the spot -- the way the coal
-     * used to vanish. setItem marks it changed itself, after the slot is already empty.
+     * Throws out a hearth's or boiler's fuel item, true when there was one. The slot is emptied before
+     * setChanged, which would otherwise burn it into fuel.
      */
     public static boolean ejectFuel(Level level, BlockPos pos, BlockEntity be) {
         if (!(be instanceof HearthBlockEntity hearth) || be instanceof IceboxBlockEntity) {

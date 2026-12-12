@@ -28,18 +28,9 @@ public final class WaterProxies {
     /** Boxes drawn last frame, for the debug overlay. */
     public static int lastBoxes;
 
-    // Add the water crossing the surface to the depth snapshot: every column the waterline map found
-    // crossing liquid in at the surface row (a stream, or standing water open to the air -- see
-    // WaterlineMap), within reach of the camera, as one depth-only box per liquid block a few rows
-    // either side of the surface -- the rows the soft edge can see. Drawn
-    // straight into the snapshot's target, depth-tested against what it already holds, so the live
-    // depth buffer is never touched and the plane and the real water pass sort exactly as before.
-    //
-    // Re-rendering the whole translucent layer for this was tried and was far too dear at a large
-    // render distance; a few dozen boxes cost nothing. Each box's top is the fluid surface as the
-    // liquid renderer draws it -- the four corner heights averaged from the neighbours, so a spreading
-    // current is a ramp and not a stair -- and a fall is the full block. Anything else the soft edge
-    // reads as a step the water does not have, and lets the murk show at the mismatch.
+    // Depth boxes for the water crossing the surface, drawn into the depth snapshot only, so the soft edge
+    // sees streams and open water without re-rendering the translucent layer. Each box's top is the fluid
+    // surface as drawn (corner heights averaged, falls full), or the edge reads a step the water lacks.
     private static final int WATER_PROXY_RANGE = 48;  // blocks from the camera, horizontally
     private static final int WATER_PROXY_ROWS = 4;    // rows either side of the surface row
 

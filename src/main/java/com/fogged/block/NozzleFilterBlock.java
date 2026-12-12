@@ -33,14 +33,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The block a Create nozzle becomes once a wool block is applied to it (see
- * {@code com.fogged.block.NozzleFilterEvents}). It is never placed from an item -- it only ever replaces an
- * in-world {@code create:nozzle}, inheriting that nozzle's {@code FACING} so it points away from the
- * fan it is attached to (the fan therefore sits on the {@code FACING.getOpposite()} side).
- *
- * <p>Its {@link NozzleFilterBlockEntity} reads the attached fan's speed each tick and opens a breathing
- * sphere around itself, so the block must genuinely replace the nozzle rather than sit alongside it --
- * that removes Create's own nozzle behaviour and avoids two air sources fighting over the same spot.
+ * What a Create nozzle becomes once wool is applied (NozzleFilterEvents), keeping its FACING away from the
+ * fan. It replaces the nozzle outright, so Create's own nozzle behaviour can't fight its breathing sphere.
  */
 public final class NozzleFilterBlock extends BaseEntityBlock {
     public static final MapCodec<NozzleFilterBlock> CODEC = simpleCodec(NozzleFilterBlock::new);
@@ -71,10 +65,8 @@ public final class NozzleFilterBlock extends BaseEntityBlock {
 
     // --- Hitbox: follows the authored model rather than a full cube ----------------------------------
 
-    // The shape for a filter pointing UP: the full-footprint body up to 15, capped by the flange that
-    // rings the last pixel (1..15 across, 15..16 up). The flange is four boxes in the model, a frame
-    // around the open mesh face; the hitbox takes its bounding box instead, so the mesh is walked on
-    // rather than stepped into. Rotated per FACING to match the model's own rotations.
+    // A filter pointing UP: the body to 15 and the flange's bounding box over the last pixel, so the mesh is
+    // walked on; rotated per FACING.
     private static final Map<Direction, VoxelShape> SHAPES = buildShapes();
 
     private static Map<Direction, VoxelShape> buildShapes() {

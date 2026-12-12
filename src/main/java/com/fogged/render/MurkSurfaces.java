@@ -13,20 +13,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Every height the murk's surface stands at over a block column, as one system: the open surface, the
- * floors of the wells fog_clearing blocks hold open ({@link ClearWells}), and the murk's surface under
- * sealed rooms and in air pockets ({@link RoomSurfaces}). The rooms on Sable ships ({@link ShipRooms}) are
- * only known as where they cut the open surface away.
- *
- * <p>What the open surface does to whatever meets it -- the foam ring and the dithered soft edge round
- * what crosses it ({@link WaterlineMap}), the foam along its shores ({@link FoamSites}), the spray thrown
- * by what moves through it -- asks here for the surface it is at, so the same happens on every one of
- * them.
- *
- * <p>Heights are as drawn: every surface but the open one is drawn {@link #LIFT} over its own height,
- * so that it never lies in the plane of a block's face and fights it for the pixel.
- *
- * <p>Client only, render thread.
+ * Every height the murk's surface stands at over a column, as one system: the open surface, well floors and
+ * room and pocket surfaces, so foam, soft edges and spray behave the same on each. Every surface but the open
+ * one is drawn LIFT over its height, off the block-face planes. Client render thread.
  */
 public final class MurkSurfaces {
 
@@ -133,11 +122,9 @@ public final class MurkSurfaces {
     }
 
     /**
-     * The stretches of the height {@code lo}..{@code hi} a wall of murk stands in at the world column
-     * {@code x}, {@code z}: all of it but the blocks of a sealed room's or a pocket's air there, which
-     * clear the murk out of a wall as they cut it out of the surface. Pairs into {@code out}; returns how
-     * many. {@code out} holds at least two pairs; a wall broken more often than it has room for keeps its
-     * last stretch whole.
+     * The stretches of lo..hi a wall of murk stands in at column x, z: all but the blocks of room or pocket
+     * air there. Pairs into out (room for at least two), returning how many; past that the last stretch is
+     * kept whole.
      */
     static int murkRuns(int x, int z, double lo, double hi, double[] out) {
         if (hi <= lo) {

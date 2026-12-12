@@ -10,16 +10,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 
 /**
- * The clear air under the murk the local player knows of, as sets of world cells: the air of the bodies
- * near them ({@link AirtightSync.NearbyPockets}) -- rooms the compressors pump, and air the murk has
- * trapped -- and the room they stand in ({@link AirtightSync.RoomCells}) when it is in the world. Rooms
- * on Sable ships are left out: their cells sit in a plot and move with the ship. Client only.
- *
- * <p>Two sets. {@link #roomCells} is the rooms' air alone, whose air lines run along block faces: what
- * {@link RoomSurfaces} draws the murk's surface under. {@link #cells} adds every pocket cell its air
- * reaches into, the layer its line runs through included: what the renderers that leave clear air
- * clear read ({@link MurkColumns}, {@link MurkAirMask}). A pocket's own surface sits at its line, part of
- * the way up a block, and is drawn from the pockets themselves ({@link #pockets}).
+ * The clear air under the murk the player knows of, as world cells: roomCells is room air alone, whose lines
+ * run on block faces (RoomSurfaces), and cells adds every pocket cell its air reaches (MurkColumns,
+ * MurkAirMask). Ship rooms are left out, as they move; client only.
  */
 public final class RoomAir {
 

@@ -56,18 +56,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Custom-modelled block with vertical-facing + yaw-spin + waterlogging placement behavior, and the
- * base of a stackable detector tower:
- * <ul>
- *   <li>{@code VERTICAL_DIRECTION} — points UP or DOWN; DOWN only when placed against a ceiling.</li>
- *   <li>{@code FACING} — 4-way horizontal yaw spin, from the placing player's look direction.</li>
- *   <li>{@code WATERLOGGED} — holds water when placed in a fluid.</li>
- * </ul>
- *
- * <p>Right-clicking this block (or any extension above it) while holding a {@code fog_detector} item
- * consumes one item and stacks a {@link FogDetectorExtensionBlock} on top, up to
- * {@link #MAX_EXTENSIONS}. The collision/outline shape is built from the model elements
- * ({@link #DETECTOR_SHAPE}) and rotated to match the blockstate.
+ * A detector block placed up or down (down only against a ceiling), spun to the placer's yaw and
+ * waterloggable, and the base of a tower: clicking it with a detector item stacks an extension, up to
+ * MAX_EXTENSIONS.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public class FogDetectorBlock extends HorizontalDirectionalBlock implements SimpleWaterloggedBlock, EntityBlock {
@@ -95,11 +86,8 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
     /** Max number of extensions that may be stacked above a base detector. */
     public static final int MAX_EXTENSIONS = MAX_COLUMN - 1;
 
-    // Shape follows the model elements (pixels): the base slab and the tall antenna only. The redstone
-    // bulb is decorative (crossed billboard slabs), so it is intentionally left out of the hitbox. The
-    // antenna rises above the block top (y up to 19), so its VoxelShape overhangs the block: Block.box
-    // builds an ArrayVoxelShape for out-of-cell coords, and the flip/rotate below carry the overhang into
-    // the DOWN and yaw-rotated orientations.
+    // The model's base slab and antenna only (the bulb is decorative); the antenna overhangs the block top to
+    // y 19, carried through the flips and rotations.
     private static final VoxelShape DETECTOR_SHAPE = Shapes.or(
             Block.box(0.0, 0.0, 0.0, 16.0, 2.0, 16.0),
             Block.box(6.5, 2.0, 4.0, 9.5, 18.0, 12.0));

@@ -24,16 +24,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * The fog walker: a copper diving suit worn in the chest slot whose helmet takes the head slot too. With
- * the head slot empty the helmet is on, and the wearer breathes the murk through the filter fitted into
- * the suit ({@link #filtering}), which fills with murk as they do ({@link #onPlayerTick}). Clogged, the
- * filter lets no air through at all, in the murk or out of it ({@link #choking}). With another helmet on,
- * the suit's own hangs at the side: it is only armour then.
- *
- * <p>A filter is any intake filter ({@link Config#filterCapacity}) not on the suit's blacklist
- * ({@link Config#fitsFogWalker}), fitted from the inventory
- * ({@link FogWalkerItem}). It keeps how full of murk it is as a fraction of its capacity, so it comes back
- * out as polluted as it went in ({@link ModDataComponents#POLLUTION}).
+ * The fog walker: a copper diving suit in the chest slot whose helmet is on while the head slot is empty,
+ * letting the wearer breathe the murk through its filter until the filter clogs. The filter keeps its fill as
+ * a fraction (POLLUTION), so it comes out as worn as it went in.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class FogWalker {
@@ -132,13 +125,9 @@ public final class FogWalker {
     }
 
     /**
-     * Murk a wearer has breathed through a suit's filter and the suit has not been written yet: the suit
-     * it went through, its filter as it was then, and how much. Counted every tick the filter does the
-     * work and written into the suit once a second, so its slot is not resent every tick -- and written
-     * at once whenever the suit on the wearer's chest is no longer that one, so taking it off or
-     * switching suits never loses any. It used to be one whole second's share, landing on whichever suit
-     * was worn on the tick it fell on: a suit off the chest that tick did not wear at all, and switching
-     * suits quickly could dodge it.
+     * Murk breathed through a suit's filter but not yet written: the suit, its filter then, and how much.
+     * Written once a second, so the slot isn't resent every tick, and at once when the worn suit changes, so
+     * swapping suits loses none.
      */
     private static final class Breathed {
         ItemStack suit;
@@ -188,10 +177,8 @@ public final class FogWalker {
         }
     }
 
-    // Write the counted murk into the suit it went through and start over. Moving a stack -- picking it
-    // up, swapping it on from the hand -- copies it and empties the original, so a suit left empty is
-    // looked for where it can have gone: the player's own slots, the menu they have open, the cursor. A
-    // suit thrown on the ground keeps its filter as it was, short of under a second's wear.
+    // Writes the counted murk into its suit and starts over, looking for a moved suit in the player's slots,
+    // open menu and cursor. A suit dropped on the ground loses under a second's wear.
     private static void flush(Player player, Breathed b) {
         if (b.suit != null && b.wear > 0.0) {
             ItemStack target = b.suit.isEmpty() ? find(player, b.counted) : b.suit;

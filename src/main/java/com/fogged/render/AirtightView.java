@@ -12,15 +12,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Which blocks the local player sees in the air of a body under the murk ({@link AirPockets}), so the
- * murk's particles -- motes, foam -- are not spawned there.
- *
- * <p>The server ({@link AirtightSync}) sends the bodies in the world near the player, with their air
- * lines ({@link AirtightSync.NearbyPockets}), and the rooms on Sable ships near them
- * ({@link AirtightSync.NearbyShipRooms}, and {@link AirtightSync.RoomCells} for the one they stand in),
- * whose cells sit in the ship's plot and are mapped through its pose each frame.
- *
- * <p>Client only; every answer is false when nothing has been sent.
+ * Which blocks the local player sees in the air of a body under the murk, so motes and foam aren't spawned
+ * there: world bodies and ship rooms as AirtightSync sends them, ships' cells mapped through their pose each
+ * frame. Client only; false when nothing has been sent.
  */
 public final class AirtightView {
 

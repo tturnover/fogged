@@ -19,23 +19,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /**
- * The murk's surface where it meets a sealed room's air from below: the lip of a moonpool, the line a
- * room too big for its compressors holds its air down to, the air going down a shaft as it is pumped
- * out. Each is the bottom face of a block of room air with open murk under it, drawn as the plane is
- * drawn (see {@link FogPlaneRenderer}), at that face's height. Whole block faces, so it keeps to the
- * block grid.
- *
- * <p>And the surface of every air pocket the murk has trapped ({@link AirPockets}): a plane of its own at
- * its air line, which the murk's weight sets part of the way up a block, across the pocket's cells in
- * the layer the line runs through.
- *
- * <p>The foam the plane rings everything crossing it with comes from a map of the world at the plane's
- * own height ({@link WaterlineMap}), which says nothing at these. Each face carries instead which of
- * its eight neighbours at its height are not surface -- a wall, the floor, a deeper stretch of
- * surface -- and the shader rings the face's own edges on those sides (fog_plane.fsh, LocalSurface).
- *
- * <p>Client only, from the room cells the server sends ({@link RoomAir}); rebuilt when they change,
- * when the surface moves a block, and once a second for the blocks about them.
+ * The murk's surface where it meets room air from below (a moonpool's lip, a room's held line, a shaft being
+ * pumped), as bottom faces of room-air blocks, and each pocket's surface at its air line. WaterlineMap knows
+ * nothing at these heights, so each face carries which neighbours aren't surface and the shader rings those
+ * edges. Client only.
  */
 public final class RoomSurfaces {
 
