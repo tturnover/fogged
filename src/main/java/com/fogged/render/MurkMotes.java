@@ -40,6 +40,10 @@ public final class MurkMotes {
     // its own colour and they cost a particle to draw nothing.
     private static final double FOG_SHARE = 0.6;
 
+    /**
+     * Not a draw: spawns particles each client tick, which vanilla's particle pass draws with the world's
+     * depth. Iris, Sodium and Distant Horizons change nothing here.
+     */
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();

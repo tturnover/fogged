@@ -56,9 +56,11 @@ public final class FogVapor {
     private FogVapor() {
     }
 
-    // LOW priority so that at the plane's own stage the plane has already run: two handlers on one
-    // stage are otherwise ordered by registration, and the mist has to veil OVER the murk (and read
-    // the depth snapshot the plane captures there), not be painted out by it.
+    /**
+     * Draws at AFTER_TRANSLUCENT_BLOCKS (and AFTER_BLOCK_ENTITIES under water, LOW so the plane runs first),
+     * depth-tested against live depth and SceneDepth.SCENE, writing none. Under Iris it goes through the pack
+     * (never its shadow pass), Sodium changes nothing, and Distant Horizons gets a far copy from DhFarPass.
+     */
     @SubscribeEvent(priority = EventPriority.LOW)
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (!Config.RENDER_PLANE.getAsBoolean() || Config.VAPOR_STRENGTH.get() <= 0.0) {

@@ -20,11 +20,11 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogModifier {
 
-    // LOW priority: run after any other mod's own RenderFog listener, so what we override is whatever
-    // that mod already computed rather than a stale vanilla default. receiveCanceled: a mod applies its
-    // own fog by cancelling this event (Advanced Weather does, in any foggy weather), and a cancelled
-    // event skips every later listener that has not asked for it -- the murk's fog would go missing
-    // under the surface whenever the weather was foggy.
+    /**
+     * Sets the fog uniforms at fog setup, re-asserted at each terrain layer (LevelRendererMixin, or
+     * SodiumChunkLayerMixin under Sodium, as Distant Horizons overwrites them); no depth. Under Iris the pack
+     * ignores these, so MurkComposite is the murk fog; LOW and receiveCanceled to go over other mods' fog.
+     */
     @SubscribeEvent(priority = EventPriority.LOW, receiveCanceled = true)
     static void onRenderFog(ViewportEvent.RenderFog event) {
         if (!cameraInMurk(event.getCamera())) {
