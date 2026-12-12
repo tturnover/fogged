@@ -33,6 +33,11 @@ config="fogged.coldsweat.mixins.json"
 [[mixins]]
 config="fogged.advancedweather.mixins.json"
 
+# Likewise optional: Create's fan washing, so a fan through water washes any polluted filter. Common: the
+# fan works server-side.
+[[mixins]]
+config="fogged.create.mixins.json"
+
 [[mods]] #mandatory
 modId="${mod_id}" #mandatory
 version="${mod_version}" #mandatory

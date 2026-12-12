@@ -1,6 +1,7 @@
 package com.fogged.gametest;
 
 import com.fogged.Fogged;
+import com.fogged.murk.FilterCarry;
 import com.fogged.registry.ModDataComponents;
 
 import java.util.List;
@@ -14,7 +15,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Crafting is no wash: dyeing polluted white wool red gives polluted red wool, clean gives clean. */
+/** Crafting is no wash: a filter made from polluted ones keeps their murk, shared out; other results take none. */
 @GameTestHolder(Fogged.MODID)
 @PrefixGameTestTemplate(false)
 public final class FilterRecipeTests {
@@ -33,6 +34,25 @@ public final class FilterRecipeTests {
             helper.fail("clean wool came out polluted");
         } else if (fromDirty.getOrDefault(ModDataComponents.POLLUTION.get(), 0) != 5) {
             helper.fail("polluted wool came out with " + fromDirty.get(ModDataComponents.POLLUTION.get()));
+        } else {
+            helper.succeed();
+        }
+    }
+
+    @GameTest(template = "empty")
+    public static void craftedMurkIsSharedOverFilters(GameTestHelper helper) {
+        ItemStack clogged = new ItemStack(Items.WHITE_WOOL);
+        clogged.set(ModDataComponents.POLLUTION.get(), ModDataComponents.MAX_POLLUTION);
+        CraftingInput input = CraftingInput.of(1, 1, List.of(clogged));
+        ItemStack four = new ItemStack(Items.WHITE_WOOL, 4);
+        FilterCarry.carry(input, four);
+        ItemStack carpets = new ItemStack(Items.WHITE_CARPET, 3);
+        FilterCarry.carry(input, carpets);
+        int each = four.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
+        if (each != 2) { // a clogged wool's 7 steps over four: 1.75 each, rounded up
+            helper.fail("four wool from one clogged came out at step " + each + ", not 2");
+        } else if (carpets.has(ModDataComponents.POLLUTION.get())) {
+            helper.fail("carpet, no filter, took murk");
         } else {
             helper.succeed();
         }

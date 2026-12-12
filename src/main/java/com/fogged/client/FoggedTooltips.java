@@ -87,10 +87,15 @@ public final class FoggedTooltips {
             lines.add(idLine(lines, id), Component.translatable("fogged.tooltip.filter.polluted", held, capacity));
         }
         boolean ownPrompt = FoggedTooltip.hasShiftHint(lines); // Create's filter: its own summary stays
-        FoggedTooltip.appendShiftSections(lines, id, ownPrompt, ownPrompt ? null : "fogged.tooltip.filter.summary",
-                "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
-                "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2",
-                "fogged.tooltip.filter.condition3", "fogged.tooltip.filter.behaviour3");
+        String summary = ownPrompt ? null : "fogged.tooltip.filter.summary";
+        if (net.neoforged.fml.ModList.get().isLoaded("create")) { // the fan only washes with Create there
+            FoggedTooltip.appendShiftSections(lines, id, ownPrompt, summary,
+                    "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
+                    "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
+        } else {
+            FoggedTooltip.appendShiftSections(lines, id, ownPrompt, summary,
+                    "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1");
+        }
     }
 
     // Where vanilla's advanced registry-id line is, else the end: durability sits just above it.
