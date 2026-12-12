@@ -1,10 +1,15 @@
 package com.fogged.client;
 
+import com.fogged.AirConfig;
 import com.fogged.Fogged;
 
 import com.fogged.registry.ModBlocks;
+import com.fogged.registry.ModDataComponents;
+
+import java.util.List;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -31,19 +36,9 @@ public final class FoggedTooltips {
         assert event.getToolTip() != null : "no tooltip list";
         ItemStack stack = event.getItemStack();
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        int polluted = stack.getOrDefault(com.fogged.registry.ModDataComponents.POLLUTION.get(), 0);
+        int polluted = stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
         if (polluted > 0) {
-            int capacity = com.fogged.AirConfig.filterCapacity(stack);
-            if (event.getFlags().isAdvanced() && capacity > 0) {
-                int held = Math.round((float) polluted / com.fogged.registry.ModDataComponents.MAX_POLLUTION * capacity);
-                event.getToolTip().add(net.minecraft.network.chat.Component.translatable("fogged.tooltip.filter.polluted",
-                        held, capacity).withStyle(net.minecraft.ChatFormatting.GRAY));
-            }
-            boolean ownPrompt = FoggedTooltip.hasShiftHint(event.getToolTip()); // Create's filter: its summary stays
-            FoggedTooltip.appendShiftSections(event.getToolTip(), id, ownPrompt,
-                    ownPrompt ? null : "fogged.tooltip.filter.summary",
-                    "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
-                    "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
+            addFilterLines(event, stack, id, polluted);
             return;
         }
 
@@ -78,4 +73,31 @@ public final class FoggedTooltips {
     }
 
     private FoggedTooltips() {}
+
+    // A polluted filter: the murk it holds (advanced tooltips only, as vanilla shows durability), and how to wash it.
+    private static void addFilterLines(ItemTooltipEvent event, ItemStack stack, ResourceLocation id, int polluted) {
+        assert polluted > 0 && polluted <= ModDataComponents.MAX_POLLUTION : "pollution step " + polluted;
+        List<Component> lines = event.getToolTip();
+        int capacity = AirConfig.filterCapacity(stack);
+        if (event.getFlags().isAdvanced() && capacity > 0) {
+            int held = Math.round((float) polluted / ModDataComponents.MAX_POLLUTION * capacity);
+            lines.add(idLine(lines, id), Component.translatable("fogged.tooltip.filter.polluted", held, capacity));
+        }
+        boolean ownPrompt = FoggedTooltip.hasShiftHint(lines); // Create's filter: its own summary stays
+        FoggedTooltip.appendShiftSections(lines, id, ownPrompt, ownPrompt ? null : "fogged.tooltip.filter.summary",
+                "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
+                "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
+    }
+
+    // Where vanilla's advanced registry-id line is, else the end: durability sits just above it.
+    private static int idLine(List<Component> lines, ResourceLocation id) {
+        assert lines != null && id != null : "no tooltip to search";
+        String text = id.toString();
+        for (int i = 1; i < lines.size(); i++) {
+            if (lines.get(i).getString().equals(text)) {
+                return i;
+            }
+        }
+        return lines.size();
+    }
 }

@@ -285,7 +285,7 @@
   "fogged.tooltip.filter.behaviour2": "Comes out _clean_ at once. The _water_ is given back.",
   "fogged.tooltip.filter.condition1": "When soaked in water",
   "fogged.tooltip.filter.condition2": "When mixed with water (Create)",
-  "fogged.tooltip.filter.polluted": "Murk held: %s/%s",
+  "fogged.tooltip.filter.polluted": "Murk held: %s / %s",
   "fogged.tooltip.filter.summary": "A _filter_ holding _murk_. Wash it and it _clears_ for use again.",
   "fogged.tooltip.fog_detector.behaviour1": "Emits a _redstone signal_, stronger the _deeper_ it sits.",
   "fogged.tooltip.fog_detector.behaviour2": "_Stacks_ it taller.",
