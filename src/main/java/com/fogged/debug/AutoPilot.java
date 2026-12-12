@@ -26,6 +26,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -92,10 +93,25 @@ public final class AutoPilot {
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    // A config value by its TOML path (plane.vapor.vaporStrength), in either spec.
+    private static ModConfigSpec.ConfigValue<?> configValue(String path) {
+        Object client = Config.CLIENT_SPEC.getValues().get(path);
+        Object found = client != null ? client : Config.COMMON_SPEC.getValues().get(path);
+        return found instanceof ModConfigSpec.ConfigValue<?> value ? value : null;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"}) // the value's type is only known from what it holds
     private static void set(String[] a) {
+        if (a.length < 2) {
+            LOGGER.warn("[autopilot] set needs <toml.path> <value>");
+            return;
+        }
+        ModConfigSpec.ConfigValue value = configValue(a[0]);
+        if (value == null) {
+            LOGGER.warn("[autopilot] no config value at {}", a[0]);
+            return;
+        }
         try {
-            var value = (net.neoforged.neoforge.common.ModConfigSpec.ConfigValue) Config.class.getField(a[0]).get(null);
             Object now = value.get();
             Object next = now instanceof Boolean ? Boolean.valueOf(a[1])
                     : now instanceof Integer ? Integer.valueOf(a[1])
@@ -104,7 +120,7 @@ public final class AutoPilot {
                     : a[1];
             value.set(next);
             LOGGER.info("[autopilot] {} = {} (was {})", a[0], next, now);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (RuntimeException e) {
             LOGGER.warn("[autopilot] cannot set {}", String.join(" ", a), e);
         }
     }
@@ -131,7 +147,7 @@ public final class AutoPilot {
             case "cmd" -> mc.player.connection.sendCommand(arg.startsWith("/") ? arg.substring(1) : arg);
             case "look" -> look(mc, arg);
             case "wait" -> waiting = Integer.parseInt(arg.trim()); // ticks
-            case "set" -> set(arg.trim().split("\\s+")); // <Config field> <value>, as set VAPOR_STRENGTH 0
+            case "set" -> set(arg.trim().split("\\s+")); // <toml.path> <value>, as set plane.vapor.vaporStrength 0
             case "skip" -> { // FogPlaneRenderer draws to leave out (main, rooms, ships); none: all back
                 SKIPPED.clear();
                 SKIPPED.addAll(java.util.Arrays.asList(arg.trim().split("\\s+")));
