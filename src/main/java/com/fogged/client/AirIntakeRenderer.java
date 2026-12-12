@@ -54,30 +54,7 @@ public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntak
         int b = (int) (255 + ((grime & 0xFF) - 255) * t);
 
         pose.pushPose();
-        // Turned as the blockstate turns the model (see ModBlockStateProvider#airIntake): about y for the
-        // hood, by 180 about x for a frame feeding up.
-        pose.translate(0.5F, 0.5F, 0.5F);
-        if (vertical) {
-            if (feeds == Direction.UP) {
-                pose.mulPose(Axis.XP.rotationDegrees(-180.0F));
-            }
-        } else {
-            pose.mulPose(Axis.YP.rotationDegrees(-feeds.toYRot()));
-        }
-        pose.translate(-0.5F, -0.5F, -0.5F);
-        // The element's own turn, about its origin.
-        if (plane.angle() != 0.0F) {
-            float[] o = plane.origin();
-            pose.translate(o[0] / 16, o[1] / 16, o[2] / 16);
-            Axis axis = switch (plane.axis()) {
-                case X -> Axis.XP;
-                case Y -> Axis.YP;
-                case Z -> Axis.ZP;
-            };
-            pose.mulPose(axis.rotationDegrees(plane.angle()));
-            pose.translate(-o[0] / 16, -o[1] / 16, -o[2] / 16);
-        }
-
+        orient(pose, feeds, vertical, plane);
         float[] f = plane.from();
         float[] to = plane.to();
         float[] uv = plane.uv();
@@ -99,6 +76,32 @@ public class AirIntakeRenderer implements BlockEntityRenderer<AirCompressorIntak
             vertex(vc, last, x0, y1, z0, u1, v0, r, g, b, packedLight, packedOverlay, 0, 0, -1);
         }
         pose.popPose();
+    }
+
+    // Turned as the blockstate turns the model (ModBlockStateProvider#airIntake), about y for the hood and
+    // by 180 about x for a frame feeding up, then by the element's own turn about its origin.
+    private static void orient(PoseStack pose, Direction feeds, boolean vertical, AirIntakeShapes.Plane plane) {
+        pose.translate(0.5F, 0.5F, 0.5F);
+        if (vertical) {
+            if (feeds == Direction.UP) {
+                pose.mulPose(Axis.XP.rotationDegrees(-180.0F));
+            }
+        } else {
+            pose.mulPose(Axis.YP.rotationDegrees(-feeds.toYRot()));
+        }
+        pose.translate(-0.5F, -0.5F, -0.5F);
+        if (plane.angle() == 0.0F) {
+            return;
+        }
+        float[] o = plane.origin();
+        pose.translate(o[0] / 16, o[1] / 16, o[2] / 16);
+        Axis axis = switch (plane.axis()) {
+            case X -> Axis.XP;
+            case Y -> Axis.YP;
+            case Z -> Axis.ZP;
+        };
+        pose.mulPose(axis.rotationDegrees(plane.angle()));
+        pose.translate(-o[0] / 16, -o[1] / 16, -o[2] / 16);
     }
 
     private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float u, float v,

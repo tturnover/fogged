@@ -20,13 +20,9 @@ import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * {@code /fogged testmap}: a row of buildings to watch the murk trap air in ({@link AirPockets}), each
- * signed with what it should do. They stand on a stone platform just over the surface as it is at noon
- * today, every roof under the surface at midnight, so {@code /time set 18000} sinks them all and
- * {@code /time set 6000} lets them go. The clock is put to noon as they are built.
- *
- * <p>From the caller's feet along +X, fronts (doors, signs) facing -Z. Best in a creative superflat
- * world; it clears what is in the way.
+ * {@code /fogged testmap}: a signed row of buildings on a platform over the noon surface, every roof under
+ * it at midnight, so {@code /time set 18000} sinks them and {@code /time set 6000} lets them go. Built
+ * along +X from the caller's feet, fronts facing -Z, clearing what is in the way.
  */
 public final class PocketTestMap {
 
@@ -116,18 +112,10 @@ public final class PocketTestMap {
         sign(level, x + 2, yb, z0 - 2, "Sealed box", "no opening", "stays 100%", "");
         probes.add(new Probe("sealed box", new BlockPos(x + 2, yb + 2, z0 + 2), Expect.SEALED, 0));
         x += 5 + GAP;
-        // 5. Chimney up through the midnight surface: open to the air above, and to the murk through a
-        // door below -- held as a bell is, over the door's top, not flooded to the surface.
+        // 5. Chimney up through the midnight surface, a door below: held over the door's top as a bell is.
         shell(level, x, yb, z0, 7, 4, 7, true);
         hole(level, x + 3, yb, z0, 1, 2);
-        for (int y = yb + 4; y <= chimneyTop; y++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    BlockState b = dx == 0 && dz == 0 ? Blocks.AIR.defaultBlockState() : Blocks.BRICKS.defaultBlockState();
-                    level.setBlock(new BlockPos(x + 3 + dx, y, z0 + 3 + dz), b, 2);
-                }
-            }
-        }
+        chimney(level, x + 3, z0 + 3, yb + 4, chimneyTop);
         sign(level, x + 3, yb, z0 - 2, "Chimney", "over the murk", "air above", "the door");
         probes.add(new Probe("chimney", new BlockPos(x + 1, yb + 3, z0 + 1), Expect.LIPPED, yb + 2));
         x += 7 + GAP;
@@ -144,6 +132,18 @@ public final class PocketTestMap {
         sign(level, x + 4, yb, z0 - 2, "Big hall", "2-high door", "squeezed", "with depth");
         probes.add(new Probe("big hall", new BlockPos(x + 4, yb + 4, z0 + 4), Expect.LIPPED, yb + 2));
         return probes;
+    }
+
+    // A brick flue one block wide over (cx, cz), from y0 up to top.
+    private static void chimney(ServerLevel level, int cx, int cz, int y0, int top) {
+        for (int y = y0; y <= top; y++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockState b = dx == 0 && dz == 0 ? Blocks.AIR.defaultBlockState() : Blocks.BRICKS.defaultBlockState();
+                    level.setBlock(new BlockPos(cx + dx, y, cz + dz), b, 2);
+                }
+            }
+        }
     }
 
     // A stone room `w` x `d` outside, walls `h` high from `y` and a roof over them; `floor` lays one

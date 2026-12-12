@@ -21,6 +21,24 @@ When you're done editing, hand the `.bbmodel` files back and they'll be
 re-exported into the corresponding vanilla Java block-model JSON (keeping the
 texture variable names noted above so datagen / blockstates keep working).
 
+## Worn armour models (fog walker)
+
+`assets/fogged/models/armor/fog_diving_set_worn.json` (helmet on) and
+`fog_diving_set_headless.json` (another helmet in the head slot, the suit's own
+hanging at the side) are Blockbench **Generic Model** files with per-face UV,
+read straight from the file, so an edit shows after **F3+T**.
+
+- Each top-level group rides the player part of the same name (`head`, `body`,
+  `right_arm`, `left_arm`, `right_leg`, `left_leg`), turning about the group's
+  origin; anything under it goes along. A group left out of export (the grey
+  `player_reference`) is not drawn.
+- Cubes named `armor_*` are the plain chestplate the vanilla armour layer
+  already draws from the same texture, so they are skipped.
+- A face on a texture whose name starts with `filter` is drawn in the fitted
+  filter's own block texture (the file's `filter.png`, cyan wool, stands in for
+  it), and only while one is fitted. Every other textured face is always drawn;
+  a face with no texture is not.
+
 ## Entities (rigged)
 
 Entities don't use vanilla models or GeckoLib: the mod loads Blockbench's

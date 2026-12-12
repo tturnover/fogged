@@ -25,22 +25,8 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 /**
- * The fog walker's worn models, read straight from the Blockbench files under
- * {@code assets/fogged/models/armor/} (Generic Model, per-face UV), so an edit in Blockbench shows after
- * F3+T. Two of them: {@code fog_diving_set_worn} with the helmet on, {@code fog_diving_set_headless} with
- * another helmet in the head slot and the suit's own hanging at the side.
- *
- * <p>What the file says, and how it is read:
- * <ul>
- * <li>Each top-level group rides the player's part of the same name ({@code head}, {@code body},
- * {@code right_arm}, {@code left_arm}, {@code right_leg}, {@code left_leg}), turning about that group's
- * origin; anything under it goes along. A group not exported (the grey {@code player_reference}) is left out.
- * <li>Cubes named {@code armor_*} are the plain chestplate the vanilla armor layer already draws from the
- * same texture, so they are skipped here.
- * <li>A face on a texture whose name starts with {@code filter} is drawn in the fitted filter's own block
- * texture (the file's {@code filter.png} is cyan wool, standing in for it), and only while one is fitted;
- * every other textured face is on the armor layer, always. A face with no texture is not drawn.
- * </ul>
+ * The fog walker's worn models, read straight from the Blockbench files under assets/fogged/models/armor/
+ * so an edit shows after F3+T. How the file is read is in blockbench/README.md ("Worn armour models").
  */
 public final class FogWalkerModels extends SimplePreparableReloadListener<Map<String, FogWalkerModels.Model>> {
 
@@ -215,8 +201,6 @@ public final class FogWalkerModels extends SimplePreparableReloadListener<Map<St
         Vector3f from = vec(c, "from").sub(inflate, inflate, inflate);
         Vector3f to = vec(c, "to").add(inflate, inflate, inflate);
         Matrix4f m = new Matrix4f(group).mul(turn(c));
-        float fx = from.x, fy = from.y, fz = from.z, tx = to.x, ty = to.y, tz = to.z;
-
         JsonObject faces = c.getAsJsonObject("faces");
         for (String face : FACES) {
             if (faces == null || !faces.has(face)) {
@@ -227,51 +211,50 @@ public final class FogWalkerModels extends SimplePreparableReloadListener<Map<St
                 continue; // no texture: Blockbench draws nothing there
             }
             int ti = f.get("texture").getAsInt();
-            if (ti < 0 || ti >= textures.size()) {
-                continue;
+            if (ti >= 0 && ti < textures.size()) {
+                out.add(face(face, f, textures.get(ti), from, to, m, pivot));
             }
-            Texture tex = textures.get(ti);
-            JsonArray uv = f.getAsJsonArray("uv");
-            float[] rect = {uv.get(0).getAsFloat(), uv.get(1).getAsFloat(), uv.get(2).getAsFloat(), uv.get(3).getAsFloat()};
-
-            // Corners as top-left, top-right, bottom-left, bottom-right, seen from outside (Blockbench's space:
-            // Y up, the front at -Z).
-            float[][] corners;
-            Vector3f normal;
-            switch (face) {
-                case "north" -> { corners = new float[][] {{tx, ty, fz}, {fx, ty, fz}, {tx, fy, fz}, {fx, fy, fz}}; normal = new Vector3f(0, 0, -1); }
-                case "south" -> { corners = new float[][] {{fx, ty, tz}, {tx, ty, tz}, {fx, fy, tz}, {tx, fy, tz}}; normal = new Vector3f(0, 0, 1); }
-                case "west" -> { corners = new float[][] {{fx, ty, fz}, {fx, ty, tz}, {fx, fy, fz}, {fx, fy, tz}}; normal = new Vector3f(-1, 0, 0); }
-                case "east" -> { corners = new float[][] {{tx, ty, tz}, {tx, ty, fz}, {tx, fy, tz}, {tx, fy, fz}}; normal = new Vector3f(1, 0, 0); }
-                case "up" -> { corners = new float[][] {{fx, ty, fz}, {tx, ty, fz}, {fx, ty, tz}, {tx, ty, tz}}; normal = new Vector3f(0, 1, 0); }
-                default -> { corners = new float[][] {{fx, fy, tz}, {tx, fy, tz}, {fx, fy, fz}, {tx, fy, fz}}; normal = new Vector3f(0, -1, 0); }
-            }
-            float[][] uvs = {{rect[0], rect[1]}, {rect[2], rect[1]}, {rect[0], rect[3]}, {rect[2], rect[3]}};
-            for (int r = f.has("rotation") ? f.get("rotation").getAsInt() : 0; r > 0; r -= 90) {
-                float[] a = uvs[0];
-                uvs[0] = uvs[2];
-                uvs[2] = uvs[3];
-                uvs[3] = uvs[1];
-                uvs[1] = a;
-            }
-
-            // Draw order: top-left, bottom-left, bottom-right, top-right. Into the player part's space:
-            // Blockbench's x and y flipped (a half turn about Z, so faces keep their winding), about the pivot.
-            int[] order = {0, 2, 3, 1};
-            float[] positions = new float[12];
-            float[] texture = new float[8];
-            for (int k = 0; k < 4; k++) {
-                float[] p = corners[order[k]];
-                Vector4f v = m.transform(new Vector4f(p[0], p[1], p[2], 1));
-                positions[k * 3] = -v.x - pivot.x;
-                positions[k * 3 + 1] = 24 - v.y - pivot.y;
-                positions[k * 3 + 2] = v.z - pivot.z;
-                texture[k * 2] = uvs[order[k]][0] / tex.width();
-                texture[k * 2 + 1] = uvs[order[k]][1] / tex.height();
-            }
-            m.transformDirection(normal).normalize();
-            out.add(new Quad(positions, texture, new Vector3f(-normal.x, -normal.y, normal.z), tex.filter()));
         }
+    }
+
+    // One face as a quad in the player part's space: Blockbench's x and y flipped (a half turn about Z, so
+    // faces keep their winding), about the pivot. Corners top-left, top-right, bottom-left, bottom-right.
+    private static Quad face(String face, JsonObject f, Texture tex, Vector3f from, Vector3f to, Matrix4f m, Vector3f pivot) {
+        float fx = from.x, fy = from.y, fz = from.z, tx = to.x, ty = to.y, tz = to.z;
+        JsonArray uv = f.getAsJsonArray("uv");
+        float[] rect = {uv.get(0).getAsFloat(), uv.get(1).getAsFloat(), uv.get(2).getAsFloat(), uv.get(3).getAsFloat()};
+        float[][] corners;
+        Vector3f normal;
+        switch (face) {
+            case "north" -> { corners = new float[][] {{tx, ty, fz}, {fx, ty, fz}, {tx, fy, fz}, {fx, fy, fz}}; normal = new Vector3f(0, 0, -1); }
+            case "south" -> { corners = new float[][] {{fx, ty, tz}, {tx, ty, tz}, {fx, fy, tz}, {tx, fy, tz}}; normal = new Vector3f(0, 0, 1); }
+            case "west" -> { corners = new float[][] {{fx, ty, fz}, {fx, ty, tz}, {fx, fy, fz}, {fx, fy, tz}}; normal = new Vector3f(-1, 0, 0); }
+            case "east" -> { corners = new float[][] {{tx, ty, tz}, {tx, ty, fz}, {tx, fy, tz}, {tx, fy, fz}}; normal = new Vector3f(1, 0, 0); }
+            case "up" -> { corners = new float[][] {{fx, ty, fz}, {tx, ty, fz}, {fx, ty, tz}, {tx, ty, tz}}; normal = new Vector3f(0, 1, 0); }
+            default -> { corners = new float[][] {{fx, fy, tz}, {tx, fy, tz}, {fx, fy, fz}, {tx, fy, fz}}; normal = new Vector3f(0, -1, 0); }
+        }
+        float[][] uvs = {{rect[0], rect[1]}, {rect[2], rect[1]}, {rect[0], rect[3]}, {rect[2], rect[3]}};
+        for (int r = f.has("rotation") ? f.get("rotation").getAsInt() : 0; r > 0; r -= 90) {
+            float[] a = uvs[0];
+            uvs[0] = uvs[2];
+            uvs[2] = uvs[3];
+            uvs[3] = uvs[1];
+            uvs[1] = a;
+        }
+        int[] order = {0, 2, 3, 1}; // draw order: top-left, bottom-left, bottom-right, top-right
+        float[] positions = new float[12];
+        float[] texture = new float[8];
+        for (int k = 0; k < 4; k++) {
+            float[] p = corners[order[k]];
+            Vector4f v = m.transform(new Vector4f(p[0], p[1], p[2], 1));
+            positions[k * 3] = -v.x - pivot.x;
+            positions[k * 3 + 1] = 24 - v.y - pivot.y;
+            positions[k * 3 + 2] = v.z - pivot.z;
+            texture[k * 2] = uvs[order[k]][0] / tex.width();
+            texture[k * 2 + 1] = uvs[order[k]][1] / tex.height();
+        }
+        m.transformDirection(normal).normalize();
+        return new Quad(positions, texture, new Vector3f(-normal.x, -normal.y, normal.z), tex.filter());
     }
 
     private static float num(JsonObject o, String key, float fallback) {

@@ -26,27 +26,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Everything an air compressor does, whatever drives it: it pumps air into the room its outlet opens
- * into, and breathes out the specks that show it. It lives in a {@link CompressorHost} block entity --
- * the FE {@link AirCompressorBlockEntity}, or with Create the kinetic one -- and is paid for by that
- * host's {@link Drive}.
- *
- * <h2>The room</h2>
- * The room is an air body ({@link AirPockets}): a space, and the air in it. All a compressor does is add
- * air -- {@link Config#COMPRESSOR_FILL_RATE} blocks a second at full power, as far as its intakes
- * supply. It never takes any away: cut its power, stop it with redstone, clog its filters, and the room
- * keeps what it has. Only a hole lets air out, a little at a time, down to the hole. Several compressors
- * opening into one room just pump into the same body.
- *
- * <h2>Power</h2>
- * Pumping costs, block by block: FE for the FE compressor ({@link Config#COMPRESSOR_FILTER_FE}), stress
- * for the kinetic one while it pumps. A full room costs nothing.
- *
- * <h2>Air in</h2>
- * A unit draws through {@link AirCompressorIntakeBlock}s: one set right behind it, or any feeding a duct
- * network run from its back ({@link AirDuctBlock#intakes}). With none it pumps nothing
- * ({@link State#NO_INTAKE}); one drawing from the murk needs a filter in it ({@link State#UNFILTERED}).
- * The air goes out of the outlet -- or the open ends of an air duct set on it.
+ * Everything an air compressor does, whichever {@link CompressorHost} drives it: it adds air to the room
+ * its outlet opens into ({@link AirPockets}), never takes any away, and pays per block through its host's
+ * {@link Drive}. It draws through its intakes, needing a filter on one that draws from the murk.
  */
 public final class AirCompressorCore {
 
@@ -248,20 +230,8 @@ public final class AirCompressorCore {
             }
         }
 
-        AirBody body = bodyId == 0 ? null : AirPockets.byId(level, bodyId);
-        if (body != null && t % RECHECK_INTERVAL == Math.floorMod(pos().asLong(), RECHECK_INTERVAL)) {
-            body = null; // a door shut between it and its room: make sure it still opens into it
-            measureIn = 0;
-        }
         boolean canPump = contributes() && supply == State.PRESSURIZING;
-        if (body == null && !seeds.isEmpty() && --measureIn <= 0) {
-            last = AirPockets.measure(level, seeds, canPump || migrate, migrate);
-            measureIn = last.result() == AirFill.Result.UNLOADED ? 10 : FAST_RECHECK;
-            if (last.result() != AirFill.Result.UNLOADED) {
-                migrate = false;
-            }
-            body = last.body();
-        }
+        AirBody body = currentBody(level, t, canPump);
         bodyId = body == null ? 0 : body.id();
         if (body != null && canPump && intakesInside(body)) {
             canPump = false; // breathing its own room's air back in: nothing clean comes in
@@ -280,6 +250,25 @@ public final class AirCompressorCore {
         if (t % READOUT_INTERVAL == Math.floorMod(pos().asLong(), READOUT_INTERVAL)) {
             host.syncToClient();
         }
+    }
+
+    // The room its air goes into: the one it last found, rechecked now and then (a door may have shut
+    // between them), or measured afresh from its seeds when it has none.
+    private AirBody currentBody(ServerLevel level, long t, boolean canPump) {
+        AirBody body = bodyId == 0 ? null : AirPockets.byId(level, bodyId);
+        if (body != null && t % RECHECK_INTERVAL == Math.floorMod(pos().asLong(), RECHECK_INTERVAL)) {
+            body = null;
+            measureIn = 0;
+        }
+        if (body == null && !seeds.isEmpty() && --measureIn <= 0) {
+            last = AirPockets.measure(level, seeds, canPump || migrate, migrate);
+            measureIn = last.result() == AirFill.Result.UNLOADED ? 10 : FAST_RECHECK;
+            if (last.result() != AirFill.Result.UNLOADED) {
+                migrate = false;
+            }
+            body = last.body();
+        }
+        return body;
     }
 
     // Pump this tick's air into `body`: as fast as the unit pushes or its intakes supply, whichever is
