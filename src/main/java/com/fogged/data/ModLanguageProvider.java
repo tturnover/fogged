@@ -38,6 +38,35 @@ public class ModLanguageProvider extends LanguageProvider {
         zoneWandTranslations();
         add("block.fogged.fog_clearing.radius", "Radius: %s blocks");
 
+        // Custom death messages (keyed by each damage type's message_id).
+        // JEI category for the murk's block conversions (see FoggedJeiPlugin); only shown when JEI is in.
+        add("fogged.jei.murk_transform", "Murk Conversion");
+        add("fogged.jei.murk_sequence", "Murk Sequence");
+
+        add("death.attack.fog_suffocation", "%1$s was swallowed by the fog");
+        add("death.attack.fog_suffocation.player", "%1$s drowned in the fog while fleeing %2$s");
+        add("death.attack.clogged_filter", "%1$s choked on a clogged filter");
+        add("death.attack.clogged_filter.player", "%1$s choked on a clogged filter while fleeing %2$s");
+
+        ModBlocks.BLOCKS.getEntries()
+                .forEach(holder -> add(holder.get(), name(holder.getId().getPath())));
+
+        ModItems.ITEMS.getEntries().forEach(holder -> {
+            if (holder.get() instanceof BlockItem) {
+                return; // shares the block's translation key
+            }
+            add(holder.get(), name(holder.getId().getPath()));
+        });
+
+        ModEntities.ENTITY_TYPES.getEntries()
+                .forEach(holder -> add(holder.get(), name(holder.getId().getPath())));
+        createTranslations();
+        tooltipTranslations();
+        datapackTranslations();
+    }
+
+    private void createTranslations() {
+
         // Create-style Fogged tooltips (see FoggedTooltip / FoggedTooltips). The "Hold [Shift]" prompt
         // reuses Create's own lang keys at runtime, so only the description bodies live here.
 
@@ -81,6 +110,22 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.goggles.filter.none", "None");
         add("fogged.goggles.filter.polluted", "%s%% polluted");
         add("fogged.goggles.filter.clogged", "Clogged: change it");
+        add("fogged.goggles.air_in", "Air In:");
+        add("fogged.goggles.air_in_ok", " %s blocks/s");
+        add("fogged.goggles.air_in_short", " %s/%s blocks/s");
+        add("fogged.goggles.air_in_none", " no intake");
+        add("fogged.goggles.state.blocked", "Outlet walled off");
+        add("fogged.goggles.state.oversize", "Room too big to hold");
+        add("fogged.goggles.state.leak", "Leaking");
+        add("fogged.goggles.state.pressurizing", "Pressurizing");
+        add("fogged.goggles.state.sealed", "Full");
+        add("fogged.goggles.status", "Status:");
+        add("fogged.goggles.room", "Room:");
+        add("fogged.goggles.energy_usage", "Energy Usage:");
+        add("fogged.goggles.too_slow", "Shaft too slow: needs medium speed");
+    }
+
+    private void tooltipTranslations() {
         add("fogged.tooltip.nozzle.condition1", "When R-clicked with a Wool Block");
         add("fogged.tooltip.nozzle.behaviour1", "Becomes a _fog filter_: the _Encased Fan's_ speed sets how big its _breathable area_ is.");
         add("fogged.tooltip.fog_detector.summary", "Reads how deep it sits _under the fog_.");
@@ -115,24 +160,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.tooltip.fog_walker.behaviour3", "_Fits_ one, swapping out the one in. Any _intake filter_ goes, but those the config forbids.");
         add("fogged.tooltip.fog_walker.condition4", "When R-clicked with an empty hand");
         add("fogged.tooltip.fog_walker.behaviour4", "_Takes the filter out_, as polluted as it is.");
-        add("fogged.goggles.air_in", "Air In:");
-        add("fogged.goggles.air_in_ok", " %s blocks/s");
-        add("fogged.goggles.air_in_short", " %s/%s blocks/s");
-        add("fogged.goggles.air_in_none", " no intake");
-        add("fogged.goggles.state.blocked", "Outlet walled off");
-        add("fogged.goggles.state.oversize", "Room too big to hold");
-        add("fogged.goggles.state.leak", "Leaking");
-        add("fogged.goggles.state.pressurizing", "Pressurizing");
-        add("fogged.goggles.state.sealed", "Full");
-        add("fogged.goggles.status", "Status:");
-        add("fogged.goggles.room", "Room:");
-        add("fogged.goggles.energy_usage", "Energy Usage:");
-        add("fogged.goggles.too_slow", "Shaft too slow: needs medium speed");
+    }
 
-        // Custom death messages (keyed by each damage type's message_id).
-        // JEI category for the murk's block conversions (see FoggedJeiPlugin); only shown when JEI is in.
-        add("fogged.jei.murk_transform", "Murk Conversion");
-        add("fogged.jei.murk_sequence", "Murk Sequence");
+    private void datapackTranslations() {
         add("fogged.datapack.grass_scourch", "Grass Scourch");
         add("fogged.datapack.moss_scourch", "Moss Scourch");
         cfg("datapacks", "Conversion Packs",
@@ -156,24 +186,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.datapack.device_snuffing", "Device Snuffing");
         add("fogged.datapack.mushroom_survival", "Mushroom Survival");
         add("fogged.datapack.copper_oxidation", "Copper Oxidation");
-
-        add("death.attack.fog_suffocation", "%1$s was swallowed by the fog");
-        add("death.attack.fog_suffocation.player", "%1$s drowned in the fog while fleeing %2$s");
-        add("death.attack.clogged_filter", "%1$s choked on a clogged filter");
-        add("death.attack.clogged_filter.player", "%1$s choked on a clogged filter while fleeing %2$s");
-
-        ModBlocks.BLOCKS.getEntries()
-                .forEach(holder -> add(holder.get(), name(holder.getId().getPath())));
-
-        ModItems.ITEMS.getEntries().forEach(holder -> {
-            if (holder.get() instanceof BlockItem) {
-                return; // shares the block's translation key
-            }
-            add(holder.get(), name(holder.getId().getPath()));
-        });
-
-        ModEntities.ENTITY_TYPES.getEntries()
-                .forEach(holder -> add(holder.get(), name(holder.getId().getPath())));
     }
 
     /** Config-screen translation keys, one per option in {@link com.fogged.Config}. */
@@ -197,6 +209,36 @@ public class ModLanguageProvider extends LanguageProvider {
         add("fogged.configuration.dither", "Pixel Dither");
         add("fogged.configuration.vapor", "Cold Vapour");
         add("fogged.configuration.debug", "Debug");
+        add("fogged.configuration.group.murkActions", "What The Murk Does");
+        add("fogged.configuration.murk.tooltip", "Where the surface sits, how the murk behaves at it, and what it does to the world underneath. Shared by the server and its clients: gameplay, not looks.");
+        add("fogged.configuration.suffocation.tooltip", "What the murk does to the things breathing in it -- players and mobs -- and how much worse that gets with depth.");
+        add("fogged.configuration.compressor", "Air Compressors");
+        add("fogged.configuration.compressor.tooltip", "Air compressors and the rooms they pump: how fast they fill them, how fast a hole lets the air out, and what they run on.");
+        add("fogged.configuration.compat.tooltip", "What the murk does inside other mods: to the survival mods that measure a player, and to Sable's ships and contraptions -- whether it floats them, how heavily it carries them, and how it marks where they cut the surface. Each value is read only when its mod is installed.");
+        add("fogged.configuration.pillars.tooltip", "Stone towers raised from bedrock to around the murk's high-water mark, in groups. Worldgen: changes here only reach chunks generated afterwards.");
+        add("fogged.configuration.layout.tooltip", "Where the groups stand and how often you meet them.");
+        add("fogged.configuration.shape.tooltip", "What one tower is built out of, and the range of builds a group draws from.");
+        add("fogged.configuration.surface.tooltip", "Everything laid over the bare rock: its bedding, the scree at its foot, and what grows or freezes on it.");
+        add("fogged.configuration.plane.tooltip", "The murk's visible surface: its colour, the foam along its waterline, and how it meets the blocks that cross it. Yours alone; a server cannot dictate it.");
+        add("fogged.configuration.motes.tooltip", "The specks drifting inside the murk -- the same puff a nozzle filter breathes out, hanging in the air around you so the murk reads as somewhere you are rather than a colour over the lens.");
+        add("fogged.configuration.dither.tooltip", "The pixel dither: how the plane thins out around the camera, and the grain of every dithered edge. Under an Iris shader pack this is also how the whole murk is drawn.");
+        add("fogged.configuration.vapor.tooltip", "The cold-vapour layer: stacked mist sheets over the surface, terraced by a noise field so the plane never reads as dead flat.");
+        add("fogged.configuration.debug.tooltip", "Ways of seeing what the renderer is doing: raw views of the buffers behind the murk, a readout of its state, and whether compatibility trouble is logged.");
+        add("fogged.configuration.group.murkActions.tooltip", "Three switches over everything the murk does to blocks and items, each one governing the list of the same name below.");
+
+        configCommonMurk();
+        configWorldChanges();
+        configCommonCompressor();
+        configCommonPockets();
+        configCommonCompat();
+        configClientPlane();
+        configCommonSuffocation();
+        configCommonPillars();
+        configClientCompat();
+        configClientDebug();
+    }
+
+    private void configCommonMurk() {
         cfg("dimensions", "Fogged Dimensions",
                 "Dimension ids the murk exists in, one per line. Anywhere unlisted has no murk at all. "
                         + "\"*\" means every dimension.");
@@ -210,6 +252,10 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Height added to the schedule at midnight -- the high point of the daily rise and fall.");
         cfg("fogDistance", "Under-Plane Fog Distance",
                 "How far you can see (in blocks) once the camera is under the surface. Lower = denser murk.");
+    }
+
+    // What the murk does to the world: snuffing, scouring and turning blocks and items.
+    private void configWorldChanges() {
         cfg("enableWorldChanges", "Change The World",
                 "Master switch over everything the murk does to blocks and items below the surface: "
                         + "putting fire out, taking things, turning them into other things. Off leaves "
@@ -219,74 +265,6 @@ public class ModLanguageProvider extends LanguageProvider {
         cfg("worldChangeDelaySeconds", "Working Time",
                 "Seconds a block or dropped stack steams under the murk before it changes. 0 changes it "
                         + "at once. Fires and devices go out immediately either way.");
-        add("fogged.configuration.group.murkActions", "What The Murk Does");
-        add("fogged.configuration.murk.tooltip", "Where the surface sits, how the murk behaves at it, and what it does to the world underneath. Shared by the server and its clients: gameplay, not looks.");
-        add("fogged.configuration.suffocation.tooltip", "What the murk does to the things breathing in it -- players and mobs -- and how much worse that gets with depth.");
-        add("fogged.configuration.compressor", "Air Compressors");
-        add("fogged.configuration.compressor.tooltip", "Air compressors and the rooms they pump: how fast they fill them, how fast a hole lets the air out, and what they run on.");
-        cfg("compressorFillRate", "Fill Rate Per Compressor",
-                "Blocks of air per second one compressor pumps in, at full power; one intake supplies just this much. Several in one room add up. A full room keeps its air without power.");
-        cfg("intakeFilters", "Intake Filters",
-                "What an air intake takes as a filter, and how many blocks of murk it cleans before it clogs: item id or #tag, '=', capacity. Full blocks only.");
-        cfg("intakeFilterCleanRate", "Filter Cleaning In Clean Air",
-                "Blocks of murk a filter sheds per second out of the murk, in an intake or set down as a block. A clogged filter clears again. 0 = never.");
-        cfg("airLeakRate", "Air Lost Through A Hole",
-                "Blocks of air per second that go out of a room or pocket through each open face of a hole below its air line, so a bigger hole empties it faster. It goes until the line is up at the hole -- or, open in its roof, until all of it has gone.");
-        cfg("intakeDuctLossPercent", "Flow Lost Per Duct",
-                "Percent of an intake's flow lost for each duct between it and its compressor. Compounds.");
-        cfg("compressorFilterFePerBlock", "FE To Filter, Per Block",
-                "FE an FE compressor spends for each block of air it pumps in. A full room costs nothing.");
-        cfg("kineticStress", "Stress While Pumping",
-                "Stress (SU) a kinetic air compressor puts on its network while it pumps, at any speed. None once its room is full.");
-        cfg("enableAirPockets", "Trapped Air Pockets",
-                "When the murk rises over a space holding air -- a house, a diving bell, a cave -- the air stays in it above the top of its lowest opening, with no compressor. Off, only a compressor's room holds air under the surface.");
-        cfg("pocketMaxVolume", "Biggest Space That Traps Air",
-                "Blocks of room in the biggest space that keeps its air when the murk rises over it. Bigger ones flood.");
-        add("fogged.configuration.compat.tooltip", "What the murk does inside other mods: to the survival mods that measure a player, and to Sable's ships and contraptions -- whether it floats them, how heavily it carries them, and how it marks where they cut the surface. Each value is read only when its mod is installed.");
-        cfg("sableBuoyancy", "Float Ships On The Murk",
-                "Ships and contraptions float on the murk as they would on water: every float block under "
-                        + "the surface is pushed back up by the murk it displaces. Ignored while the murk "
-                        + "is flipped overhead.");
-        cfg("sableFloatBlocks", "Blocks That Float",
-                "The blocks that hold a ship up and how hard each one does, as \"block=strength\" -- wool by "
-                        + "default. Strength multiplies the murk's density for that block alone and may be left off "
-                        + "for 1; 0 takes a block back out of a tag that covers it. \"weight\" uses Sable's "
-                        + "mass for the block, so it carries exactly itself, and \"weight*2\" twice that. "
-                        + "Only listed blocks lift; everything else on board is weight. Ids, '#tags', globs.\n"
-                        + "Wool by default, named in the list itself; the mod's own #fogged:floats ships "
-                        + "empty, for another mod's hull material to add itself to at strength 1.");
-        cfg("sableMurkDensity", "Murk Density",
-                "How dense the murk is, in Sable's units, where a plain block has mass 1 and volume 1: one "
-                        + "submerged float block holds up this much of the ship's mass. Raise it to float a "
-                        + "ship on less wool. 0 is no buoyancy.");
-
-        cfg("sableMurkDrag", "Murk Drag",
-                "How much of a submerged hull's speed the murk takes per second, at the point where all "
-                        + "its float blocks are under. 0 and a ship dropped in bobs forever. Hulls only.");
-        add("fogged.configuration.pillars.tooltip", "Stone towers raised from bedrock to around the murk's high-water mark, in groups. Worldgen: changes here only reach chunks generated afterwards.");
-        add("fogged.configuration.layout.tooltip", "Where the groups stand and how often you meet them.");
-        add("fogged.configuration.shape.tooltip", "What one tower is built out of, and the range of builds a group draws from.");
-        add("fogged.configuration.surface.tooltip", "Everything laid over the bare rock: its bedding, the scree at its foot, and what grows or freezes on it.");
-        add("fogged.configuration.plane.tooltip", "The murk's visible surface: its colour, the foam along its waterline, and how it meets the blocks that cross it. Yours alone; a server cannot dictate it.");
-        add("fogged.configuration.motes.tooltip", "The specks drifting inside the murk -- the same puff a nozzle filter breathes out, hanging in the air around you so the murk reads as somewhere you are rather than a colour over the lens.");
-        cfg("motesPerTick", "Specks Per Tick",
-                "How many specks are cast into the murk each tick while you are inside it. Each lives about "
-                        + "half a second, so this is roughly a tenth of what hangs in the air at once. 0 "
-                        + "leaves the murk empty.");
-        add("fogged.configuration.dither.tooltip", "The pixel dither: how the plane thins out around the camera, and the grain of every dithered edge. Under an Iris shader pack this is also how the whole murk is drawn.");
-        add("fogged.configuration.vapor.tooltip", "The cold-vapour layer: stacked mist sheets over the surface, terraced by a noise field so the plane never reads as dead flat.");
-        add("fogged.configuration.debug.tooltip", "Ways of seeing what the renderer is doing: raw views of the buffers behind the murk, a readout of its state, and whether compatibility trouble is logged.");
-        add("fogged.configuration.group.murkActions.tooltip", "Three switches over everything the murk does to blocks and items, each one governing the list of the same name below.");
-        cfg("murkThirstScale", "Thirst Under the Murk",
-                "With Thirst Was Taken: how fast a player under the surface loses water, as a share of "
-                        + "the usual rate. The murk is a wet place; 0.25 is a quarter of the usual thirst. "
-                        + "1 leaves thirst alone. Does nothing without that mod.");
-        cfg("murkColdness", "Cold Under the Murk",
-                "With Cold Sweat: how much colder it is for a player under the surface, as the share of "
-                        + "the world's warmth the murk takes away. Warmth is the world temperature's margin "
-                        + "above Cold Sweat's minimum habitable temperature, so a sixth takes a sixth of "
-                        + "that -- always colder, never below where the world already was. 0 leaves the "
-                        + "temperature alone. Does nothing without that mod.");
         cfg("enableExtinguish", "Extinguish Fire",
                 "The murk puts fire out under the surface: fires vanish, lava freezes, torches fall, "
                         + "and the devices below are unlit and emptied of fuel.");
@@ -302,6 +280,10 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "the fuel already in the tank -- shipped in the Device Snuffing datapack.\n"
                         + "furnace\n"
                         + "simulated:*_portable_engine");
+        configScourAndTransforms();
+    }
+
+    private void configScourAndTransforms() {
         cfg("enableScour", "Scour Blocks",
                 "The murk takes things out under the surface: everything in the list below, broken "
                         + "without drops, and farmland, which reverts and loses what was planted on it.");
@@ -344,6 +326,98 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "create:*_casing=mud @20");
         cfg("itemTransforms", "Item Transforms",
                 "\"from=to\" swaps for dropped items, by item id. All of them are listed in JEI.");
+    }
+
+    private void configCommonCompressor() {
+        cfg("compressorFillRate", "Fill Rate Per Compressor",
+                "Blocks of air per second one compressor pumps in, at full power; one intake supplies just this much. Several in one room add up. A full room keeps its air without power.");
+        cfg("intakeFilters", "Intake Filters",
+                "What an air intake takes as a filter, and how many blocks of murk it cleans before it clogs: item id or #tag, '=', capacity. Full blocks only.");
+        cfg("intakeFilterCleanRate", "Filter Cleaning In Clean Air",
+                "Blocks of murk a filter sheds per second out of the murk, in an intake or set down as a block. A clogged filter clears again. 0 = never.");
+        cfg("airLeakRate", "Air Lost Through A Hole",
+                "Blocks of air per second that go out of a room or pocket through each open face of a hole below its air line, so a bigger hole empties it faster. It goes until the line is up at the hole -- or, open in its roof, until all of it has gone.");
+        cfg("intakeDuctLossPercent", "Flow Lost Per Duct",
+                "Percent of an intake's flow lost for each duct between it and its compressor. Compounds.");
+        cfg("compressorFilterFePerBlock", "FE To Filter, Per Block",
+                "FE an FE compressor spends for each block of air it pumps in. A full room costs nothing.");
+        cfg("kineticStress", "Stress While Pumping",
+                "Stress (SU) a kinetic air compressor puts on its network while it pumps, at any speed. None once its room is full.");
+    }
+
+    private void configCommonPockets() {
+        cfg("enableAirPockets", "Trapped Air Pockets",
+                "When the murk rises over a space holding air -- a house, a diving bell, a cave -- the air stays in it above the top of its lowest opening, with no compressor. Off, only a compressor's room holds air under the surface.");
+        cfg("pocketMaxVolume", "Biggest Space That Traps Air",
+                "Blocks of room in the biggest space that keeps its air when the murk rises over it. Bigger ones flood.");
+    }
+
+    private void configCommonCompat() {
+        cfg("sableBuoyancy", "Float Ships On The Murk",
+                "Ships and contraptions float on the murk as they would on water: every float block under "
+                        + "the surface is pushed back up by the murk it displaces. Ignored while the murk "
+                        + "is flipped overhead.");
+        cfg("sableFloatBlocks", "Blocks That Float",
+                "The blocks that hold a ship up and how hard each one does, as \"block=strength\" -- wool by "
+                        + "default. Strength multiplies the murk's density for that block alone and may be left off "
+                        + "for 1; 0 takes a block back out of a tag that covers it. \"weight\" uses Sable's "
+                        + "mass for the block, so it carries exactly itself, and \"weight*2\" twice that. "
+                        + "Only listed blocks lift; everything else on board is weight. Ids, '#tags', globs.\n"
+                        + "Wool by default, named in the list itself; the mod's own #fogged:floats ships "
+                        + "empty, for another mod's hull material to add itself to at strength 1.");
+        cfg("sableMurkDensity", "Murk Density",
+                "How dense the murk is, in Sable's units, where a plain block has mass 1 and volume 1: one "
+                        + "submerged float block holds up this much of the ship's mass. Raise it to float a "
+                        + "ship on less wool. 0 is no buoyancy.");
+
+        cfg("sableMurkDrag", "Murk Drag",
+                "How much of a submerged hull's speed the murk takes per second, at the point where all "
+                        + "its float blocks are under. 0 and a ship dropped in bobs forever. Hulls only.");
+        cfg("murkThirstScale", "Thirst Under the Murk",
+                "With Thirst Was Taken: how fast a player under the surface loses water, as a share of "
+                        + "the usual rate. The murk is a wet place; 0.25 is a quarter of the usual thirst. "
+                        + "1 leaves thirst alone. Does nothing without that mod.");
+        cfg("murkColdness", "Cold Under the Murk",
+                "With Cold Sweat: how much colder it is for a player under the surface, as the share of "
+                        + "the world's warmth the murk takes away. Warmth is the world temperature's margin "
+                        + "above Cold Sweat's minimum habitable temperature, so a sixth takes a sixth of "
+                        + "that -- always colder, never below where the world already was. 0 leaves the "
+                        + "temperature alone. Does nothing without that mod.");
+    }
+
+    private void configClientPlane() {
+        cfg("motesPerTick", "Specks Per Tick",
+                "How many specks are cast into the murk each tick while you are inside it. Each lives about "
+                        + "half a second, so this is roughly a tenth of what hangs in the air at once. 0 "
+                        + "leaves the murk empty.");
+        cfg("renderPlane", "Render Separation Plane",
+                "Draw the murk's surface.");
+        cfg("planeColor", "Plane Colour",
+                "Colour of the murk surface. Its alpha is ignored -- the plane always draws opaque.");
+        cfg("foamColor", "Foam Colour",
+                "Colour of the foam ring around everything crossing the surface. Alpha scales how strongly it shows.");
+        cfg("foamWidth", "Foam Width",
+                "How far the foam reaches (in blocks) from every edge. 0 disables it.");
+        cfg("planeSoftOcclusion", "Soft Occlusion Edge",
+                "Dissolve the plane against blocks, mobs, machines and flowing water instead of cutting them "
+                        + "hard at the surface, and open a soft disc around everything crossing it, ships "
+                        + "and contraptions included. It reads the scene's depth buffer, which other "
+                        + "rendering mods can move or replace, so turn it off first if the murk looks wrong.");
+        cfg("murkDarkness", "Murk Darkness",
+                "The surface's shadow: how much darker the world under the surface is drawn, by how deep under "
+                        + "it each thing lies, from either side. 0 leaves the lighting alone.");
+        cfg("volumetricMurk", "Volumetric Murk",
+                "Draw the murk under the surface as a volume: the air in sealed rooms and nozzle filters' "
+                        + "spheres stays clear, and the murk darkens with depth instead of dimming everything "
+                        + "under the surface. Without a shader pack only.");
+        cfg("planeNearDither", "Near-Camera Dither",
+                "Dissolve the plane into a pixel dither as the camera comes close, so the surface opens "
+                        + "up around the eye instead of snapping in as a hard sheet when the head crosses it.");
+        cfg("vaporStrength", "Vapour Strength",
+                "Overall mist alpha. 0 hides the vapour entirely.");
+    }
+
+    private void configCommonSuffocation() {
         cfg("playerSuffocation", "Player Suffocation",
                 "Players drown under the surface: air drains, then drowning damage.");
         cfg("airLossPerTick", "Air Loss Per Tick",
@@ -360,6 +434,24 @@ public class ModLanguageProvider extends LanguageProvider {
                 "Nozzle-filter spheres are exempt from the spawn ban: mobs spawn inside them as they would above the surface.");
         cfg("mobEscape", "Mobs Flee The Murk",
                 "Suffocating mobs run for the nearest breathing sphere, or climb towards the surface.");
+        cfg("fogWalkerFilterBlacklist", "Fog Walker Filter Blacklist",
+                "Intake filters that will not fit into a fog walker: an item id per line, or an item tag with a "
+                        + "leading '#'. A fitted filter catches one block of murk per second its wearer breathes "
+                        + "the murk through it, faster deeper down, so its capacity is how many seconds it lasts "
+                        + "just under the surface.");
+        cfg("allowedMobs", "Mobs Allowed Under The Fog",
+                "What may live in the murk: an entity-type id per line, or an entity-type tag with a "
+                        + "leading '#'. The 'minecraft:' namespace may be omitted. The default is the "
+                        + "warden, named so it can be argued with, plus #fogged:breathes_murk, which ships "
+                        + "empty for other mods to join. #minecraft:aquatic lets the sea live down there in "
+                        + "one line.");
+        cfg("mobSuffocateDelaySeconds", "Mob Suffocation Delay",
+                "Seconds a non-allowed mob survives in the murk before it starts taking damage.");
+        cfg("mobSuffocateDamage", "Mob Suffocation Damage",
+                "Damage dealt each second once the delay is up. 2.0 = one heart.");
+    }
+
+    private void configCommonPillars() {
         cfg("generatePillars", "Generate Karst Pillars",
                 "Raise groups of stone towers from bedrock towards the murk's high-water mark.");
         cfg("pillarBlock", "Pillar Block",
@@ -388,54 +480,20 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "the lowest tops every tower off at exactly that height.");
         cfg("pillarTilt", "Pillar Lean",
                 "Greatest lean off vertical, in degrees. Each tower leans a random amount up to this.");
-        cfg("fogWalkerFilterBlacklist", "Fog Walker Filter Blacklist",
-                "Intake filters that will not fit into a fog walker: an item id per line, or an item tag with a "
-                        + "leading '#'. A fitted filter catches one block of murk per second its wearer breathes "
-                        + "the murk through it, faster deeper down, so its capacity is how many seconds it lasts "
-                        + "just under the surface.");
-        cfg("allowedMobs", "Mobs Allowed Under The Fog",
-                "What may live in the murk: an entity-type id per line, or an entity-type tag with a "
-                        + "leading '#'. The 'minecraft:' namespace may be omitted. The default is the "
-                        + "warden, named so it can be argued with, plus #fogged:breathes_murk, which ships "
-                        + "empty for other mods to join. #minecraft:aquatic lets the sea live down there in "
-                        + "one line.");
-        cfg("mobSuffocateDelaySeconds", "Mob Suffocation Delay",
-                "Seconds a non-allowed mob survives in the murk before it starts taking damage.");
-        cfg("mobSuffocateDamage", "Mob Suffocation Damage",
-                "Damage dealt each second once the delay is up. 2.0 = one heart.");
-        cfg("renderPlane", "Render Separation Plane",
-                "Draw the murk's surface.");
-        cfg("planeColor", "Plane Colour",
-                "Colour of the murk surface. Its alpha is ignored -- the plane always draws opaque.");
-        cfg("foamColor", "Foam Colour",
-                "Colour of the foam ring around everything crossing the surface. Alpha scales how strongly it shows.");
-        cfg("foamWidth", "Foam Width",
-                "How far the foam reaches (in blocks) from every edge. 0 disables it.");
+    }
+
+    private void configClientCompat() {
         cfg("sableFoam", "Sable Sub-Level Foam",
                 "Also ring Sable ships and contraptions with foam. No effect without Sable installed.");
-        cfg("planeSoftOcclusion", "Soft Occlusion Edge",
-                "Dissolve the plane against blocks, mobs, machines and flowing water instead of cutting them "
-                        + "hard at the surface, and open a soft disc around everything crossing it, ships "
-                        + "and contraptions included. It reads the scene's depth buffer, which other "
-                        + "rendering mods can move or replace, so turn it off first if the murk looks wrong.");
-        cfg("murkDarkness", "Murk Darkness",
-                "The surface's shadow: how much darker the world under the surface is drawn, by how deep under "
-                        + "it each thing lies, from either side. 0 leaves the lighting alone.");
-        cfg("volumetricMurk", "Volumetric Murk",
-                "Draw the murk under the surface as a volume: the air in sealed rooms and nozzle filters' "
-                        + "spheres stays clear, and the murk darkens with depth instead of dimming everything "
-                        + "under the surface. Without a shader pack only.");
-        cfg("planeNearDither", "Near-Camera Dither",
-                "Dissolve the plane into a pixel dither as the camera comes close, so the surface opens "
-                        + "up around the eye instead of snapping in as a hard sheet when the head crosses it.");
-        cfg("vaporStrength", "Vapour Strength",
-                "Overall mist alpha. 0 hides the vapour entirely.");
+        cfg("distantHorizons", "Murk Over Distant Horizons",
+                "Carry the surface, its foam and the mist out over Distant Horizons' LODs, and hide them while in the murk. Needs Distant Horizons 3.3.0 or newer, and no shader pack.");
+    }
+
+    private void configClientDebug() {
         cfg("debugView", "Render Debug View",
                 "Replace the plane with a raw view of one of the buffers behind it.");
         cfg("debugHud", "Debug Readout",
                 "Draw the render state (surface, fade range, depth capture, hole count) in the corner.");
-        cfg("distantHorizons", "Murk Over Distant Horizons",
-                "Carry the surface, its foam and the mist out over Distant Horizons' LODs, and hide them while in the murk. Needs Distant Horizons 3.3.0 or newer, and no shader pack.");
     }
 
     // The zone wand: its name, what it says as it is used, and its help lines.
