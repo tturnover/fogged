@@ -484,7 +484,7 @@ public final class SableCompatibility {
         src.set(wx, wy, wz);
         pose.transformPositionInverse(src, dst);
         local.set(Mth.floor(dst.x), Mth.floor(dst.y), Mth.floor(dst.z));
-        return subLevel.getBlockState(local).blocksMotion();
+        return com.fogged.Solidity.blocksMotion(subLevel.getBlockState(local));
     }
 
     // How far to the side the hull is asked about when looking for its waterline edge. Half a block:
@@ -662,7 +662,7 @@ public final class SableCompatibility {
                         continue;
                     }
                     local.set(Mth.floor(p[0]), Mth.floor(p[1]), Mth.floor(p[2]));
-                    if (!subLevel.getBlockState(local).blocksMotion()) {
+                    if (!com.fogged.Solidity.blocksMotion(subLevel.getBlockState(local))) {
                         continue;
                     }
                     pose.transformPosition(a.set(p[0], p[1], p[2]), b);

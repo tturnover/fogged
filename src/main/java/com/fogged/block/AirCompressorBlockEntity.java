@@ -40,6 +40,9 @@ public class AirCompressorBlockEntity extends BlockEntity implements CompressorH
     // The controller's draw, mirrored for the goggles.
     private float shownDraw;
 
+    // The core keeps `this` as its host and drive owner; it only stores it, and reads it once the block
+    // entity is placed, after every constructor (the goggled subclass's too) has finished.
+    @SuppressWarnings("this-escape")
     public AirCompressorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AIR_COMPRESSOR.get(), pos, state);
         this.core = new AirCompressorCore(this, this, new FeDrive());

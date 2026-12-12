@@ -43,7 +43,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * full block the config lists with a capacity ({@link Config#filterCapacity}, wool by default). A filter
  * goes in with a right-click and comes back out with an empty hand. See {@link #supply}.
  */
-public class AirCompressorIntakeBlock extends Block implements EntityBlock {
+public final class AirCompressorIntakeBlock extends Block implements EntityBlock {
 
     public static final DirectionProperty FACING = AirCompressorBlock.FACING;
     /** Whether a filter is fitted. Kept in the state so the model shows it and the room re-checks. */
@@ -118,7 +118,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
     // Four stepped boxes following the model, as Create steps its shapes (see AirIntakeShapes). The block
@@ -233,7 +233,7 @@ public class AirCompressorIntakeBlock extends Block implements EntityBlock {
     // dull, low knock -- its hit sound, deep. Wool sounds like wool; any other filter like itself.
     private static void filterSound(Level level, BlockPos pos, ItemStack filter, Sound sound) {
         net.minecraft.world.level.block.SoundType type = filter.getItem() instanceof net.minecraft.world.item.BlockItem block
-                ? block.getBlock().defaultBlockState().getSoundType()
+                ? block.getBlock().defaultBlockState().getSoundType(level, pos, null)
                 : net.minecraft.world.level.block.SoundType.WOOL;
         net.minecraft.sounds.SoundEvent event = switch (sound) {
             case FIT -> type.getPlaceSound();

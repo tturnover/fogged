@@ -250,7 +250,7 @@ public final class SequenceRules {
             } else {
                 // A part in a chunk that is not loaded is not there: reading it would load the chunk,
                 // from inside the sweep, for the sake of one block.
-                if (!level.hasChunkAt(at)) {
+                if (!level.isLoaded(at)) {
                     return false;
                 }
                 there = level.getBlockState(at);

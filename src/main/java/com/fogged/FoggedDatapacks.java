@@ -48,7 +48,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  *
  * <p>The files live at {@code datapacks/<name>} in the mod jar.
  */
-@EventBusSubscriber(modid = Fogged.MODID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = Fogged.MODID)
 public final class FoggedDatapacks {
     private FoggedDatapacks() {}
 

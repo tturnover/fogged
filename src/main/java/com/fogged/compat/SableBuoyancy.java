@@ -495,7 +495,7 @@ public final class SableBuoyancy {
                     BlockPos n = cell.relative(d);
                     AirBody p = AirPockets.at(server.getLevel(), n);
                     faces.append(d.getName().charAt(0)).append(p != null ? (p.airAt(n.getY() + 0.5) ? 'A' : 'a')
-                            : server.getLevel().getBlockState(n).blocksMotion() ? 'S' : 'M');
+                            : com.fogged.Solidity.blocksMotion(server.getLevel().getBlockState(n)) ? 'S' : 'M');
                 }
                 out.add(String.format(java.util.Locale.ROOT, "  %d %d %d %s depth %.2f %s faces %s",
                         hull.x[i], hull.y[i], hull.z[i], server.getLevel().getBlockState(cell).getBlock(),

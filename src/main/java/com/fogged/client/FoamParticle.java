@@ -41,7 +41,7 @@ import net.neoforged.fml.ModList;
  * <p>Only referenced from the client provider registration (see {@code FoggedClient}); never loaded
  * on a dedicated server.
  */
-public class FoamParticle extends TextureSheetParticle {
+public final class FoamParticle extends TextureSheetParticle {
 
     private static final boolean SABLE = ModList.get().isLoaded("sable");
 

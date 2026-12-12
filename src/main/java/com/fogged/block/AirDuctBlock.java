@@ -44,7 +44,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * way Create's pipe picks its attachments. Its outline is the tube, but it collides as a full block, so
  * a duct run through a wall is as tight as the wall.
  */
-public class AirDuctBlock extends Block {
+public final class AirDuctBlock extends Block {
 
     /** Most duct cells one compressor face's network walks, so a vast tangle cannot stall a tick. */
     public static final int MAX_NETWORK = 512;

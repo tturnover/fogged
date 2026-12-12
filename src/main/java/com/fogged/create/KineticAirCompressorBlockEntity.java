@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * SU and the same at any speed: {@link Config#KINETIC_STRESS} while it pumps, and nothing once its room
  * is full -- holding air costs nothing.
  */
-public class KineticAirCompressorBlockEntity extends KineticBlockEntity implements CompressorHost {
+public final class KineticAirCompressorBlockEntity extends KineticBlockEntity implements CompressorHost {
 
     /** Ticks between telling the network about a changed load: often enough, not every tick. */
     private static final int STRESS_INTERVAL = 10;

@@ -19,7 +19,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
  * <p>The other two blocks are deliberately item-less (see {@link ModBlocks}): the detector extension
  * only exists by stacking a detector, and the nozzle filter only by putting wool on a nozzle.
  */
-@EventBusSubscriber(modid = Fogged.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class ModCreativeTabs {
 
     @SubscribeEvent

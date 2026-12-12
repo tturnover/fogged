@@ -70,6 +70,9 @@ public class BreathHandler {
      * filter, which works exactly then ({@link FogWalker}). Touching any of the others would wrongly drown a
      * creative/spectator player, cancel a water-breathing potion, or change how real-water drowning behaves.
      */
+    // canBreatheUnderwater and isEyeInFluid(WATER) are NeoForge-deprecated for its fluid types; the vanilla
+    // meaning (the entity type's own flag, the water tag) is the one wanted here, as the note above says.
+    @SuppressWarnings("deprecation")
     public static boolean breathingMurk(Player player) {
         return Config.synced(Config.PLAYER_SUFFOCATION)
                 && !player.isCreative()
@@ -85,6 +88,9 @@ public class BreathHandler {
      * the one place a fog walker's filter is no help, since it cleans air and there is none. Vanilla
      * drowning runs then; the suit's readout says why ({@link FogWalkerHud}).
      */
+    // canBreatheUnderwater and isEyeInFluid(WATER) are NeoForge-deprecated for its fluid types; the vanilla
+    // meaning (the entity type's own flag, the water tag) is the one wanted here, as the note above says.
+    @SuppressWarnings("deprecation")
     public static boolean underMurkWater(Player player) {
         return Config.synced(Config.PLAYER_SUFFOCATION)
                 && !player.isCreative()
@@ -115,6 +121,7 @@ public class BreathHandler {
     // and under the plane, never for genuine underwater drowning -- so the death message is the fog one
     // (and, if the lurker hit them recently, the "while fleeing the fog lurker" variant).
     @SubscribeEvent
+    @SuppressWarnings("deprecation") // isEyeInFluid(WATER): the water tag, as in breathingMurk
     static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) {
             return;

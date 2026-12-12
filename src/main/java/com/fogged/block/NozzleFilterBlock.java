@@ -42,7 +42,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * sphere around itself, so the block must genuinely replace the nozzle rather than sit alongside it --
  * that removes Create's own nozzle behaviour and avoids two air sources fighting over the same spot.
  */
-public class NozzleFilterBlock extends BaseEntityBlock {
+public final class NozzleFilterBlock extends BaseEntityBlock {
     public static final MapCodec<NozzleFilterBlock> CODEC = simpleCodec(NozzleFilterBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     /** The dye colour of the wool the filter was made from; drives both its model and its drop. */

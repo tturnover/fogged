@@ -1143,7 +1143,7 @@ public class Config {
             return true;
         }
         for (TagKey<EntityType<?>> tag : allowedMobTags) {
-            if (type.builtInRegistryHolder().is(tag)) {
+            if (type.is(tag)) {
                 return true;
             }
         }

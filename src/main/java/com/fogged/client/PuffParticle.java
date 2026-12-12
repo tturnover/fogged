@@ -18,7 +18,7 @@ import net.minecraft.core.particles.ColorParticleOption;
  * <p>Only referenced from the client provider registration (see {@code FoggedClient}); never loaded on
  * a dedicated server.
  */
-public class PuffParticle extends TextureSheetParticle {
+public final class PuffParticle extends TextureSheetParticle {
     private final SpriteSet sprites;
 
     protected PuffParticle(ClientLevel level, double x, double y, double z,

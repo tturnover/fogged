@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 // to nothing: other mods' goals, brains and overrides keep behaving as they do. Nothing is teleported
 // or nudged directly. MobSuppressor attaches one to every PathfinderMob that joins a level; the goal
 // itself decides, tick by tick, whether the mod is even switched on.
-public class FogEscapeGoal extends Goal {
+public final class FogEscapeGoal extends Goal {
 
     // How far out a drowning mob will notice a breathing sphere, in blocks. Beyond this it just runs
     // for the surface.

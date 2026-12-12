@@ -28,7 +28,7 @@ import net.minecraft.world.phys.BlockHitResult;
  *
  * <p>Clicked while holding one, its radius goes round {@link #RADII}, as a light block's level does.
  */
-public class FogClearingBlock extends MarkerBlock implements EntityBlock {
+public final class FogClearingBlock extends MarkerBlock implements EntityBlock {
 
     /** The radii, in blocks, the {@link #RADIUS} property picks between. */
     public static final int[] RADII = { 4, 16, 32, 64, 128 };
@@ -63,8 +63,9 @@ public class FogClearingBlock extends MarkerBlock implements EntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
-        ItemStack stack = super.getCloneItemStack(level, pos, state);
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level,
+            BlockPos pos, net.minecraft.world.entity.player.Player player) {
+        ItemStack stack = super.getCloneItemStack(state, target, level, pos, player);
         stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(RADIUS, state.getValue(RADIUS)));
         return stack;
     }

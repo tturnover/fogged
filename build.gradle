@@ -113,6 +113,8 @@ neoForge {
 
         // applies to all the run configs above
         configureEach {
+            // Power of Ten rule 5 (CLAUDE.md): checks fail loudly in dev; release games run without -ea.
+            jvmArgument '-ea:com.fogged...'
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
             // "SCAN": For mods scan.
@@ -224,6 +226,8 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+    // Power of Ten rule 10 (CLAUDE.md): every javac warning on, and any warning fails the build.
+    options.compilerArgs += ['-Xlint:all', '-Werror']
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.

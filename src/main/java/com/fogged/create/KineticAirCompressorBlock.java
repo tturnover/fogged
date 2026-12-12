@@ -37,7 +37,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
  * socket takes it back out, and it is a plain air compressor again. Its stress on the network grows with the room it holds
  * (see {@link KineticAirCompressorBlockEntity}). Only registered with Create installed.
  */
-public class KineticAirCompressorBlock extends KineticBlock implements IBE<KineticAirCompressorBlockEntity>, CompressorBlock {
+public final class KineticAirCompressorBlock extends KineticBlock implements IBE<KineticAirCompressorBlockEntity>, CompressorBlock {
 
     public static final DirectionProperty FACING = AirCompressorBlock.FACING;
     /** The shaft's axis: across the compressor, never along its outlet. */
@@ -128,7 +128,8 @@ public class KineticAirCompressorBlock extends KineticBlock implements IBE<Kinet
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level,
+            BlockPos pos, net.minecraft.world.entity.player.Player player) {
         return new ItemStack(ModBlocks.AIR_COMPRESSOR.get());
     }
 

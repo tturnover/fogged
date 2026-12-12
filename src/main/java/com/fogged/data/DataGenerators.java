@@ -26,7 +26,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * </ul>
  * Run with {@code ./gradlew runData}; output lands in {@code src/generated/resources}.
  */
-@EventBusSubscriber(modid = Fogged.MODID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = Fogged.MODID)
 public final class DataGenerators {
     @SubscribeEvent
     public static void gatherData(GatherDataEvent event) {

@@ -339,7 +339,7 @@ public final class AirPockets {
         BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
         for (Direction d : Direction.values()) {
             n.setWithOffset(pos, d);
-            if (inAir(dim, n.asLong()) || level.getBlockState(n).blocksMotion()) {
+            if (inAir(dim, n.asLong()) || com.fogged.Solidity.blocksMotion(level.getBlockState(n))) {
                 continue;
             }
             return false; // open to something that is not the body's air: the murk reaches this face

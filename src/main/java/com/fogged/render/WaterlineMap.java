@@ -687,7 +687,7 @@ public final class WaterlineMap {
         pos.set(job.originX + bx, surfaceRow, job.originZ + bz);
         BlockState state = level.getBlockState(pos);
         var fluid = state.getFluidState();
-        boolean solid = state.blocksMotion();
+        boolean solid = com.fogged.Solidity.blocksMotion(state);
         boolean plant = !solid && fluid.isEmpty() && !state.isAir() && !marker(state);
         if (columnClosed(state) || standingWaterCrossing(level, pos, state)) {
             fillCells(job.target, x0, z0, x1, z1, 0.0F);
@@ -719,7 +719,7 @@ public final class WaterlineMap {
             }
             pos.set(job.originX + bx, y, job.originZ + bz);
             BlockState near = level.getBlockState(pos);
-            boolean nearPlant = !near.blocksMotion() && near.getFluidState().isEmpty() && !near.isAir() && !marker(near);
+            boolean nearPlant = !com.fogged.Solidity.blocksMotion(near) && near.getFluidState().isEmpty() && !near.isAir() && !marker(near);
             if (columnClosed(near) || standingWaterCrossing(level, pos, near)) {
                 fillCellsMin(job.targetN, x0, z0, x1, z1, seed); // the band field, never the crossings'
                 rowsAdd(job.seedMinN, job.seedMaxN, x0, z0, x1, z1);
@@ -758,7 +758,7 @@ public final class WaterlineMap {
 
     private static boolean sideOpen(Level level, BlockPos pos) {
         BlockState side = level.getBlockState(pos);
-        return !side.blocksMotion() && side.getFluidState().isEmpty();
+        return !com.fogged.Solidity.blocksMotion(side) && side.getFluidState().isEmpty();
     }
 
     /**
@@ -775,7 +775,7 @@ public final class WaterlineMap {
 
     static boolean columnClosed(BlockState state) {
         var fluid = state.getFluidState();
-        return state.blocksMotion() || (!fluid.isEmpty() && !fluid.isSource());
+        return com.fogged.Solidity.blocksMotion(state) || (!fluid.isEmpty() && !fluid.isSource());
     }
 
     // The transform over the band a field's seeds can reach; beyond it every cell is still INF. Exact

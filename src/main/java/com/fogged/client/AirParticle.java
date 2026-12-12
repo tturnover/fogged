@@ -19,7 +19,7 @@ import net.minecraft.util.Mth;
  * <p>Fades in and out over its life so a stream of them never pops. Only referenced from the client
  * provider registration (see {@code FoggedClient}).
  */
-public class AirParticle extends TextureSheetParticle {
+public final class AirParticle extends TextureSheetParticle {
     private final SpriteSet sprites;
     private final float baseAlpha;
 

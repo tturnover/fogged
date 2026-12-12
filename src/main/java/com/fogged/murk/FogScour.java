@@ -237,7 +237,7 @@ public final class FogScour {
         while (it.hasNext()) {
             Long2IntMap.Entry entry = it.next();
             pos.set(entry.getLongKey());
-            if (!level.hasChunkAt(pos)) {
+            if (!level.isLoaded(pos)) {
                 it.remove();
                 continue;
             }

@@ -104,6 +104,9 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
     // Per-orientation shape cache (block is a singleton).
     private final Map<Long, VoxelShape> shapeCache = new ConcurrentHashMap<>();
 
+    // registerDefaultState is how every block sets its default; the extension subclass adds no state of its
+    // own that it would read.
+    @SuppressWarnings("this-escape")
     public FogDetectorBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any()
@@ -166,7 +169,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
                 FogDetectorBlockEntity be = baseEntity(level, pos, state);
                 if (be != null && !logId.equals(be.getLogId())) {
                     be.setLogId(logId);
-                    SoundType sound = state.getSoundType();
+                    SoundType sound = state.getSoundType(level, pos, player);
                     level.playSound(null, pos, sound.getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS,
                             (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch());
                 }
@@ -204,7 +207,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
                     .setValue(VERTICAL_DIRECTION, baseState.getValue(VERTICAL_DIRECTION))
                     .setValue(WATERLOGGED, level.getFluidState(placePos).getType() == Fluids.WATER);
             level.setBlock(placePos, newState, Block.UPDATE_ALL);
-            SoundType sound = newState.getSoundType();
+            SoundType sound = newState.getSoundType(level, placePos, player);
             level.playSound(null, placePos, sound.getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS,
                     (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
             if (!player.getAbilities().instabuild) {
@@ -365,7 +368,7 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
         if (!player.getAbilities().instabuild) {
             NozzleFilterEvents.giveOrDrop(player, new ItemStack(ModBlocks.FOG_DETECTOR.get()));
         }
-        SoundType sound = state.getSoundType();
+        SoundType sound = state.getSoundType(level, tip, player);
         level.playSound(null, tip, sound.getBreakSound(), net.minecraft.sounds.SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch());
     }
@@ -403,6 +406,6 @@ public class FogDetectorBlock extends HorizontalDirectionalBlock implements Simp
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 }

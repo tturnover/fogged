@@ -75,6 +75,8 @@ public final class AirPocketTests {
         }
 
         // The search runs about players, so one stands by.
+        // Deprecated for removal with no replacement in 1.21.1 that gives a ServerPlayer in the level.
+        @SuppressWarnings("removal")
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.CREATIVE);
         player.moveTo(base.getX() + 8.5, yb + 6.0, base.getZ() + 5.5);
@@ -170,6 +172,8 @@ public final class AirPocketTests {
         }
         java.util.List<com.fogged.debug.PocketTestMap.Probe> probes =
                 com.fogged.debug.PocketTestMap.buildAt(level, feet, yb, Mth.ceil(high) + 3);
+        // Deprecated for removal with no replacement in 1.21.1 that gives a ServerPlayer in the level.
+        @SuppressWarnings("removal")
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.CREATIVE);
         player.moveTo(feet.getX() + 30.5, yb + 8.0, feet.getZ() + 8.5);

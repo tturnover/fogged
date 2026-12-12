@@ -122,7 +122,7 @@ public final class WaterProxies {
         if (fluid.isSame(fluidState.getType())) {
             return fluid.isSame(level.getBlockState(pos.above()).getFluidState().getType()) ? 1.0F : fluidState.getOwnHeight();
         }
-        return state.isSolid() ? -1.0F : 0.0F;
+        return com.fogged.Solidity.isSolid(state) ? -1.0F : 0.0F;
     }
 
     // LiquidBlockRenderer#calculateAverageHeight with addWeightedHeight inlined.

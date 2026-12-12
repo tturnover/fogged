@@ -54,7 +54,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
  * hostile mobs register, so a mob with a target still goes for it.
  */
 @EventBusSubscriber(modid = Fogged.MODID)
-public class CirclePlayerGoal extends Goal {
+public final class CirclePlayerGoal extends Goal {
 
     private static final Pattern TAG = Pattern.compile("fogged\\.circle(?:_([lr]))?(_f)?(_run)?(_jump)?(_stay)?");
 

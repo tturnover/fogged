@@ -69,7 +69,7 @@ public final class NozzleFilterEvents {
                 DyeColor color = clicked.getValue(NozzleFilterBlock.COLOR);
                 revertBlock(level, pos, facing);
                 giveOrDrop(player, new ItemStack(woolItem(color), REQUIRED));
-                SoundType sound = clicked.getSoundType();
+                SoundType sound = clicked.getSoundType(level, pos, player);
                 level.playSound(null, pos, sound.getBreakSound(), SoundSource.BLOCKS,
                         (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch());
             }
@@ -102,7 +102,7 @@ public final class NozzleFilterEvents {
                 .setValue(NozzleFilterBlock.COLOR, woolColor(stack));
         level.setBlockAndUpdate(event.getPos(), filter);
 
-        SoundType sound = filter.getSoundType();
+        SoundType sound = filter.getSoundType(level, event.getPos(), player);
         level.playSound(null, event.getPos(), sound.getPlaceSound(), SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.9F);
         player.swing(event.getHand(), true); // arm swing (the client didn't predict success)

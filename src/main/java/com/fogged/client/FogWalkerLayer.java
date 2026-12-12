@@ -21,7 +21,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
@@ -77,7 +76,7 @@ public class FogWalkerLayer<T extends LivingEntity, M extends HumanoidModel<T>> 
         // first. The filter's faces only while one is fitted; the rest of the bellows always.
         draw(model, pose, buffers.getBuffer(RenderType.armorCutoutNoCull(TEXTURE)), false, null, 0xFFFFFFFF, light);
         if (sprite != null) {
-            draw(model, pose, buffers.getBuffer(RenderType.armorCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)), true,
+            draw(model, pose, buffers.getBuffer(RenderType.armorCutoutNoCull(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)), true,
                     sprite, tint, light);
         }
         if (suit.hasFoil()) {

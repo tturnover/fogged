@@ -13,7 +13,7 @@ import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 
 // Registers a POSITION_COLOR shader that, unlike vanilla's, samples the world fog uniforms so the
 // separation plane fades into the distance with the rest of the world (incl. our thick under-fog).
-@EventBusSubscriber(modid = Fogged.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public class FogShaders {
 
     // Set once the shaders have loaded; read by FogPlaneRenderer / FogVapor. Null until loaded.

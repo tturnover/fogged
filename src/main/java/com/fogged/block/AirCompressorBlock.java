@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
  *
  * <p>The casing is a full cube, so it is part of the room's shell like any wall block.
  */
-public class AirCompressorBlock extends BaseEntityBlock implements CompressorBlock {
+public final class AirCompressorBlock extends BaseEntityBlock implements CompressorBlock {
     public static final MapCodec<AirCompressorBlock> CODEC = simpleCodec(AirCompressorBlock::new);
     /** The outlet: the face that pushes air into the room. */
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
@@ -94,7 +94,7 @@ public class AirCompressorBlock extends BaseEntityBlock implements CompressorBlo
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
     /** A comparator reads the unit's intake filters' average pollution (AirCompressorCore#comparatorSignal). */

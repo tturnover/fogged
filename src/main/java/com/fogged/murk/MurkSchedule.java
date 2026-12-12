@@ -55,7 +55,7 @@ public final class MurkSchedule {
     /** World Y of the open surface at world day-time {@code dayTime}. */
     public static double surfaceAt(long dayTime) {
         double day = (double) dayTime / TICKS_PER_DAY;
-        int timeOfDay = (int) Math.floorMod(dayTime, TICKS_PER_DAY);
+        int timeOfDay = Math.floorMod(dayTime, TICKS_PER_DAY);
         double raw = scheduledHeight(day) + overdayOffset(timeOfDay);
         return Math.round(raw / HEIGHT_STEP) * HEIGHT_STEP + SURFACE_OFFSET;
     }
