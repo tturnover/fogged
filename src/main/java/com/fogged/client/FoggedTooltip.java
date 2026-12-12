@@ -165,7 +165,7 @@ public final class FoggedTooltip {
      */
     public static Component holdShiftHint() {
         Component key = Component.translatableWithFallback("create.tooltip.keyShift", "Shift")
-                .withStyle(ChatFormatting.GRAY);
+                .withStyle(Screen.hasShiftDown() ? ChatFormatting.WHITE : ChatFormatting.GRAY); // lit while held, as Create's
         return Component.translatableWithFallback("create.tooltip.holdForDescription", "Hold [%1$s] for Summary", key)
                 .withStyle(ChatFormatting.DARK_GRAY);
     }
