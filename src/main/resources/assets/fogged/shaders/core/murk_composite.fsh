@@ -70,6 +70,7 @@ out vec4 fragColor;
 #moj_import <fogged:fogged_dither.glsl>
 #moj_import <fogged:fogged_shipcells.glsl>
 #moj_import <fogged:fogged_air.glsl>
+#moj_import <fogged:fogged_murkfog.glsl>
 
 const float WATER_SEE_THROUGH = 0.8; // the share of the murk behind water that shows through it: a pack's water is mostly refraction, so most of it
 
@@ -124,7 +125,7 @@ bool onPlaneSurface(vec3 rel, float dist, float depth, float behind) {
 // curve as the fog uniforms draw it inside the murk (FogModifier), so with no air in the way the volume
 // comes out exactly the distance fog it replaces.
 float murkFog(float m) {
-    return smoothstep(MurkRange.x, MurkRange.y, m);
+    return fogged_murkFog(m, MurkRange);
 }
 
 // How lit the murk is at p: the light comes down from the surface and dies in the murk, so the murk
@@ -296,7 +297,7 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
     // From the clear side, the murk ends where the surface starts to fade (see PlaneFade).
     if (CameraInside < 0.5) {
         vec3 entry = dir * a;
-        float rim = 1.0 - smoothstep(PlaneFade.x * 0.9, PlaneFade.x, max(length(entry.xz), abs(entry.y)));
+        float rim = fogged_rimFade(fogged_rimDist(entry), vec2(PlaneFade.x * 0.9, PlaneFade.x));
         lit *= rim;
         f *= rim;
     }
@@ -335,7 +336,7 @@ void main() {
         fog = 0.0; // fogged already; the dim below is all this pass adds
     } else if (CameraInside > 0.5) {
         // From within, the murk is the camera's whole world: plain distance.
-        fog = smoothstep(MurkRange.x, MurkRange.y, dist);
+        fog = murkFog(dist);
         // Water in front of something (Sampler1 sees further than Sampler0) also carries the murk of
         // what is behind it, the way it does without a pack, where the world behind is fogged fragment
         // by fragment and the water blends over that: only the share of the water that is see-through
@@ -345,13 +346,13 @@ void main() {
         // sliver, since a hard cut showed as a disc on water the camera was nearly touching.
         if (OpaqueValid > 0.5) {
             if (behind > depth) {
-                float fogBehind = smoothstep(MurkRange.x, MurkRange.y, length(unproject(behind)));
+                float fogBehind = murkFog(length(unproject(behind)));
                 fog += (1.0 - fog) * WATER_SEE_THROUGH * fogBehind * smoothstep(0.06, 0.14, dist);
             }
         }
         // The surface's own tighter fog (see PlaneFogEnd), on the surface only (see onPlaneSurface).
         if (PlaneFogEnd > 0.0 && onPlane) {
-            fog = max(fog, smoothstep(0.0, PlaneFogEnd, dist));
+            fog = max(fog, fogged_murkFog(dist, vec2(0.0, PlaneFogEnd)));
         }
     } else if (onPlane) {
         fog = 0.0; // the surface itself, seen from the clear side: the murk is behind it, not in front
@@ -381,8 +382,8 @@ void main() {
             // The rim fade scales the fog, not the path: past the rim the path under the surface is
             // hundreds of blocks, and half of that is still all the fog there is.
             vec3 entry = rel * t;
-            float rim = 1.0 - smoothstep(PlaneFade.x * 0.9, PlaneFade.x, max(length(entry.xz), abs(entry.y)));
-            fog = smoothstep(MurkRange.x, MurkRange.y, inMurk) * rim;
+            float rim = fogged_rimFade(fogged_rimDist(entry), vec2(PlaneFade.x * 0.9, PlaneFade.x));
+            fog = murkFog(inMurk) * rim;
         }
     }
     // The surface's shadow: a pixel is dimmed by how deep under the surface it lies, so what the
@@ -395,7 +396,7 @@ void main() {
         // otherwise a dark silhouette showed along the horizon. It reproduces vanilla's smoothstep over
         // MurkRange, as FogModifier pins a SPHERE.
         float already = (CameraInside > 0.5 && FogInside < 0.5)
-            ? smoothstep(MurkRange.x, MurkRange.y, dist)
+            ? murkFog(dist)
             : fog;
         dim *= 1.0 - already;
     }

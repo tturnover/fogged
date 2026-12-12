@@ -78,6 +78,7 @@ out vec4 fragColor;
 // no seam, z is unwrapped time, and octaves aren't rotated, which would break the tiling.
 const float NOISE_PERIOD_BLOCKS = 4096.0; // MUST equal FogPlaneRenderer.NOISE_ANCHOR for a seamless wrap -- see Config.java's mirrored-constants comment
 #moj_import <fogged:fogged_noise.glsl>
+#moj_import <fogged:fogged_murkfog.glsl>
 #moj_import <fogged:fogged_field.glsl>
 #moj_import <fogged:fogged_field_sample.glsl>
 
@@ -337,7 +338,7 @@ void main() {
     // stayed a lighter, foam-flecked band over terrain that had already dissolved into the horizon.
     float fogDist = fog_distance(relPos, FogShape);
     vec4 fogged = linear_fog(vec4(planarFog, color.a), fogDist, FogStart, FogEnd, FogColor);
-    float fogA = clamp((fogDist - FogStart) / max(FogEnd - FogStart, 1e-4), 0.0, 1.0);
+    float fogA = fogged_linearFog(fogDist, vec2(FogStart, FogEnd));
 
     vec4 outColor = color;
     outColor.rgb = mix(fogged.rgb, mix(FoamColor.rgb, FogColor.rgb, fogA * FoamFog), f);
@@ -350,7 +351,8 @@ void main() {
     // Fades the rim by the larger of horizontal radius and vertical drop, so the disc keeps its radius
     // however high the camera climbs; on the dry side it starts where the scene fog already reached the
     // backdrop. With LODs below only the radius counts.
-    float fade = 1.0 - smoothstep(PlaneFadeStart, PlaneFadeEnd, max(length(relPos.xz), abs(relPos.y) * (1.0 - LodActive)));
+    float fade = fogged_rimFade(fogged_rimDist(vec3(relPos.x, relPos.y * (1.0 - LodActive), relPos.z)),
+            vec2(PlaneFadeStart, PlaneFadeEnd));
 
     // A soft hole round each entity near the plane, sized by its hitbox and closing as it leaves the plane
     // over ENTITY_HOLE_HEIGHT; constant loop bound for GLSL 150.

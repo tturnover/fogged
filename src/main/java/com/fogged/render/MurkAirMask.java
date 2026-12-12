@@ -63,7 +63,7 @@ public final class MurkAirMask {
         updatePockets(cam);
         // The spheres near enough to matter, nearest first: the nearest MAX_SPHERES exactly, as spheres
         // (fogged_airSphere), and the rest -- however many -- at FarAir's coarser detail.
-        double reach = Math.max(Config.synced(Config.FOG_DISTANCE) + 16.0,
+        double reach = Math.max(MurkFog.end() + 16.0,
                 net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
         SPHERE_SINK.begin(cam, reach);
         BreatheSpheres.forEachClient(level, SPHERE_SINK);

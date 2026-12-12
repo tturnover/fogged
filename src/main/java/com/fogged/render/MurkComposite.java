@@ -180,20 +180,20 @@ public final class MurkComposite {
         if (Config.DEBUG_VIEW.get() != Config.DebugView.OFF) {
             c = MAGENTA; // any debug view paints this pass magenta
         }
-        float far = Config.synced(Config.FOG_DISTANCE);
+        float far = MurkFog.end();
         shader.safeGetUniform("OpaqueValid").set(opaqueValid ? 1.0F : 0.0F);
         shader.safeGetUniform("InvProjMat").set(invProj);
         shader.safeGetUniform("InvViewMat").set(invView);
         shader.safeGetUniform("MurkColor").set(c[0], c[1], c[2]);
-        shader.safeGetUniform("MurkRange").set(far * 0.25F, far); // as FogModifier sets the vanilla fog
+        shader.safeGetUniform("MurkRange").set(MurkFog.startFor(far), far); // as FogModifier sets the vanilla fog
         shader.safeGetUniform("PlaneY").set(relY);
         shader.safeGetUniform("CameraInside").set(inside ? 1.0F : 0.0F);
         shader.safeGetUniform("FogInside").set(pack ? 1.0F : 0.0F); // without a pack vanilla fog does the inside
         shader.safeGetUniform("Darkness").set(darkness);
         // The plane's own tighter fog from inside; without a pack the plane fogs itself.
-        shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn() ? far * 0.15F : 0.0F);
-        float reach = FogPlaneRenderer.visibleReach(mc, camera, inside);
-        shader.safeGetUniform("PlaneFade").set(reach * 0.8F, reach);
+        shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn() ? MurkFog.surfaceEnd() : 0.0F);
+        float reach = MurkFog.visibleReach(mc, camera, inside);
+        shader.safeGetUniform("PlaneFade").set(MurkFog.rimStart(reach), reach);
         Vec3 cam = camera.getPosition();
         MurkFrame.bind(shader, cam.x, cam.y, cam.z, true); // the murk starts under sealed rooms' air
         shader.safeGetUniform("PeelDebug").set(Config.DEBUG_VIEW.get() == Config.DebugView.SHIP_PEEL ? 1.0F : 0.0F);

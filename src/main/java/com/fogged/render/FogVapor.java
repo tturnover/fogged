@@ -86,8 +86,8 @@ public final class FogVapor {
         double surfaceY = MurkField.openSurface(mc.level);
         float relY = (float) (surfaceY - cam.y);
         boolean below = cam.y < surfaceY;
-        // Same fade range the plane uses (see FogPlaneRenderer#visibleReach).
-        float fogFar = FogPlaneRenderer.visibleReach(mc, event.getCamera(), below);
+        // Same fade range the plane uses (see MurkFog#visibleReach).
+        float fogFar = MurkFog.visibleReach(mc, event.getCamera(), below);
 
         // Monotonic clock so the boil never runs backward (see FogShaders#animTimeSeconds).
         double timeSeconds = FogShaders.animTimeSeconds();
@@ -179,7 +179,7 @@ public final class FogVapor {
         double surfaceY = MurkField.openSurface(mc.level);
         float bandEnd = lodStart * DistantHorizonsCompatibility.HANDOFF_BAND;
         FAR_FINE.set(lodStart - 0.05F, lodStart, lodStart, bandEnd, bandEnd);
-        FAR_COARSE.set(lodStart, bandEnd, outer * 0.8F, outer, outer);
+        FAR_COARSE.set(lodStart, bandEnd, MurkFog.rimStart(outer), outer, outer);
         float relY = (float) (surfaceY - cam.y);
         renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, relY, outer, false,
                 FogShaders.animTimeSeconds(), SceneDepth.SCENE, FAR_FINE);
@@ -201,7 +201,7 @@ public final class FogVapor {
         if (handsOver) {
             fogFar = DistantHorizonsCompatibility.lodStart();
         }
-        float fadeFrom = far != null ? far.fadeOut() : handsOver ? fogFar - 0.05F : fogFar * 0.8F;
+        float fadeFrom = far != null ? far.fadeOut() : handsOver ? fogFar - 0.05F : MurkFog.rimStart(fogFar);
         float fadeTo = far != null ? far.fadeOutEnd() : fogFar;
         float reach = far != null ? far.outer()
                 : handsOver ? fogFar : Math.min(mc.options.getEffectiveRenderDistance() * 16.0F, fogFar);
@@ -321,7 +321,7 @@ public final class FogVapor {
             RenderSystem.setShaderFogStart(dissolveEnd * 2.0F);
             RenderSystem.setShaderFogEnd(dissolveEnd * 3.0F);
         } else {
-            RenderSystem.setShaderFogStart(dissolveEnd * 0.25F);
+            RenderSystem.setShaderFogStart(MurkFog.startFor(dissolveEnd));
             RenderSystem.setShaderFogEnd(dissolveEnd);
         }
     }
@@ -820,14 +820,14 @@ public final class FogVapor {
         IrisCompatibility.uniform1f(program, "fogged_PixelSize", pixelSize);
         IrisCompatibility.uniform3f(program, "fogged_WorldOffset", worldX, (float) cam.y, worldZ);
         IrisCompatibility.uniform1f(program, "fogged_Time", time);
-        IrisCompatibility.uniform2f(program, "fogged_Fade", fogFar * 0.8F, fogFar);
+        IrisCompatibility.uniform2f(program, "fogged_Fade", MurkFog.rimStart(fogFar), fogFar);
         IrisCompatibility.uniform4f(program, "fogged_Vapor", threshold, baseA, WISP_SCALE, pixelsPerBlock);
         IrisCompatibility.sampler(program, "fogged_Noise", NoiseField.textureId(), 2);
         IrisCompatibility.uniform4f(program, "fogged_NoiseInfo", (float) (NoiseField.originX() - ax),
                 (float) (NoiseField.originZ() - az), NoiseField.valid() ? NoiseField.cells() : 0.0F,
                 NoiseField.cellsPerBlock());
         // The same dissolve range the core path sets as the shader fog.
-        IrisCompatibility.uniform2f(program, "fogged_VaporFog", fogFar * 0.25F, fogFar);
+        IrisCompatibility.uniform2f(program, "fogged_VaporFog", MurkFog.startFor(fogFar), fogFar);
         IrisCompatibility.uniform1f(program, "fogged_DepthValid", depthValid);
         IrisCompatibility.sampler(program, "fogged_SceneDepth", depthTex, 0);
         IrisCompatibility.sampler(program, "fogged_Waterline", WaterlineMap.textureId(), 1);

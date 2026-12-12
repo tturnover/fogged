@@ -92,7 +92,7 @@ float fogged_occlusion(vec3 rel) {
 
 float fogged_planeVisibility(vec3 rel) {
     // Far rim and camera-height falloff, as fog_plane.fsh's `fade`.
-    float fade = 1.0 - smoothstep(fogged_Fade.x, fogged_Fade.y, max(length(rel.xz), abs(rel.y)));
+    float fade = fogged_rimFade(fogged_rimDist(rel), fogged_Fade);
 
     // Entity dissolve discs, as fog_plane.fsh's entity-hole loop.
     float hole = 0.0;
@@ -139,8 +139,8 @@ float fogged_vaporVisibility(vec3 rel) {
     float a = alpha * (0.6 + 0.4 * tex) * cov;
 
     float dist = length(rel);
-    a *= 1.0 - clamp((dist - fogged_VaporFog.x) / max(fogged_VaporFog.y - fogged_VaporFog.x, 1e-4), 0.0, 1.0);
-    a *= 1.0 - smoothstep(fogged_Fade.x, fogged_Fade.y, max(length(rel.xz), abs(rel.y)));
+    a *= 1.0 - fogged_linearFog(dist, fogged_VaporFog);
+    a *= fogged_rimFade(fogged_rimDist(rel), fogged_Fade);
     a *= fogged_occlusion(rel);
     return a;
 }

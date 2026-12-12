@@ -25,7 +25,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 
 import net.neoforged.api.distmarker.Dist;
@@ -224,14 +223,14 @@ public class FogPlaneRenderer {
     private static void rim(Minecraft mc, Camera camera, boolean below) {
         assert Config.planeColor().length >= 3 : "plane colour has no rgb";
         assert mc != null && camera != null : "a frame to measure";
-        float reach = visibleReach(mc, camera, below);
+        float reach = MurkFog.visibleReach(mc, camera, below);
         lastFogStart = RenderSystem.getShaderFogStart();
         lastFogEnd = RenderSystem.getShaderFogEnd();
         lastFogShape = RenderSystem.getShaderFogShape().getIndex();
         System.arraycopy(RenderSystem.getShaderFogColor(), 0, lastFogColor, 0, 4);
         if (below) {
             RIM[RIM_SIZE] = mc.options.getEffectiveRenderDistance() * 16.0F + 32.0F;
-            RIM[RIM_FADE_START] = reach * 0.8F;
+            RIM[RIM_FADE_START] = MurkFog.rimStart(reach);
             RIM[RIM_FADE_END] = reach;
         } else if (DistantHorizonsCompatibility.lodsThisFrame()) {
             // Vanilla's world ends about here, so the quad's only job past it is done, and it stops. Its
@@ -366,7 +365,7 @@ public class FogPlaneRenderer {
             RenderSystem.setShaderFogEnd(2.0e6F);
         } else if (below) {
             RenderSystem.setShaderFogStart(0.0F);
-            RenderSystem.setShaderFogEnd(Config.synced(Config.FOG_DISTANCE) * 0.15F);
+            RenderSystem.setShaderFogEnd(MurkFog.surfaceEnd());
             RenderSystem.setShaderFogColor(r, g, b, 1.0F); // plane colour, like the fog beneath it
         } else if (DistantHorizonsCompatibility.lodsThisFrame()) {
             // The far pass is unfogged where it meets the quad, DH's fog starting far beyond, so the
@@ -508,7 +507,7 @@ public class FogPlaneRenderer {
         float[] savedFogColor = RenderSystem.getShaderFogColor();
         if (below) {
             RenderSystem.setShaderFogStart(0.0F);
-            RenderSystem.setShaderFogEnd(Config.synced(Config.FOG_DISTANCE) * 0.15F);
+            RenderSystem.setShaderFogEnd(MurkFog.surfaceEnd());
             RenderSystem.setShaderFogColor(r, g, b, 1.0F);
         }
         Matrix4fStack mvStack = RenderSystem.getModelViewStack();
@@ -665,20 +664,6 @@ public class FogPlaneRenderer {
         IrisCompatibility.uniform1f(program, "fogged_DepthValid", depthValid);
         IrisCompatibility.sampler(program, "fogged_SceneDepth", SceneDepth.SCENE.depthTextureId(), 0);
         MurkFrame.bindToPack(program, ax, az, columns);
-    }
-
-    // How far the plane may reach on the camera's side: the murk fog's end below it, the render distance
-    // above it, and the scene fog's end in a fluid, where a plane past it showed as a hard sheet.
-    public static float visibleReach(Minecraft mc, Camera camera, boolean below) {
-        if (below && mc.level != null && !AirtightView.viewInMurk(mc.level, camera.getPosition())) {
-            below = false;
-        }
-        float reach = below ? Config.synced(Config.FOG_DISTANCE) : mc.options.getEffectiveRenderDistance() * 16.0F;
-        if (camera.getFluidInCamera() != FogType.NONE) {
-            reach = Math.min(reach, RenderSystem.getShaderFogEnd());
-        }
-        // The projection's far plane clips anything past it, so a fade beyond it would end as a hard ring.
-        return Math.min(reach, mc.gameRenderer.getDepthFar());
     }
 
     /** Last frame's lastBelow, for the debug HUD. */

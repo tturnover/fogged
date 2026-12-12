@@ -176,7 +176,7 @@ public final class DhFarPass {
         Matrix4f view = joml(param.dhModelViewMatrix, VIEW);
         Matrix4f proj = joml(param.dhProjectionMatrix, PROJ);
 
-        float reach = FogPlaneRenderer.visibleReach(mc, camera, false);
+        float reach = com.fogged.render.MurkFog.visibleReach(mc, camera, false);
         float inner = reach + HANDOFF_MARGIN;
         float outer = chunks * 16.0F;
         float lodStart = param.nearClipPlane + LOD_CLIP_PADDING - LOD_START_MARGIN;

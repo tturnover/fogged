@@ -32,7 +32,7 @@ public class FogModifier {
         }
         // Under the surface the murk owns the fog, distance and colour; composing let a shorter biome fog
         // paint the murk in its colour. Above it every other mod's fog is untouched.
-        float far = Config.synced(Config.FOG_DISTANCE);
+        float far = MurkFog.end();
         // The volumetric murk fogs the inside and leaves rooms and spheres clear, so the distances stay the
         // weather's or vanilla's (a storm's fog still shows through the plane's fade); only the colour goes
         // on.
@@ -40,7 +40,7 @@ public class FogModifier {
             return;
         }
         // Without it, a sealed room under the murk still looks it: its air is breathable, its fog stays.
-        event.setNearPlaneDistance(far * 0.25F);
+        event.setNearPlaneDistance(MurkFog.startFor(far));
         event.setFarPlaneDistance(far);
         // SPHERE, as the screen-space pass measures plain length; vanilla's CYLINDER reaches 1.41x further
         // looking down, so the two would disagree on the murk's shape.
@@ -74,13 +74,13 @@ public class FogModifier {
         if (mc.level == null || !cameraInMurk(mc.gameRenderer.getMainCamera())) {
             return;
         }
-        float murkEnd = Config.synced(Config.FOG_DISTANCE);
+        float murkEnd = MurkFog.end();
         float[] c = Config.planeColor();
         RenderSystem.setShaderFogColor(c[0], c[1], c[2], 1.0F);
         if (MurkComposite.volumeOwnsFog()) {
             return; // the distances are the weather's or vanilla's then; see onRenderFog
         }
-        RenderSystem.setShaderFogStart(murkEnd * 0.25F);
+        RenderSystem.setShaderFogStart(MurkFog.startFor(murkEnd));
         RenderSystem.setShaderFogEnd(murkEnd);
         RenderSystem.setShaderFogShape(FogShape.SPHERE); // as the event sets it; see there for why
     }

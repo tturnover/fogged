@@ -127,7 +127,7 @@ public final class FogDebugOverlay {
             return new Line("terrain fog: no terrain hook has run"
                     + (SodiumCompatibility.loaded() ? " (Sodium loaded)" : ""), BAD);
         }
-        float want = Config.synced(Config.FOG_DISTANCE);
+        float want = com.fogged.render.MurkFog.end();
         net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         boolean fogged = MurkField.foggedView(Minecraft.getInstance().level, camera.getPosition());
         // The volumetric murk fogs the inside itself, and FogModifier then leaves the distances to the

@@ -62,7 +62,7 @@ public final class MurkMotes {
             return; // the camera is on the dry side: the murk is a surface over there, not a place
         }
 
-        double range = Math.min(RANGE, Config.synced(Config.FOG_DISTANCE) * FOG_SHARE);
+        double range = Math.min(RANGE, MurkFog.end() * FOG_SHARE);
         if (range <= MIN_RANGE) {
             return;
         }

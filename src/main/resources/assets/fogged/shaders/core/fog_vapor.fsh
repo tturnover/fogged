@@ -98,6 +98,7 @@ in vec2 blockUV;
 uniform float DitherPixelSize; // screen pixels per dither cell (Config.ditherPixelSize), as the plane's
 #moj_import <fogged:fogged_dither.glsl>
 #moj_import <fogged:fogged_flow.glsl>
+#moj_import <fogged:fogged_murkfog.glsl>
 
 // A room sheet thinning to the walls of its room, as fog_plane.fsh's localEdgeDist rings a room's
 // surface with foam: how far the point f in its block is from its edges on the sides that meet a wall
@@ -213,14 +214,14 @@ void main() {
 
     // Dissolve into the world/murk fog so distant vapour blends away exactly like the plane under it.
     float fogDist = fog_distance(relPos, FogShape);
-    float fogA = 1.0 - clamp((fogDist - FogStart) / max(FogEnd - FogStart, 1e-4), 0.0, 1.0);
+    float fogA = 1.0 - fogged_linearFog(fogDist, vec2(FogStart, FogEnd));
     a *= fogA;
 
     // Fade the far rim by max(horizontal radius, vertical drop), matching the plane: full render-
     // distance radius at any height, but the whole layer fades once the camera climbs farther above
     // the surface than it can see, so it doesn't hang in the void after the world below fogs out.
-    float rimDist = LodActive > 0.5 ? length(relPos) : max(length(relPos.xz), abs(relPos.y));
-    a *= 1.0 - smoothstep(PlaneFadeStart, PlaneFadeEnd, rimDist);
+    float rimDist = LodActive > 0.5 ? length(relPos) : fogged_rimDist(relPos);
+    a *= fogged_rimFade(rimDist, vec2(PlaneFadeStart, PlaneFadeEnd));
     if (FarFadeIn.y > 0.0) {
         a *= smoothstep(FarFadeIn.x, FarFadeIn.y, length(relPos));
     }

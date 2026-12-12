@@ -170,7 +170,7 @@ public final class ClearWells {
     // The wells near enough to fade in and in view, into VISIBLE.
     private static void cull(Vec3 cam, Frustum frustum, double reach) {
         assert cam != null : "cull without a camera";
-        double fadeReach = Math.min(reach, FogPlaneRenderer.visibleReach(Minecraft.getInstance(),
+        double fadeReach = Math.min(reach, MurkFog.visibleReach(Minecraft.getInstance(),
                 Minecraft.getInstance().gameRenderer.getMainCamera(), cam.y < surface) + 16.0);
         for (Well w : ALL) {
             double ex = Math.max(0.0, Math.max(w.minX() - cam.x, cam.x - w.maxX() - 1.0));

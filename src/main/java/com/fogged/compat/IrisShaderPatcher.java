@@ -25,7 +25,7 @@ public final class IrisShaderPatcher {
     private static final String MARKER = "// fogged:iris";
     private static final Set<String> PROGRAMS = Set.of("textured_color", "basic_color");
     private static final Pattern MAIN = Pattern.compile("void\\s+main\\s*\\(\\s*(?:void)?\\s*\\)\\s*\\{");
-    private static final String[] INCLUDES = { "fogged_dither", "fogged_noise", "fogged_field", "fogged_iris" };
+    private static final String[] INCLUDES = { "fogged_dither", "fogged_noise", "fogged_field", "fogged_murkfog", "fogged_iris" };
     private static final String[] IRIS_UNIFORMS = {
             "uniform float viewWidth;", "uniform float viewHeight;",
             "uniform mat4 gbufferProjection;", "uniform mat4 gbufferProjectionInverse;",
