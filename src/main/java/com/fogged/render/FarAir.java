@@ -94,6 +94,8 @@ public final class FarAir {
 
     // Each box centred on the camera to its own cell, into want; true when one is an eighth of it off.
     private static boolean recentre(Vec3 cam, int[][] want) {
+        assert cam != null && want != null : "recentre without a camera";
+        assert want.length >= LEVELS : "a centre per level";
         boolean moved = false;
         for (int k = 0; k < LEVELS; k++) {
             int c = cell(k);
@@ -112,6 +114,8 @@ public final class FarAir {
 
     // A hash of what the boxes are built from, so an unchanged frame skips the rebuild.
     private static long signature(List<double[]> spheres, int from, LongOpenHashSet rooms, int[] fine) {
+        assert spheres != null && rooms != null && fine != null : "signature of nothing";
+        assert from >= 0 && from <= spheres.size() : "sphere start " + from;
         long sig = rooms.size() * 31L + RoomAir.version();
         for (int v : fine) {
             sig = sig * 31 + v;
@@ -158,6 +162,8 @@ public final class FarAir {
 
     // Box k's cells whose middle is inside a sphere.
     private static boolean markSpheres(NativeImage img, int k, List<double[]> spheres, int from) {
+        assert img != null && spheres != null : "mark without an image";
+        assert k >= 0 && k < LEVELS : "level " + k;
         int c = cell(k);
         int[] o = ORIGIN[k];
         boolean found = false;
@@ -184,6 +190,8 @@ public final class FarAir {
     }
 
     private static boolean mark(NativeImage img, int k, int ix, int iy, int iz) {
+        assert img != null : "mark without an image";
+        assert k >= 0 && k < LEVELS : "level " + k;
         MurkAirMask.setBit(img, (k * N + ix) * 2 + (iy >> 5), iz, iy & 31);
         int c = cell(k);
         int[] o = ORIGIN[k];
@@ -201,6 +209,8 @@ public final class FarAir {
      * air at all, in fours) and FarBoxMin / FarBoxMax (the box all its air lies in, camera-relative).
      */
     static void apply(ShaderInstance shader, Vec3 cam) {
+        assert shader != null && cam != null : "apply without a shader";
+        assert texture == null || texture.getPixels() != null : "texture lost its image";
         boolean on = any && texture != null;
         RenderSystem.setShaderTexture(11, on ? texture.getId() : 0);
         float[] buf = new float[LEVELS * 4];

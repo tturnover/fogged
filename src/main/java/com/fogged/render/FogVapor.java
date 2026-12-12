@@ -172,6 +172,7 @@ public final class FogVapor {
      * from the near mist at lodStart at the same scale, then hands over to a coarse one.
      */
     public static void drawFar(Minecraft mc, Vec3 cam, float lodStart, float outer) {
+        assert mc != null && cam != null : "far draw without a frame";
         if (Config.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
@@ -246,6 +247,7 @@ public final class FogVapor {
     // occlusion edge. Returns DepthValid: 0 makes the shader never occlude when occlusion is off or the
     // capture this frame failed (see SceneDepth), as FogPlaneRenderer gates its own.
     private static float beginState(Far far, SceneDepth depth) {
+        assert RenderSystem.isOnRenderThread() : "vapor state off the render thread";
         assert depth != null : "a depth snapshot is needed";
         RenderSystem.enableBlend();
         if (far != null) {
@@ -403,6 +405,8 @@ public final class FogVapor {
     // A ship's sides, per direction (north, east, south west) as cells: all of them, or only the feet of
     // steps (bit 512).
     private static it.unimi.dsi.fastutil.longs.LongOpenHashSet[] sideSets(ShipRooms.Ship ship, boolean feetOnly) {
+        assert ship != null : "sides of no ship";
+        assert ship.sides().size() % 5 == 0 : "sides come in fives";
         it.unimi.dsi.fastutil.longs.LongOpenHashSet[] sets = new it.unimi.dsi.fastutil.longs.LongOpenHashSet[4];
         for (int k = 0; k < 4; k++) {
             sets[k] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
@@ -573,6 +577,8 @@ public final class FogVapor {
     // its sides, from that far up the floor to that far over the open surface, where the open mist runs
     // that far in over the well to meet it (fog_vapor.fsh).
     private static void wellSheets(BufferBuilder bb, Vec3 cam, int sheets, double spacing, float va) {
+        assert bb != null && cam != null : "well sheets without a buffer";
+        assert sheets >= 0 && spacing > 0.0 : "sheets " + sheets + " spacing " + spacing;
         double surface = ClearWells.surface();
         org.joml.Vector3d w = new org.joml.Vector3d();
         double[] span = new double[2];
@@ -671,6 +677,7 @@ public final class FogVapor {
     // The columns round a well's sides, for where its standing sheets meet at the corners: open where a
     // well holds a floor, and the sides from its list, looked up by column and side.
     private static ShipRooms.SideCells wellCells(ClearWells.Well well) {
+        assert well != null : "cells of no well";
         if (wellCellsFor != well) {
             wellCellsFor = well;
             for (int k = 0; k < 4; k++) {

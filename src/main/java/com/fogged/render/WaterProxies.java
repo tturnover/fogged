@@ -91,6 +91,8 @@ public final class WaterProxies {
     // above is full; otherwise each corner averages the own height with the two edge neighbours and
     // the diagonal, weighting anything at 0.8 or above ten times, so a current ramps down smoothly.
     private static void fluidCorners(ClientLevel level, BlockPos pos, Fluid fluid, float[] out) {
+        assert level != null && pos != null && fluid != null : "corners of nothing";
+        assert out != null && out.length >= 4 : "four corners";
         float own = fluidHeight(level, pos, fluid);
         if (own >= 1.0F) {
             java.util.Arrays.fill(out, 1.0F);
@@ -155,6 +157,8 @@ public final class WaterProxies {
     // bilinear quad, as the liquid renderer draws it), sides up to the corners. Culling is off, so
     // winding is free.
     private static void box(BufferBuilder bb, float x0, float y0, float z0, float x1, float z1, float[] c) {
+        assert bb != null && c != null : "box without a buffer";
+        assert c.length >= 4 : "four corners";
         float nw = y0 + c[0];
         float sw = y0 + c[1];
         float se = y0 + c[2];

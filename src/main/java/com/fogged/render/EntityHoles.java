@@ -98,6 +98,7 @@ final class EntityHoles {
     // Take one disc into the buffer: a free slot while there is one, else the farthest disc held, and
     // only if this one is nearer than it. Returns the new count.
     private static int addHole(int count, double dx, double dz, double dSq, double radius, double vgap) {
+        assert count >= 0 && count <= MAX_ENTITY_HOLES : "hole count " + count;
         int slot;
         if (count < MAX_ENTITY_HOLES) {
             slot = count++;

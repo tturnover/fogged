@@ -160,6 +160,7 @@ public final class FoamSites {
     // How strongly each column blocks the surface, over the chunk and a one-block border: 1 where its
     // surface row is closed, the band's lesser weight where only a row near it is, each at its own surface.
     private static float[] closedColumns(Level level, int baseX, int baseZ, int surfaceRow, double surfaceY, double band) {
+        assert level != null : "columns without a level";
         float[] closed = new float[18 * 18];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int z = -1; z <= 16; z++) {

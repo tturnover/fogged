@@ -49,6 +49,7 @@ public final class RoomSurfaces {
 
     /** Every surface: the rooms', one per height, and one per pocket, brought up to date first. Render thread. */
     static List<Surface> surfaces(ClientLevel level) {
+        assert level == null || level.isClientSide() : "client surfaces asked on the server";
         if (level == null || !Config.dimensionEnabled(level)) {
             surfaces = List.of();
             builtLevel = null;
@@ -111,6 +112,8 @@ public final class RoomSurfaces {
     // Over each face (x, z, bits in threes, at layer y), the top of the unbroken column of air it is
     // the bottom of -- as far up as 16 blocks, more than any mist rises.
     static IntArrayList ceilings(IntArrayList faces, int y, it.unimi.dsi.fastutil.longs.LongSet air) {
+        assert faces != null && air != null : "ceilings of nothing";
+        assert faces.size() % 3 == 0 : "faces come in threes";
         IntArrayList out = new IntArrayList(faces.size() / 3);
         for (int f = 0; f < faces.size(); f += 3) {
             int x = faces.getInt(f), z = faces.getInt(f + 1);
@@ -174,6 +177,8 @@ public final class RoomSurfaces {
     }
 
     private static void addFace(IntArrayList out, LongOpenHashSet surface, long c) {
+        assert out != null && surface != null : "face into nothing";
+        assert surface.contains(c) : "face off the surface";
         int x = BlockPos.getX(c), y = BlockPos.getY(c), z = BlockPos.getZ(c);
         int bits = 0;
         for (int i = 0; i < NEIGHBOURS.length; i++) {

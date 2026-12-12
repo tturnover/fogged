@@ -132,6 +132,7 @@ public final class MurkSurfaces {
      * kept whole.
      */
     static int murkRuns(int x, int z, double lo, double hi, double[] out) {
+        assert out != null && out.length >= 2 : "runs need room for one";
         if (hi <= lo) {
             return 0;
         }
@@ -181,6 +182,8 @@ public final class MurkSurfaces {
      * surfaces over it is nearer. Not the ships' (see {@link #index}).
      */
     public static double at(double x, double z, double nearY, double open) {
+        assert Double.isFinite(x) && Double.isFinite(z) : "point off the map";
+        assert Double.isFinite(open) : "surface " + open;
         int bx = Mth.floor(x), bz = Mth.floor(z);
         int f = ClearWells.floorAt(bx, bz);
         double best = f != Integer.MIN_VALUE && f < open ? f + LIFT : open;
@@ -228,6 +231,8 @@ public final class MurkSurfaces {
      * surface under the cut.
      */
     public static double rainSurface(net.minecraft.world.level.Level level, int x, int z) {
+        assert level != null : "rain surface without a level";
+        assert level.isClientSide() : "client surfaces asked on the server";
         double open = MurkField.openSurface(level);
         double y = at(x + 0.5, z + 0.5, open, open);
         if (y == open && cutAt(level, x, z)) {

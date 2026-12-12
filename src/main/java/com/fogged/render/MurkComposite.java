@@ -51,6 +51,7 @@ public final class MurkComposite {
      */
     @SubscribeEvent
     static void onRenderLevelStage(RenderLevelStageEvent event) {
+        assert event != null : "no event";
         // Depth taken before the particles, which write depth and would punch clear holes; not under a
         // pack (wrong buffer), nor for the volume seen from inside, where motes must be fogged by their own distance.
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS
@@ -92,6 +93,8 @@ public final class MurkComposite {
     public static final GpuTimer gpu = new GpuTimer();
 
     private static void render(boolean pack) {
+        assert RenderSystem.isOnRenderThread() : "composite off the render thread";
+        assert Minecraft.getInstance().getMainRenderTarget() != null : "no main target";
         boolean hud = Config.DEBUG_HUD.getAsBoolean();
         long start = System.nanoTime();
         if (hud) {

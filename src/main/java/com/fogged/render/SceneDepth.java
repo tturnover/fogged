@@ -116,6 +116,8 @@ public final class SceneDepth {
     // Depth only into copy, every fragment, culling off (the quad is back-facing and terrain leaves culling
     // on); then back to whatever was bound, not main, so another renderer's target is kept.
     private void copyWithShader(ShaderInstance shader, int depthTex, int mw, int mh) {
+        assert shader != null && copy != null : "copy without a shader or target";
+        assert mw > 0 && mh > 0 : "main target " + mw + "x" + mh;
         copy.bindWrite(true);
         RenderSystem.colorMask(false, false, false, false);
         RenderSystem.depthMask(true);
@@ -139,6 +141,8 @@ public final class SceneDepth {
     }
 
     private void copyFixedFunction(int depthTex, int mw, int mh, boolean resized) {
+        assert copy != null : "copy without a target";
+        assert mw > 0 && mh > 0 : "main target " + mw + "x" + mh;
         // A pack rendering at a scaled resolution has a smaller depth than main; the shaders map
         // gl_FragCoord against the main size, so a copy of that would be read at the wrong scale.
         GlStateManager._bindTexture(depthTex);
@@ -166,6 +170,7 @@ public final class SceneDepth {
     // Binds this snapshot's target, depth-tested and colour off, so more depth can be laid in after the
     // capture (WaterProxies#draw); false with no usable snapshot. endOverlay puts back what was bound.
     public boolean beginOverlay() {
+        assert RenderSystem.isOnRenderThread() : "overlay off the render thread";
         if (!depthAvailable || copy == null) {
             return false;
         }

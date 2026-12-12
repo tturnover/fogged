@@ -58,6 +58,8 @@ public class FogShaders {
 
     @SubscribeEvent
     static void onRegisterShaders(RegisterShadersEvent event) throws Exception {
+        assert event != null : "no event";
+        assert event.getResourceProvider() != null : "no resources to load shaders from";
         event.registerShader(
                 new ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Fogged.MODID, "fog_plane"),

@@ -53,6 +53,7 @@ public final class MurkAirMask {
 
     /** Bring the rooms and spheres up to date for a camera at {@code cam}. Render thread. */
     static void update(ClientLevel level, Vec3 cam) {
+        assert cam != null : "update without a camera";
         sphereCount = 0;
         pocketCount = 0;
         if (level == null) {
@@ -147,6 +148,7 @@ public final class MurkAirMask {
     // The pockets whose line runs through a layer the mask marks as air, nearest first, for the shader
     // to put the murk back under their lines (fogged_underPocketLine).
     private static void updatePockets(Vec3 cam) {
+        assert cam != null : "pockets without a camera";
         int version = RoomAir.version();
         if (version != footprintsVersion) {
             footprintsVersion = version;
@@ -222,6 +224,7 @@ public final class MurkAirMask {
 
         @Override
         public void accept(Vec3 center, double radius) {
+            assert center != null && radius >= 0.0 : "sphere " + center + " radius " + radius;
             double d = center.distanceTo(cam) - radius;
             if (d > reach) {
                 return;
@@ -255,6 +258,8 @@ public final class MurkAirMask {
      * when it holds no air), SphereCount and Spheres (centre camera-relative, and radius, in fours).
      */
     static void apply(ShaderInstance shader, Vec3 cam) {
+        assert shader != null && cam != null : "apply without a shader";
+        assert texture == null || texture.getPixels() != null : "texture lost its image";
         boolean on = any && texture != null;
         RenderSystem.setShaderTexture(3, on ? texture.getId() : 0);
         shader.safeGetUniform("AirInfo").set((float) (originX - cam.x), (float) (originY - cam.y), (float) (originZ - cam.z),

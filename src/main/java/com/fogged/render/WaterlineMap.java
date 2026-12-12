@@ -253,6 +253,8 @@ public final class WaterlineMap {
     }
 
     private static void rowsAddGrown(int[] dstMin, int[] dstMax, int[] srcMin, int[] srcMax, int r, int n) {
+        assert dstMin.length >= n && dstMax.length >= n && srcMin.length >= n && srcMax.length >= n : "row arrays shorter than the map";
+        assert r >= 0 : "negative growth";
         for (int z = 0; z < n; z++) {
             int lo = Integer.MAX_VALUE;
             int hi = Integer.MIN_VALUE;
@@ -269,6 +271,8 @@ public final class WaterlineMap {
 
     // Move the ranges with the field contents they describe (see shiftField: new[x] = old[x + dx]).
     private static void rowsShift(int[] min, int[] max, int dx, int dz) {
+        assert min.length >= cells && max.length >= cells : "row arrays shorter than the map";
+        assert bandMin.length >= cells && bandMax.length >= cells : "scratch rows shorter than the map";
         System.arraycopy(min, 0, bandMin, 0, cells);
         System.arraycopy(max, 0, bandMax, 0, cells);
         rowsClear(min, max);
@@ -351,6 +355,8 @@ public final class WaterlineMap {
     private static int lastWellsVersion = Integer.MIN_VALUE;
 
     public static void update(Level level, Vec3 camPos, int surfaceRow, int mapBlocks, boolean wantFoamColor) {
+        assert level != null && camPos != null : "update without a level or camera";
+        assert mapBlocks > 0 : "map size " + mapBlocks;
         // The surface's own height, not its block row: the foam band is measured in half blocks.
         double surfaceY = MurkField.openSurface(level);
         int want = Mth.clamp(mapBlocks, MIN_SIZE, MAX_SIZE);
@@ -404,6 +410,8 @@ public final class WaterlineMap {
     // Shifts every field by the map's move, so walking needs no rescan; the strip that comes in reads as
     // far water until the next one, hidden by the foam's ease at the rim.
     private static void moveOrigin(int cx, int cz) {
+        assert cellsPerBlock >= 1 && cellsPerBlock <= 4 : "cells per block " + cellsPerBlock;
+        assert shown.length == cells * cells : "shown field is not the map's size";
         int dx = (cx - originX) * cellsPerBlock;
         int dz = (cz - originZ) * cellsPerBlock;
         shiftField(shown, dx, dz);
@@ -427,6 +435,8 @@ public final class WaterlineMap {
     // One tick of the rebuild (see Rescan): start one when due, scanning a stripe of the one in flight. A
     // moved surface or changed wells drop the one in flight, as it seeds the old heights.
     private static void stepRescan(Level level, long tick, int surfaceRow, double surfaceY, int cx, int cz) {
+        assert level != null : "rescan without a level";
+        assert Double.isFinite(surfaceY) : "surface " + surfaceY;
         boolean wellsMoved = MurkSurfaces.version() != lastWellsVersion;
         boolean moved = surfaceRow != lastSurfaceRow || wellsMoved;
         if (moved && rescan != null) {
@@ -455,6 +465,8 @@ public final class WaterlineMap {
     // This tick's work rows: all a seed or stamp can reach, plus where foam still shows (it may be
     // retreating); the ease narrows shownMin/Max to where foam is for the next tick.
     private static void workRegion() {
+        assert workMin.length >= cells && workMax.length >= cells : "work rows shorter than the map";
+        assert shownMin.length >= cells && seedMin.length >= cells : "rows shorter than the map";
         rowsClear(workMin, workMax);
         rowsAddGrown(workMin, workMax, shownMin, shownMax, 0);
         rowsAddGrown(workMin, workMax, seedMin, seedMax, reachCells());
@@ -475,6 +487,7 @@ public final class WaterlineMap {
     // Create / drop / invalidate the baked foam colour map. Returns true when it needs (re)filling this
     // frame: it was just created, or the colours and width it was baked with have since changed.
     private static boolean syncFoamColorTexture(boolean wanted) {
+        assert cells >= 0 : "negative map size";
         if (!wanted) {
             if (foamColorTexture != null) {
                 foamColorTexture.close();
@@ -496,6 +509,8 @@ public final class WaterlineMap {
     }
 
     private static int foamSignature() {
+        assert Config.planeColor().length >= 3 : "plane colour has no rgb";
+        assert Config.foamColor().length >= 3 : "foam colour has no rgb";
         float[] plane = Config.planeColor();
         float[] foam = Config.foamColor();
         int h = Float.floatToIntBits((float) (double) Config.FOAM_WIDTH.get());
@@ -693,6 +708,7 @@ public final class WaterlineMap {
     // open crosses the surface like a block does, where a pool's water only meets more water or the
     // shore that already rings it. Checked against the four horizontal neighbours at the surface row.
     private static boolean standingWaterCrossing(Level level, BlockPos.MutableBlockPos pos, BlockState state) {
+        assert level != null && pos != null : "crossing check without a level or position";
         var fluid = state.getFluidState();
         if (fluid.isEmpty() || !fluid.isSource()) {
             return false;
@@ -742,6 +758,8 @@ public final class WaterlineMap {
      * Restoring the block field un-stamps what moved off exactly, so only new stamps are relaxed back in.
      */
     private static boolean restampDynamic(Level level, int surfaceRow, double surfaceY, double band) {
+        assert level != null : "restamp without a level";
+        assert band >= 0.0 && Double.isFinite(surfaceY) : "band " + band + " surface " + surfaceY;
         double low = MurkSurfaces.lowestNear(originX + size * 0.5, originZ + size * 0.5, size * 0.5, surfaceY);
         AABB area = new AABB(originX, Math.min(surfaceRow, Mth.floor(low)) - 2.0, originZ, originX + size, surfaceRow + 2.0,
                 originZ + size);
@@ -783,6 +801,8 @@ public final class WaterlineMap {
     // Each crossing entity's box, seeded at its gap from the surface: straddling it into the crossings
     // (rings and dissolves), merely near it into the band field (rings only).
     private static void stampEntities(java.util.List<Entity> crossing, double surfaceY, double band, float foamWidth) {
+        assert crossing != null : "no crossing list";
+        assert band >= 0.0 && foamWidth >= 0.0F : "band " + band + " foam " + foamWidth;
         final int C = cellsPerBlock;
         for (Entity e : crossing) {
             AABB b = e.getBoundingBox();
@@ -803,6 +823,7 @@ public final class WaterlineMap {
     // A seed reaches only MAX_DIST blocks, so relaxing that far round each stamp is its whole effect,
     // where re-running the transform over the map would cost cells^2 a tick.
     private static void relaxStamps() {
+        assert target.length == cells * cells && targetN.length == cells * cells : "stamp fields are not the map's size";
         if (stampOverflow) {
             chamferDistance(target);
             chamferDistance(targetN);
@@ -857,6 +878,7 @@ public final class WaterlineMap {
 
         @Override
         public void endShip() {
+            assert box[0] <= box[2] + 1 && box[1] <= box[3] + 1 : "ship box turned inside out";
             // The hole its rooms hold open in the murk is part of what it clears.
             for (int cz = box[1]; cz <= box[3]; cz++) {
                 for (int cx = box[0]; cx <= box[2]; cx++) {
@@ -885,6 +907,7 @@ public final class WaterlineMap {
 
         @Override
         public void stamp(int cellX, int cellZ, float weight) {
+            assert weight >= 0.0F : "negative stamp weight";
             if (MurkSurfaces.shipRoomOver(originX + Math.floorDiv(cellX, cellsPerBlock), originZ + Math.floorDiv(cellZ, cellsPerBlock))) {
                 return; // its room's air meets the murk here, not its hull (MurkSurfaces)
             }
@@ -945,6 +968,8 @@ public final class WaterlineMap {
     // than a crossing's, and a block sitting under the surface must not rub out the ring of the one
     // standing through it in the same column.
     private static void fillCellsMin(float[] field, int x0, int z0, int x1, int z1, float value) {
+        assert field.length == cells * cells : "field is not the map's size";
+        assert !Float.isNaN(value) : "NaN fill";
         x0 = Math.max(0, x0);
         z0 = Math.max(0, z0);
         x1 = Math.min(cells - 1, x1);
@@ -976,6 +1001,7 @@ public final class WaterlineMap {
      * that is already valid: neighbours outside are read, never written.
      */
     private static void chamferRegion(float[] field, int bx0, int bz0, int bx1, int bz1) {
+        assert field.length == cells * cells : "field is not the map's size";
         final int x0 = Math.max(0, bx0);
         final int z0 = Math.max(0, bz0);
         final int x1 = Math.min(cells - 1, bx1);
@@ -1027,6 +1053,8 @@ public final class WaterlineMap {
     // chamferRegion over a range per row (see chamferAround), a field of n x n cells. The same two
     // passes and the same mask.
     private static void chamferRows(float[] field, int[] minX, int[] maxX, int cells) {
+        assert field.length >= cells * cells : "field is not the map's size";
+        assert minX.length >= cells && maxX.length >= cells : "row arrays shorter than the map";
         final float d1 = 1.0F;
         final float d2 = DIAGONAL_STEP;
         final float d3 = KNIGHT_STEP;
@@ -1065,6 +1093,8 @@ public final class WaterlineMap {
     // Eases shown toward target over the work rows: land cells seed foam at once, foam fades back, and
     // growth advances as a wavefront from the contact edge; widens shownMin/Max to where foam remains.
     private static boolean ease(float[] field, float[] show, float stepCells, float[] blocksOnly) {
+        assert field.length == show.length : "field and shown differ in size";
+        assert stepCells >= 0.0F : "negative ease step";
         final float maxCells = MAX_DIST * cellsPerBlock;
         boolean changed = easeBack(field, show, stepCells, blocksOnly, maxCells);
         // The front's moves are the distance transform's own (diagonal, knight), so it grows in the shape
@@ -1113,6 +1143,8 @@ public final class WaterlineMap {
 
     // Seeds the contact and fades retreating foam toward far water; returns whether any cell changed.
     private static boolean easeBack(float[] field, float[] show, float stepCells, float[] blocksOnly, float maxCells) {
+        assert field.length == show.length && field.length == cells * cells : "fields are not the map's size";
+        assert maxCells > 0.0F : "max distance " + maxCells;
         boolean changed = false;
         for (int z = 0; z < cells; z++) {
             for (int x = workMin[z]; x <= workMax[z]; x++) {
@@ -1141,6 +1173,8 @@ public final class WaterlineMap {
 
     // How foamed a cell may grow this tick: its nearest neighbour in scratch, plus the front's step.
     private static float allowed(int i, int x, int z, float stepCells, float diagonalStep, float knightStep) {
+        assert i == z * cells + x : "cell index off its x, z";
+        assert x >= 0 && x < cells && z >= 0 && z < cells : "cell off the map";
         boolean west = x > 0;
         boolean east = x < cells - 1;
         boolean north = z > 0;
@@ -1171,6 +1205,8 @@ public final class WaterlineMap {
 
     // Translate a shown field by (dx, dz) cells when the map re-centres; exposed cells become far water.
     private static void shiftField(float[] show, int dx, int dz) {
+        assert show.length == cells * cells : "field is not the map's size";
+        assert Math.abs(dx) <= Integer.MAX_VALUE / 2 && Math.abs(dz) <= Integer.MAX_VALUE / 2 : "shift overflows";
         final float maxCells = MAX_DIST * cellsPerBlock;
         for (int z = 0; z < cells; z++) {
             int sz = z + dz;
@@ -1187,6 +1223,8 @@ public final class WaterlineMap {
     // Refill the texture's pixels from the fields -- the work rows only when `partial`, the rest being
     // unchanged since the last refill, else all of them -- and upload.
     private static void upload(boolean partial) {
+        assert texture != null : "upload with no texture";
+        assert shown.length == cells * cells : "shown field is not the map's size";
         final float maxCells = MAX_DIST * cellsPerBlock;
         NativeImage img = texture.getPixels();
         NativeImage foamImg = foamColorTexture == null ? null : foamColorTexture.getPixels();
@@ -1275,6 +1313,8 @@ public final class WaterlineMap {
 
     // (Re)allocates the fields and the texture for a new block size or cell resolution.
     private static void rebuild(int newSize, int newCellsPerBlock) {
+        assert newSize >= MIN_SIZE && newSize <= MAX_SIZE : "map size " + newSize;
+        assert newCellsPerBlock >= 1 && newCellsPerBlock <= 4 : "cells per block " + newCellsPerBlock;
         size = newSize;
         cellsPerBlock = newCellsPerBlock;
         rescan = null; // a rebuild in flight is at the old size; the worker's copy is dropped by generation
@@ -1290,6 +1330,8 @@ public final class WaterlineMap {
 
     // Every field at the current size, all far water: no foam, so it eases in.
     private static void allocateFields() {
+        assert size > 0 && cellsPerBlock > 0 : "fields for an empty map";
+        assert (long) size * cellsPerBlock * size * cellsPerBlock < Integer.MAX_VALUE : "map too large for one array";
         final float maxCells = MAX_DIST * cellsPerBlock;
         cells = size * cellsPerBlock;
         target = new float[cells * cells];
@@ -1332,6 +1374,7 @@ public final class WaterlineMap {
 
     // The map's texture, all far water, linear-filtered and clamped so the border does not wrap.
     private static void newTexture() {
+        assert cells > 0 : "texture for an empty map";
         if (texture != null) {
             texture.close();
         }
@@ -1361,6 +1404,8 @@ public final class WaterlineMap {
      * '+' band) by a fresh probe, so the field can be checked against the hull cell by cell.
      */
     public static java.util.List<String> dump(Level level, double wx, double wz, int halfBlocks) {
+        assert level != null : "dump without a level";
+        assert halfBlocks >= 0 : "negative dump radius";
         java.util.List<String> out = new java.util.ArrayList<>();
         if (cells == 0) {
             out.add("no map");

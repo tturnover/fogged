@@ -80,6 +80,8 @@ public final class ClearWells {
      * (null: none culled). Render thread, once a frame.
      */
     static void update(ClientLevel level, Vec3 cam, Frustum frustum) {
+        assert cam != null : "update without a camera";
+        assert Double.isFinite(cam.x) && Double.isFinite(cam.z) : "camera off the map";
         VISIBLE.clear();
         if (level == null || !Config.dimensionEnabled(level)) {
             ALL.clear();
@@ -98,6 +100,7 @@ public final class ClearWells {
 
     // The groups only change with the zones, the surface, or the camera crossing a chunk; else once a second.
     private static boolean needsRegroup(ClientLevel level, Vec3 cam, double reach) {
+        assert level != null && cam != null : "regroup check without a level or camera";
         long time = level.getGameTime();
         int cx = Mth.floor(cam.x) >> 4, cz = Mth.floor(cam.z) >> 4;
         int zones = MurkZones.version(level);
@@ -166,6 +169,7 @@ public final class ClearWells {
 
     // The wells near enough to fade in and in view, into VISIBLE.
     private static void cull(Vec3 cam, Frustum frustum, double reach) {
+        assert cam != null : "cull without a camera";
         double fadeReach = Math.min(reach, FogPlaneRenderer.visibleReach(Minecraft.getInstance(),
                 Minecraft.getInstance().gameRenderer.getMainCamera(), cam.y < surface) + 16.0);
         for (Well w : ALL) {
@@ -230,6 +234,8 @@ public final class ClearWells {
 
     // The wells that overlap or touch, run together: each list one group.
     private static List<List<Raw>> cluster(List<Raw> raw) {
+        assert raw != null : "no zones to cluster";
+        assert raw.size() < 1 << 20 : "zone count " + raw.size();
         int n = raw.size();
         int[] parent = new int[n];
         for (int i = 0; i < n; i++) {
@@ -263,6 +269,7 @@ public final class ClearWells {
     private static final int[][] AROUND = { {0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1} };
 
     private static Group group(List<Raw> members) {
+        assert members != null && !members.isEmpty() : "a group needs a member";
         members.sort(java.util.Comparator.comparingInt((Raw r) -> r.shape().minX()).thenComparingInt(r -> r.shape().minZ())
                 .thenComparingInt(r -> r.shape().hashCode()).thenComparingInt(Raw::floor));
         long key = 17;
@@ -315,6 +322,8 @@ public final class ClearWells {
 
     // One floor a column, the deepest of the wells over it; box gets minX, minZ, maxX, maxZ and the lowest floor.
     private static Long2IntOpenHashMap deepestFloors(List<Raw> members, int[] box) {
+        assert members != null && !members.isEmpty() : "floors of no zones";
+        assert box != null && box.length >= 4 : "box needs four sides";
         Long2IntOpenHashMap floors = new Long2IntOpenHashMap();
         floors.defaultReturnValue(NONE);
         for (Raw w : members) {
@@ -340,6 +349,8 @@ public final class ClearWells {
     // How far floor f runs on from (x, z) each way, up to RIM, into ahead (-1 where it drops to a deeper
     // floor); true when it runs RIM every way, a middle cell with no rim.
     private static boolean reach(Long2IntOpenHashMap floors, int x, int z, int f, int[] ahead) {
+        assert floors != null && ahead != null : "reach without floors";
+        assert ahead.length >= 4 : "ahead holds four sides";
         boolean middle = true;
         for (int d = 0; d < 4; d++) {
             int k = 0;
@@ -361,6 +372,8 @@ public final class ClearWells {
     // A rim cell of floor f into its piece: its sides where a wall rises (every edge is rung with foam,
     // as the open surface is at a block or a well's rim), then the cell with its reach and edge bits.
     private static void rimCell(IntArrayList[] out, Long2IntOpenHashMap floors, int x, int z, int f, int[] ahead) {
+        assert out != null && floors != null : "rim without floors";
+        assert ahead != null && ahead.length >= 4 : "ahead holds four sides";
         int bits = 0;
         for (int i = 0; i < AROUND.length; i++) {
             if (floors.get(BlockPos.asLong(x + AROUND[i][0], 0, z + AROUND[i][1])) != f) {

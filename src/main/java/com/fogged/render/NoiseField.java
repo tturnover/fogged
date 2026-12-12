@@ -123,6 +123,8 @@ public final class NoiseField {
     // Draws the noise into the texture, anchor-relative as the readers' worldXZ is
     // (FogPlaneRenderer.NOISE_ANCHOR), and puts back the framebuffer that was bound.
     private static void bake(Minecraft mc, ShaderInstance shader, Vec3 cam) {
+        assert mc != null && shader != null && cam != null : "bake without a frame";
+        assert FogPlaneRenderer.NOISE_ANCHOR > 0.0 : "anchor tile";
         double ax = Math.rint(cam.x / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         double az = Math.rint(cam.z / FogPlaneRenderer.NOISE_ANCHOR) * FogPlaneRenderer.NOISE_ANCHOR;
         int previousFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);

@@ -59,6 +59,7 @@ public final class RoomAir {
     }
 
     private static void refresh() {
+        assert com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread() : "room air refreshed off the render thread";
         AirtightSync.ClientRoom room = AirtightSync.clientRoom();
         List<AirtightSync.ClientPocket> pockets = AirtightSync.nearbyPockets();
         if (room == lastRoom && pockets == lastPockets) {

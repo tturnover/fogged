@@ -111,6 +111,7 @@ public class FogPlaneRenderer {
      */
     @SubscribeEvent
     static void onRenderLevelStage(RenderLevelStageEvent event) {
+        assert event != null : "no event";
         Minecraft mc = Minecraft.getInstance();
         if (!drawsThisStage(mc, event)) {
             return;
@@ -221,6 +222,7 @@ public class FogPlaneRenderer {
      * on the dry side only past the last terrain and the fog's end, and inside the far plane, which would cut it.
      */
     private static void rim(Minecraft mc, Camera camera, boolean below) {
+        assert Config.planeColor().length >= 3 : "plane colour has no rgb";
         assert mc != null && camera != null : "a frame to measure";
         float reach = visibleReach(mc, camera, below);
         lastFogStart = RenderSystem.getShaderFogStart();
@@ -355,6 +357,8 @@ public class FogPlaneRenderer {
      * dissolves into whatever the world fades to instead of cutting a hard edge at the chunk border.
      */
     private static void planeFog(boolean below, float r, float g, float b) {
+        assert r >= 0.0F && g >= 0.0F && b >= 0.0F : "negative fog colour";
+        assert r <= 1.0F && g <= 1.0F && b <= 1.0F : "fog colour over one";
         if (below && MurkComposite.volumeOwnsFog()) {
             // The volumetric murk fogs the surface over the camera by the murk in front of it, as it
             // does everything else (murk_composite.fsh): a fog of its own here would be a second one.
@@ -411,6 +415,7 @@ public class FogPlaneRenderer {
 
     // The surface past where LODs begin, opaque and depth-written into DH's buffers so DH fogs it as terrain.
     public static void drawFar(Minecraft mc, Vec3 cam, float inner, float outer) {
+        assert mc != null && cam != null : "far draw without a frame";
         ShaderInstance shader = FogShaders.fogPlane();
         if (shader == null) {
             return;
@@ -569,6 +574,8 @@ public class FogPlaneRenderer {
      * One quad, not a 3x3 patch: packs that derive normals from UV derivatives drew the patch's seams.
      */
     private static com.mojang.blaze3d.vertex.MeshData packPlane(Vec3 cam, float relY, float s) {
+        assert cam != null : "plane without a camera";
+        assert s > 0.0F : "plane half-size " + s;
         float mapSize = Math.max(1.0F, (float) WaterlineMap.size());
         float mx0 = (float) (WaterlineMap.originX() - cam.x);
         float mz0 = (float) (WaterlineMap.originZ() - cam.z);
@@ -587,6 +594,8 @@ public class FogPlaneRenderer {
     // The murk's surface at sealed rooms' air lines (see RoomSurfaces): bare plane colour here, without
     // the foam the core path rings them with.
     private static void drawPackRooms(Minecraft mc, PackPass pass) {
+        assert mc != null && pass != null : "rooms without a pass";
+        assert pass.cam != null : "pass without a camera";
         boolean softEdges = Config.PLANE_SOFT_OCCLUSION.getAsBoolean();
         Vec3 cam = pass.cam;
         for (RoomSurfaces.Surface surface : RoomSurfaces.surfaces(mc.level)) {
@@ -632,6 +641,8 @@ public class FogPlaneRenderer {
     // leaves out where sealed rooms' air runs up through the surface (MurkColumns); a room's own air
     // line is drawn without it.
     private static void packUniforms(int program, PackPass pass, boolean below, int holes, boolean columns) {
+        assert pass != null && pass.cam != null : "uniforms without a pass";
+        assert holes >= 0 : "negative hole count";
         Vec3 cam = pass.cam;
         double ax = pass.ax;
         double az = pass.az;

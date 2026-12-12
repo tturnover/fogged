@@ -139,6 +139,8 @@ public final class ShipPeel {
     // Where each line of sight goes into the rooms (faces toward the camera, from the eye on when inside
     // one) and comes out (faces away), into close and far; puts back the framebuffer that was bound.
     private static void drawDepths(List<Mesh> meshes, List<Matrix4f> poses, Matrix4f projection, boolean cameraInside) {
+        assert meshes.size() == poses.size() : "a pose per mesh";
+        assert projection != null : "no projection";
         int bound = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         var main = Minecraft.getInstance().getMainRenderTarget();
         ensureTargets(main.width, main.height);
@@ -195,6 +197,8 @@ public final class ShipPeel {
 
     // The ship rooms near the local player: every one the server has told of, and the one they stand in.
     private static List<AirtightSync.ClientRoom> rooms() {
+        assert ROOMS.size() <= MAX_MESHES : "room list overflowed";
+        assert AirtightSync.nearbyShips() != null : "no nearby rooms list";
         List<AirtightSync.ClientRoom> out = ROOMS;
         out.clear();
         AirtightSync.ClientRoom own = AirtightSync.clientRoom();

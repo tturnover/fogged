@@ -105,6 +105,7 @@ public final class MurkColumns {
 
     // Cut the column x, z down depth blocks from the top, keeping the deeper of two cuts.
     private static void cut(NativeImage img, int x, int z, int depth) {
+        assert img != null : "cut without an image";
         int tx = x - originX, tz = z - originZ;
         if (depth <= 0 || tx < 0 || tz < 0 || tx >= size || tz >= size) {
             return;
@@ -123,6 +124,7 @@ public final class MurkColumns {
 
     // Blue on the uncut columns within REACH of a cut one, from the cut columns on an edge only.
     private static void ring(NativeImage img) {
+        assert img != null : "ring without an image";
         for (int z = 0; z < size; z++) {
             for (int x = 0; x < size; x++) {
                 if (!isCut(img, x, z) || isCut(img, x + 1, z) && isCut(img, x - 1, z) && isCut(img, x, z + 1) && isCut(img, x, z - 1)) {
@@ -150,6 +152,8 @@ public final class MurkColumns {
      * layer's top) and, for the murk pass, ColumnBoxMin / ColumnBoxMax, the box every cut column lies in.
      */
     public static void bind(ShaderInstance shader, double offX, double offY, double offZ) {
+        assert shader != null : "bind without a shader";
+        assert texture == null || texture.getPixels() != null : "texture lost its image";
         boolean live = any && texture != null;
         RenderSystem.setShaderTexture(10, live ? texture.getId() : 0);
         shader.safeGetUniform("ColumnInfo").set((float) (originX - offX), (float) (originZ - offZ),

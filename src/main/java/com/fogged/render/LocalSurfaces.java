@@ -280,6 +280,8 @@ final class LocalSurfaces {
     // One well's surface, as a ship room's is drawn: its rim a block at a time with foam bits, its middle in
     // runs along X, and each side one quad up to the open surface so its flow runs the whole height.
     static void wellSurface(BufferBuilder bb, ClearWells.Well well, Vec3 cam, double surface) {
+        assert bb != null && well != null && cam != null : "well surface without a buffer";
+        assert Double.isFinite(surface) : "surface " + surface;
         float fy = (float) (well.floor() + MurkSurfaces.LIFT - cam.y); // off the block face (MurkSurfaces)
         if (well.floor() > cam.y - 4096.0) { // a well with no floor has none to draw
             it.unimi.dsi.fastutil.ints.IntArrayList rim = well.rim();

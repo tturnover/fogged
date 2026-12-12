@@ -75,6 +75,7 @@ public final class ShipRooms {
 
     /** Bring the rooms, their texture and this frame's matrices up to date. Render thread. */
     static void update(ClientLevel level, Vec3 cam, float partial) {
+        assert cam != null : "update without a camera";
         count = 0;
         if (!SABLE || level == null || !Config.dimensionEnabled(level)) {
             ships = List.of();
@@ -122,6 +123,8 @@ public final class ShipRooms {
     // The nearest MAX ships by the camera's distance to one of their cells, nearest first (ties in list
     // order), into NEAR: these get the squares.
     private static List<Ship> nearest(net.minecraft.world.level.Level level, Vec3 cam, float partial) {
+        assert level != null && cam != null : "nearest without a level or camera";
+        assert ships != null : "no ships";
         int n = ships.size();
         if (dist.length < n) {
             dist = new double[Math.max(n, dist.length * 2)]; // grows to the most ships seen, then reused
@@ -149,6 +152,8 @@ public final class ShipRooms {
 
     // The box of a room's cells in its plot: x0 y0 z0 x1 y1 z1, the max ends exclusive.
     private static int[] bounds(LongOpenHashSet cells) {
+        assert cells != null : "bounds of nothing";
+        assert !cells.isEmpty() : "bounds of an empty room";
         int[] b = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
                 Integer.MIN_VALUE };
         for (LongIterator it = cells.iterator(); it.hasNext();) {
@@ -165,6 +170,8 @@ public final class ShipRooms {
 
     // The world box around a room's cells as its ship stands now, camera-relative, into BOXES at `at`.
     private static void box(Ship s, Matrix4d toWorld, Vec3 cam, int at) {
+        assert s != null && cam != null : "box without a ship";
+        assert at >= 0 && at + 3 <= BOXES.length : "box slot " + at;
         if (toWorld == null) {
             java.util.Arrays.fill(BOXES, at, at + 3, 1.0F);
             java.util.Arrays.fill(BOXES, at + 3, at + 6, 0.0F);
@@ -188,6 +195,7 @@ public final class ShipRooms {
     }
 
     private static void rebuild(ClientLevel level, List<AirtightSync.ClientRoom> nearby, AirtightSync.ClientRoom room) {
+        assert level != null && nearby != null && room != null : "rebuild without rooms";
         List<AirtightSync.ClientRoom> all = new ArrayList<>(nearby);
         if (room.plot() && !room.cells().isEmpty()
                 && !hasAnchor(all, room.anchor())) {
@@ -319,6 +327,7 @@ public final class ShipRooms {
     // The faces of a ship room's air line: the bottom of a block of air with open murk under it, "under"
     // being the plot's own down. As RoomSurfaces does in the world.
     private static IntArrayList faces(ClientLevel level, LongOpenHashSet air, AirFill.Others others) {
+        assert level != null && air != null : "faces without air";
         IntArrayList out = new IntArrayList();
         LongOpenHashSet surface = new LongOpenHashSet();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -362,6 +371,7 @@ public final class ShipRooms {
     // the side, has no side next to it (bit 8 the left end, bit 2 the right, as localEdgeDist reads
     // them), for the foam.
     private static IntArrayList sides(ClientLevel level, LongOpenHashSet air, AirFill.Others others) {
+        assert level != null && air != null : "sides without air";
         IntArrayList out = new IntArrayList();
         LongOpenHashSet[] open = new LongOpenHashSet[4];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -411,6 +421,8 @@ public final class ShipRooms {
     // surface, so no foam rings the step and the mist follows it. Face bits 8..11 run over a step's top,
     // 12..15 into its foot (N, E, S, W); side bit 8 has a face over its top, bit 9 at its foot.
     private static void steps(IntArrayList faces, IntArrayList sides) {
+        assert faces.size() % 4 == 0 : "faces come in fours";
+        assert sides.size() % 5 == 0 : "sides come in fives";
         it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap faceAt = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
         faceAt.defaultReturnValue(-1);
         for (int i = 0; i < faces.size(); i += 4) {
@@ -495,6 +507,8 @@ public final class ShipRooms {
 
     /** Those of a ship room's sides (in fives, from {@link #sides}) the murk is at this frame. */
     static IntArrayList submergedSides(IntArrayList sides, Matrix4d toWorld, double surfaceY, IntArrayList out) {
+        assert sides != null && toWorld != null && out != null : "submerged sides of nothing";
+        assert sides.size() % 5 == 0 : "sides come in fives";
         out.clear();
         Vector3d w = SUBMERGED_W;
         for (int i = 0; i < sides.size(); i += 5) {
@@ -514,6 +528,8 @@ public final class ShipRooms {
      * the murk has no surface in its air, whatever holes it has in its floor.
      */
     static IntArrayList submerged(IntArrayList faces, Matrix4d toWorld, double surfaceY, IntArrayList out) {
+        assert faces != null && toWorld != null && out != null : "submerged faces of nothing";
+        assert faces.size() % 4 == 0 : "faces come in fours";
         out.clear();
         Vector3d w = SUBMERGED_W;
         for (int i = 0; i < faces.size(); i += 4) {
