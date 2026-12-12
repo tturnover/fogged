@@ -21,17 +21,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The murk's multi-block conversions ({@link MurkSequenceRecipe}, and the '+' lines of
- * {@link Config#TRANSFORMS}), resolved against the registries and asked about one block at a time, the
- * way {@link FogScour} walks the world.
- *
- * <p>A pattern is found from any of its changing parts, not only from its first: the sweep reaches a
- * crop and the farmland under it in whichever order it reaches them, and either one has to be enough
- * to turn both. So every changing part is indexed by what may stand there, and a block that is one of
- * them is tried as that part -- in each facing, where the pattern rotates -- with the rest of the
- * pattern read around it. A match turns every part at once.
- *
- * <p>Built by {@link ScourRules} alongside its own rules, and gated by the same switch.
+ * The murk's multi-block conversions (MurkSequenceRecipe and '+' transform lines), asked about one block
+ * at a time as FogScour walks: every changing part is indexed, so the sweep finds a pattern from whichever
+ * part it reaches first, and a match turns every part at once.
  */
 public final class SequenceRules {
     private SequenceRules() {}
@@ -51,10 +43,7 @@ public final class SequenceRules {
         }
     }
 
-    /**
-     * One resolved part. Neither target set: a condition, left standing. {@code toBlock}: put in its
-     * place. {@code toItem}: the block breaks and drops one.
-     */
+    // One resolved part: with no target a condition left standing, else put toBlock in its place or break and drop toItem.
     private record Part(BlockPos offset, Matcher match, Block toBlock, Item toItem) {
         boolean changes() {
             return toBlock != null || toItem != null;
@@ -100,85 +89,90 @@ public final class SequenceRules {
         Map<Block, List<Hit>> blocks = new HashMap<>();
         List<TagHit> tags = new ArrayList<>();
         List<Shown> display = new ArrayList<>();
-
         for (MurkSequenceRecipe spec : specs) {
-            List<BlockPos> offsets = spec.offsets();
             List<Part> parts = new ArrayList<>();
             List<ShownPart> shownParts = new ArrayList<>();
             boolean usable = true;
             for (int i = 0; i < spec.pattern().size() && usable; i++) {
-                MurkSequenceRecipe.Part raw = spec.pattern().get(i);
-                List<Pattern> globs = new ArrayList<>();
-                List<TagKey<Block>> partTags = new ArrayList<>();
-                for (String from : raw.from()) {
-                    String id = from.trim();
-                    if (id.startsWith("#")) {
-                        TagKey<Block> tag = ScourRules.blockTag(id.substring(1));
-                        if (tag != null) {
-                            partTags.add(tag);
-                        }
-                    } else if (!id.isEmpty()) {
-                        globs.add(RuleEntries.idGlob(RuleEntries.withNamespace(id)));
-                    }
-                }
-                Set<Block> matched = ScourRules.matchingBlocks(globs);
-                if (matched.isEmpty() && partTags.isEmpty()) {
-                    // Nothing could ever stand in this part, so the pattern can never be whole -- most
-                    // likely a block from a mod that is not installed.
-                    Fogged.LOGGER.warn("Fogged: murk sequence {} has a part nothing matches ({}) -- skipped.",
-                            describe(spec), raw.from());
-                    usable = false;
-                    continue;
-                }
-                Block toBlock = null;
-                Item toItem = null;
-                Optional<String> to = raw.to().map(String::trim).filter(s -> !s.isEmpty());
-                if (to.isPresent()) {
-                    String id = RuleEntries.withNamespace(to.get());
-                    toBlock = ScourRules.block(id);
-                    toItem = toBlock == null ? ScourRules.item(id) : null;
-                    if (toBlock == null && toItem == null) {
-                        Fogged.LOGGER.warn("Fogged: murk sequence {} names an unknown target \"{}\" -- "
-                                + "skipped. (A mod that owns it may simply not be installed.)",
-                                describe(spec), to.get());
-                        usable = false;
-                        continue;
-                    }
-                }
-                parts.add(new Part(offsets.get(i), new Matcher(matched, List.copyOf(partTags)), toBlock, toItem));
-                shownParts.add(new ShownPart(offsets.get(i), List.copyOf(matched), List.copyOf(partTags),
-                        toItem != null ? toItem : toBlock != null ? toBlock.asItem() : null));
+                usable = resolvePart(spec, i, parts, shownParts);
             }
             if (!usable) {
                 continue;
             }
-
             // Only a pattern that reaches sideways has anywhere to turn: a column faces every way at once.
             boolean sideways = parts.stream().anyMatch(p -> p.offset().getX() != 0 || p.offset().getZ() != 0);
             Sequence sequence = new Sequence(List.copyOf(parts), spec.depth(), spec.rotate() && sideways ? 4 : 1);
-            for (int i = 0; i < parts.size(); i++) {
-                Part part = parts.get(i);
-                if (!part.changes()) {
-                    continue; // a condition is found from the parts that change, so it is not indexed
-                }
-                Hit hit = new Hit(sequence, i);
-                for (Block block : part.match().blocks()) {
-                    blocks.computeIfAbsent(block, b -> new ArrayList<>()).add(hit);
-                }
-                for (TagKey<Block> tag : part.match().tags()) {
-                    tags.add(new TagHit(tag, hit));
-                }
-            }
+            index(sequence, blocks, tags);
             if (!spec.silent()) {
                 display.add(new Shown(List.copyOf(shownParts), spec.depth(), sequence.facings() > 1));
             }
         }
-
         Map<Block, List<Hit>> frozen = new HashMap<>();
         blocks.forEach((block, hits) -> frozen.put(block, List.copyOf(hits)));
         byBlock = Map.copyOf(frozen);
         byTag = List.copyOf(tags);
         shown = List.copyOf(display);
+    }
+
+    // Part i of a sequence into parts and shownParts; false, logged, when nothing matches it or its target
+    // is unknown, most likely a block from a mod not installed, so the pattern can never be whole.
+    private static boolean resolvePart(MurkSequenceRecipe spec, int i, List<Part> parts, List<ShownPart> shownParts) {
+        MurkSequenceRecipe.Part raw = spec.pattern().get(i);
+        List<Pattern> globs = new ArrayList<>();
+        List<TagKey<Block>> partTags = new ArrayList<>();
+        for (String from : raw.from()) {
+            String id = from.trim();
+            if (id.startsWith("#")) {
+                TagKey<Block> tag = ScourRules.blockTag(id.substring(1));
+                if (tag != null) {
+                    partTags.add(tag);
+                }
+            } else if (!id.isEmpty()) {
+                globs.add(RuleEntries.idGlob(RuleEntries.withNamespace(id)));
+            }
+        }
+        Set<Block> matched = ScourRules.matchingBlocks(globs);
+        if (matched.isEmpty() && partTags.isEmpty()) {
+            Fogged.LOGGER.warn("Fogged: murk sequence {} has a part nothing matches ({}) -- skipped.",
+                    describe(spec), raw.from());
+            return false;
+        }
+        Block toBlock = null;
+        Item toItem = null;
+        Optional<String> to = raw.to().map(String::trim).filter(s -> !s.isEmpty());
+        if (to.isPresent()) {
+            String id = RuleEntries.withNamespace(to.get());
+            toBlock = ScourRules.block(id);
+            toItem = toBlock == null ? ScourRules.item(id) : null;
+            if (toBlock == null && toItem == null) {
+                Fogged.LOGGER.warn("Fogged: murk sequence {} names an unknown target \"{}\" -- "
+                        + "skipped. (A mod that owns it may simply not be installed.)", describe(spec), to.get());
+                return false;
+            }
+        }
+        BlockPos offset = spec.offsets().get(i);
+        parts.add(new Part(offset, new Matcher(matched, List.copyOf(partTags)), toBlock, toItem));
+        shownParts.add(new ShownPart(offset, List.copyOf(matched), List.copyOf(partTags),
+                toItem != null ? toItem : toBlock != null ? toBlock.asItem() : null));
+        return true;
+    }
+
+    // Indexes the sequence by the blocks and tags of its changing parts; a condition is found from those.
+    private static void index(Sequence sequence, Map<Block, List<Hit>> blocks, List<TagHit> tags) {
+        List<Part> parts = sequence.parts();
+        for (int i = 0; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            if (!part.changes()) {
+                continue;
+            }
+            Hit hit = new Hit(sequence, i);
+            for (Block block : part.match().blocks()) {
+                blocks.computeIfAbsent(block, b -> new ArrayList<>()).add(hit);
+            }
+            for (TagKey<Block> tag : part.match().tags()) {
+                tags.add(new TagHit(tag, hit));
+            }
+        }
     }
 
     private static String describe(MurkSequenceRecipe spec) {

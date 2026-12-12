@@ -42,22 +42,9 @@ import net.minecraft.world.level.material.Fluids;
 import com.fogged.registry.ModTags;
 
 /**
- * The configurable half of the under-fog scour: the blocks {@link Config#SCOURED_BLOCKS} says the murk
- * takes, and everything {@link Config#TRANSFORMS} says it turns into something else.
- *
- * <p>One list drives both halves of a transform. An entry's left side is resolved against the block
- * registry AND the item registry, so a line naming something that is both -- which most blocks are --
- * converts it wherever it is found: placed in the world by {@link FogScour}, or lying on the floor by
- * {@link ItemScour}. Its right side decides what happens to a placed block: a block replaces it in
- * place, an item breaks it and drops instead.
- *
- * <p>Transforms run before {@link FogScour}'s built-in rules, so an entry overrides what the murk
- * would otherwise do to that block rather than only adding to it.
- *
- * <p>Ids (with '*' wildcards) are matched against the registries once per config change -- the scour
- * walks every block in the band, so a regex per block would be the mod's hottest loop -- while tags
- * stay as tag keys and are tested per state: tag contents come from datapacks and can change without
- * the config changing.
+ * The configurable scour: blocks the murk takes ({@link Config#SCOURED_BLOCKS}) and transforms, one list
+ * driving placed blocks ({@link FogScour}) and dropped items ({@link ItemScour}) alike, ahead of FogScour's
+ * built-in rules. Ids are matched once per config change, tags per state, as datapacks can change them.
  */
 public final class ScourRules {
     private ScourRules() {}
@@ -83,11 +70,8 @@ public final class ScourRules {
     private static List<ItemTagRule> itemTagRules = List.of();
     private static List<Shown> shown = List.of();
 
-    /**
-     * What something turns into. Exactly one of {@code toBlock} and {@code toItem} says what a PLACED
-     * block does: a block is put in its place, an item means the block breaks and drops {@code toCount}
-     * of that item. {@code fromCount} and {@code toCount} are about stacks only.
-     */
+    // What something turns into: a placed block becomes toBlock, or breaks and drops toCount of toItem.
+    // The counts are about stacks only.
     private record Rule(int fromCount, Block toBlock, Item toItem, int toCount, int minDepth) {}
 
     private record TagRule(TagKey<Block> tag, Rule rule) {}
@@ -128,12 +112,8 @@ public final class ScourRules {
     }
 
     /**
-     * Apply the configured rules to one placed block, most specific first. Returns true when this block
-     * has been dealt with and the built-in scour should leave it alone.
-     *
-     * <p>Sequences come first of all: they name a block AND what stands around it, which is more
-     * specific than any rule for the block alone -- and the single rules would otherwise take the
-     * pattern apart one block at a time before it could be seen whole.
+     * Applies the configured rules to one placed block, sequences first (a block and what stands round it
+     * is most specific); true when the built-in scour should leave it alone.
      */
     public static boolean apply(Level level, BlockPos pos, BlockState state) {
         ensureRules();
@@ -236,14 +216,9 @@ public final class ScourRules {
     }
 
     /**
-     * The new state, wearing every property the old one had that it also has: a stair keeps its facing,
-     * shape and half, a slab which half it is, a door its hinge and whether it is open. Without this a
-     * transform snaps everything it touches to a default state, which for copper stairs and doors --
-     * the whole point of the copper defaults -- rearranges the build it is weathering.
-     *
-     * <p>Whether it is waterlogged is the one property taken from where it stands rather than from the
-     * old block, when the old block had no say: dead coral, say, is waterlogged by default, and a crop
-     * turned into it on dry farmland would otherwise come out standing in a block of water.
+     * The new state wearing every property it shares with the old, so a weathered stair or door keeps its
+     * facing and hinge. Waterlogged comes from where it stands when the old block had none, or a crop
+     * turned to dead coral would stand in water.
      */
     static BlockState carryOver(BlockState from, BlockState to) {
         BlockState out = to;
@@ -290,12 +265,8 @@ public final class ScourRules {
         return null;
     }
 
-    /**
-     * Blocks the scour is never allowed to take, whatever else says so: the mod's own
-     * {@code #fogged:scour_immune} tag. It beats the scoured list and, more to the point,
-     * {@code scourAllPlants}, which judges by what a block IS and so cannot otherwise be argued with
-     * one plant at a time. Transforms are left alone by it -- those name their target outright.
-     */
+    // Never scoured, whatever else says so: #fogged:scour_immune beats the scoured list and scourAllPlants.
+    // Transforms name their target outright, so they ignore it.
     public static boolean immune(BlockState state) {
         return state.is(ModTags.SCOUR_IMMUNE);
     }
@@ -409,104 +380,103 @@ public final class ScourRules {
         scouredBlocks = matchingBlocks(patterns);
     }
 
-    // One entry can feed four maps: it is looked up in both registries, and a '#' tag is registered as
-    // both a block tag and an item tag, since a tag id names a tag in each and the entry cannot say
-    // which was meant. Whichever exists is what ends up being used.
+    // The maps one rebuild fills, swapped in whole when it is done.
+    private static final class Built {
+        final Map<Block, Rule> blocks = new HashMap<>();
+        final List<TagRule> blockTags = new ArrayList<>();
+        final Map<Item, Rule> items = new HashMap<>();
+        final List<ItemTagRule> itemTags = new ArrayList<>();
+        final List<Shown> display = new ArrayList<>();
+        final List<MurkSequenceRecipe> sequences = new ArrayList<>();
+    }
+
     private static void rebuildTransforms(List<? extends String> raw) {
-        Map<Block, Rule> blocks = new HashMap<>();
-        List<TagRule> blockTags = new ArrayList<>();
-        Map<Item, Rule> items = new HashMap<>();
-        List<ItemTagRule> itemTags = new ArrayList<>();
-        List<Shown> display = new ArrayList<>();
-        List<MurkSequenceRecipe> sequences = new ArrayList<>();
-
+        Built b = new Built();
         for (String entry : raw) {
-            if (RuleEntries.isSequence(entry)) {
-                // A '+' line is a column of blocks, not one block: it goes to the sequences, which keep
-                // the config-first order this list is built in.
-                MurkSequenceRecipe sequence = RuleEntries.parseSequence(entry);
-                if (sequence == null) {
-                    Fogged.LOGGER.warn("Fogged: ignoring malformed transforms entry \"{}\" -- expected "
-                            + "\"a+b[+...]=x+y[+...] [@depth] [!silent]\", one target per block.", entry);
-                } else {
-                    sequences.add(sequence);
-                }
+            if (!RuleEntries.isSequence(entry)) {
+                addTransform(b, entry);
                 continue;
             }
-            RuleEntries.Transform parsed = RuleEntries.parseTransform(entry);
-            if (parsed == null) {
+            // A '+' line is a column of blocks: it goes to the sequences, in this list's config-first order.
+            MurkSequenceRecipe sequence = RuleEntries.parseSequence(entry);
+            if (sequence == null) {
                 Fogged.LOGGER.warn("Fogged: ignoring malformed transforms entry \"{}\" -- expected "
-                        + "\"[count] from=[count] to [@depth] [!silent]\".", entry);
-                continue;
-            }
-            Block toBlock = block(parsed.to());
-            Item toItem = item(parsed.to());
-            if (toBlock == null && toItem == null) {
-                Fogged.LOGGER.warn("Fogged: transforms entry \"{}\" names an unknown target \"{}\" -- "
-                        + "skipped. (A mod that owns it may simply not be installed.)", entry, parsed.to());
-                continue;
-            }
-            // A block target replaces a placed block; an item target breaks it and drops. Something
-            // that is both is treated as a block, which is what a player writing "stone" means.
-            Rule rule = new Rule(parsed.fromCount(), toBlock, toBlock == null ? toItem : null,
-                    parsed.toCount(), parsed.depth());
-            Item shownTo = toItem != null ? toItem : toBlock.asItem();
-
-            // Whether the rule touches PLACED blocks at all. A count above one is about stacks: you
-            // cannot take four of a block that is standing there, and you cannot put three in the one
-            // space it occupies. Rather than breaking the block to honour a count -- which is not what
-            // "turns into stone" means -- such an entry is left to the dropped stacks, and whatever is
-            // standing is passed on to the rules below. A count on an ITEM target is the exception: it
-            // says how many drop, and breaking is what that entry asks for in the first place.
-            boolean forPlaced = parsed.fromCount() == 1 && (toBlock == null || parsed.toCount() == 1);
-
-            // An entry may name several sources at once. They share one rule, and one JEI recipe: the
-            // input slot cycles through them, which is what a family of copper looks like anyway.
-            List<Item> fromItems = new ArrayList<>();
-            for (String from : parsed.from()) {
-                if (from.startsWith("#")) {
-                    String tagId = from.substring(1);
-                    TagKey<Block> blockTag = forPlaced ? blockTag(tagId) : null;
-                    if (blockTag != null) {
-                        blockTags.add(new TagRule(blockTag, rule));
-                    }
-                    TagKey<Item> itemTag = itemTag(tagId);
-                    if (itemTag != null) {
-                        itemTags.add(new ItemTagRule(itemTag, rule));
-                        if (!parsed.silent()) {
-                            // A tag is its own recipe: its contents are only known once a world is up.
-                            display.add(new Shown(List.of(), itemTag, parsed.fromCount(),
-                                    shownTo, parsed.toCount(), parsed.depth()));
-                        }
-                    }
-                    continue;
-                }
-                Pattern glob = RuleEntries.idGlob(from);
-                if (forPlaced) {
-                    for (Block block : matchingBlocks(List.of(glob))) {
-                        blocks.putIfAbsent(block, rule);
-                    }
-                }
-                for (Item item : matchingItems(glob)) {
-                    if (items.putIfAbsent(item, rule) == null) {
-                        fromItems.add(item);
-                    }
-                }
-            }
-            if (!parsed.silent() && !fromItems.isEmpty()) {
-                display.add(new Shown(List.copyOf(fromItems), null, parsed.fromCount(),
-                        shownTo, parsed.toCount(), parsed.depth()));
+                        + "\"a+b[+...]=x+y[+...] [@depth] [!silent]\", one target per block.", entry);
+            } else {
+                b.sequences.add(sequence);
             }
         }
+        blockRules = Map.copyOf(b.blocks);
+        blockTagRules = List.copyOf(b.blockTags);
+        itemRules = Map.copyOf(b.items);
+        itemTagRules = List.copyOf(b.itemTags);
+        shown = List.copyOf(b.display);
+        b.sequences.addAll(dataSequences);
+        SequenceRules.rebuild(b.sequences);
+    }
 
-        blockRules = Map.copyOf(blocks);
-        blockTagRules = List.copyOf(blockTags);
-        itemRules = Map.copyOf(items);
-        itemTagRules = List.copyOf(itemTags);
-        shown = List.copyOf(display);
+    // One transforms entry, its sources sharing one rule and one JEI recipe. A block target replaces a
+    // placed block, an item target breaks and drops it; a name that is both is a block, as "stone" means.
+    private static void addTransform(Built b, String entry) {
+        RuleEntries.Transform parsed = RuleEntries.parseTransform(entry);
+        if (parsed == null) {
+            Fogged.LOGGER.warn("Fogged: ignoring malformed transforms entry \"{}\" -- expected "
+                    + "\"[count] from=[count] to [@depth] [!silent]\".", entry);
+            return;
+        }
+        Block toBlock = block(parsed.to());
+        Item toItem = item(parsed.to());
+        if (toBlock == null && toItem == null) {
+            Fogged.LOGGER.warn("Fogged: transforms entry \"{}\" names an unknown target \"{}\" -- "
+                    + "skipped. (A mod that owns it may simply not be installed.)", entry, parsed.to());
+            return;
+        }
+        Rule rule = new Rule(parsed.fromCount(), toBlock, toBlock == null ? toItem : null,
+                parsed.toCount(), parsed.depth());
+        Item shownTo = toItem != null ? toItem : toBlock.asItem();
+        // Counts are about stacks (no taking four of a standing block), so such entries leave placed blocks
+        // to the rules below; a count on an item target says how many drop, and breaking is what it asks.
+        boolean forPlaced = parsed.fromCount() == 1 && (toBlock == null || parsed.toCount() == 1);
+        List<Item> fromItems = new ArrayList<>();
+        for (String from : parsed.from()) {
+            if (from.startsWith("#")) {
+                addTagSource(b, from.substring(1), rule, forPlaced, parsed, shownTo);
+                continue;
+            }
+            Pattern glob = RuleEntries.idGlob(from);
+            if (forPlaced) {
+                for (Block block : matchingBlocks(List.of(glob))) {
+                    b.blocks.putIfAbsent(block, rule);
+                }
+            }
+            for (Item item : matchingItems(glob)) {
+                if (b.items.putIfAbsent(item, rule) == null) {
+                    fromItems.add(item);
+                }
+            }
+        }
+        if (!parsed.silent() && !fromItems.isEmpty()) {
+            b.display.add(new Shown(List.copyOf(fromItems), null, parsed.fromCount(),
+                    shownTo, parsed.toCount(), parsed.depth()));
+        }
+    }
 
-        sequences.addAll(dataSequences);
-        SequenceRules.rebuild(sequences);
+    // A '#' source names a tag in both registries and cannot say which, so it is both; a tag is its own
+    // JEI recipe, as its contents are known only once a world is up.
+    private static void addTagSource(Built b, String tagId, Rule rule, boolean forPlaced, RuleEntries.Transform parsed,
+            Item shownTo) {
+        TagKey<Block> blockTag = forPlaced ? blockTag(tagId) : null;
+        if (blockTag != null) {
+            b.blockTags.add(new TagRule(blockTag, rule));
+        }
+        TagKey<Item> itemTag = itemTag(tagId);
+        if (itemTag == null) {
+            return;
+        }
+        b.itemTags.add(new ItemTagRule(itemTag, rule));
+        if (!parsed.silent()) {
+            b.display.add(new Shown(List.of(), itemTag, parsed.fromCount(), shownTo, parsed.toCount(), parsed.depth()));
+        }
     }
 
     // Every registered block whose id matches one of these patterns. One walk of the registry per
