@@ -358,13 +358,24 @@ public class FogPlaneRenderer {
     // The surface past where LODs begin, opaque and depth-written into DH's buffers so DH fogs it as terrain.
     public static void drawFar(Minecraft mc, Vec3 cam, float inner, float outer) {
         assert mc != null && cam != null : "far draw without a frame";
-        ShaderInstance shader = FogShaders.fogPlane();
-        if (shader == null) {
+        if (beginFar(mc, cam, inner, outer) == null) {
             return;
         }
-        double surfaceY = MurkField.openSurface(mc.level);
         float[] plane = Config.planeColor();
+        drawQuad(outer, (float) (MurkField.openSurface(mc.level) - cam.y), plane[0], plane[1], plane[2]);
+        endFar();
+    }
 
+    private static float savedFarFogStart;
+    private static float savedFarFogEnd;
+
+    /** The plane shader set up for DH's pass, or null without it; {@link #endFar} after drawing. */
+    static ShaderInstance beginFar(Minecraft mc, Vec3 cam, float inner, float outer) {
+        assert mc.level != null : "far draw without a level";
+        ShaderInstance shader = FogShaders.fogPlane();
+        if (shader == null) {
+            return null;
+        }
         RenderSystem.disableBlend();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
@@ -383,13 +394,16 @@ public class FogPlaneRenderer {
         shader.safeGetUniform("DitherPixelSize").set((float) DITHER_PIXEL_SIZE);
         shader.safeGetUniform("FarInner").set(inner);
 
-        float savedFogStart = RenderSystem.getShaderFogStart();
-        float savedFogEnd = RenderSystem.getShaderFogEnd();
+        savedFarFogStart = RenderSystem.getShaderFogStart();
+        savedFarFogEnd = RenderSystem.getShaderFogEnd();
         RenderSystem.setShaderFogStart(Float.MAX_VALUE / 2.0F); // DH's fog, not ours, and later
         RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
-        drawQuad(outer, (float) (surfaceY - cam.y), plane[0], plane[1], plane[2]);
-        RenderSystem.setShaderFogStart(savedFogStart);
-        RenderSystem.setShaderFogEnd(savedFogEnd);
+        return shader;
+    }
+
+    static void endFar() {
+        RenderSystem.setShaderFogStart(savedFarFogStart);
+        RenderSystem.setShaderFogEnd(savedFarFogEnd);
     }
 
     // One camera-centred quad at the surface height, opaque (see the note on config alpha above).

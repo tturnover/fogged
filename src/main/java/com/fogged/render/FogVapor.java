@@ -165,6 +165,7 @@ public final class FogVapor {
 
     static final Far FAR_FINE = new Far(false);
     static final Far FAR_COARSE = new Far(true);
+    static final Far FAR_WALLS = new Far(false); // the walls' own, from where LODs begin (FarWalls.sheets)
 
     // The far copy's noise and pixels are this much coarser, as near-scale wisps only shimmer far off; a
     // power of two so the field still tiles.
@@ -174,20 +175,24 @@ public final class FogVapor {
      * The mist over LODs into DH's buffers, where the plane's depth hides its far side. One copy takes over
      * from the near mist at lodStart at the same scale, then hands over to a coarse one.
      */
-    public static void drawFar(Minecraft mc, Vec3 cam, float lodStart, float outer) {
+    public static void drawFar(Minecraft mc, Vec3 cam, float handOff, float outer) {
         assert mc != null && cam != null : "far draw without a frame";
         if (RenderConfig.VAPOR_STRENGTH.get() <= 0.0) {
             return;
         }
         double surfaceY = MurkField.openSurface(mc.level);
-        float bandEnd = lodStart * DistantHorizonsCompatibility.HANDOFF_BAND;
-        FAR_FINE.set(lodStart - 0.05F, lodStart, lodStart, bandEnd, bandEnd);
-        FAR_COARSE.set(lodStart, bandEnd, MurkFog.rimStart(outer), outer, outer);
+        float bandEnd = handOff * DistantHorizonsCompatibility.HANDOFF_BAND;
+        FAR_FINE.set(handOff - 0.05F, handOff, handOff, bandEnd, bandEnd);
+        FAR_COARSE.set(handOff, bandEnd, MurkFog.rimStart(outer), outer, outer);
         float relY = (float) (surfaceY - cam.y);
         renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, relY, outer, false,
                 FogShaders.animTimeSeconds(), SceneDepth.SCENE, FAR_FINE);
         renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, relY, outer, false,
                 FogShaders.animTimeSeconds(), SceneDepth.SCENE, FAR_COARSE);
+        float lodStart = DistantHorizonsCompatibility.lodStart();
+        FAR_WALLS.set(lodStart - 0.05F, lodStart, MurkFog.rimStart(outer), outer, outer);
+        renderCore(RenderSystem.getModelViewStack(), cam, surfaceY, relY, outer, false,
+                FogShaders.animTimeSeconds(), SceneDepth.SCENE, FAR_WALLS);
     }
 
     static void renderCore(Matrix4f view, Vec3 cam, double surfaceY, float relY, float fogFar,
@@ -199,12 +204,15 @@ public final class FogVapor {
         }
         float va = Config.vaporColor()[3]; // overall strength multiplier
         Minecraft mc = Minecraft.getInstance();
-        // With LODs past the rim the near copy stops where they can begin; see drawFar.
-        boolean handsOver = far == null && !below && DistantHorizonsCompatibility.lodsThisFrame();
+        // With LODs past the rim the near copy stops where they can begin; see drawFar. The far copy is drawn
+        // whenever the LODs are (the camera out of the murk, either side of the surface).
+        boolean handsOver = far == null && DistantHorizonsCompatibility.lodsThisFrame();
         if (handsOver) {
-            fogFar = DistantHorizonsCompatibility.lodStart();
+            // Out over the band the surface eases into DH's image over, as the far copy shows through it.
+            fogFar = DistantHorizonsCompatibility.farInner();
         }
-        float fadeFrom = far != null ? far.fadeOut() : handsOver ? fogFar - 0.05F : MurkFog.rimStart(fogFar);
+        float fadeFrom = far != null ? far.fadeOut()
+                : handsOver ? fogFar - DistantHorizonsCompatibility.LOD_BLEND : MurkFog.rimStart(fogFar);
         float fadeTo = far != null ? far.fadeOutEnd() : fogFar;
         float reach = far != null ? far.outer()
                 : handsOver ? fogFar : Math.min(mc.options.getEffectiveRenderDistance() * 16.0F, fogFar);
@@ -223,16 +231,7 @@ public final class FogVapor {
         mvStack.set(view);
         RenderSystem.applyModelViewMatrix();
 
-        double spacing = UNDULATION / sheets;
-        // A sheet's lift off its surface from its threshold, for where the open mist runs in over a well.
-        shader.safeGetUniform("SheetLift").set(0.3F, (float) (spacing * (sheets + 1)));
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        openSheets(bb, relY, reach, sheets, spacing, va, far);
-        if (far == null) {
-            roomSheets(bb, cam, sheets, spacing, va, mc.getTimer().getGameTimeDeltaPartialTick(false));
-            wellSheets(bb, cam, sheets, spacing, va);
-        }
-        BufferUploader.drawWithShader(bb.buildOrThrow());
+        drawSheets(shader, mc, cam, relY, reach, sheets, va, far, handsOver);
 
         mvStack.popMatrix();
         RenderSystem.applyModelViewMatrix();
@@ -249,6 +248,44 @@ public final class FogVapor {
     // thins on the same foam ring the surface draws; Sampler3 the scene depth snapshot for the soft
     // occlusion edge. Returns DepthValid: 0 makes the shader never occlude when occlusion is off or the
     // capture this frame failed (see SceneDepth), as FogPlaneRenderer gates its own.
+    // Every sheet of one copy into a buffer and drawn: the open murk's, or the far walls' for their own copy,
+    // then the rooms' and wells' in the near one, which run to vanilla's edge rather than the hand-off.
+    private static void drawSheets(ShaderInstance shader, Minecraft mc, Vec3 cam, float relY, float reach, int sheets,
+            float va, Far far, boolean handsOver) {
+        assert shader != null && sheets > 0 : "sheets without a shader";
+        double spacing = UNDULATION / sheets;
+        // A sheet's lift off its surface from its threshold, for where the open mist runs in over a well.
+        shader.safeGetUniform("SheetLift").set(0.3F, (float) (spacing * (sheets + 1)));
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        if (far == FAR_WALLS) {
+            // From where the LODs begin, as DH fades its image in over vanilla's from there.
+            FarWalls.sheets(bb, cam, sheets, spacing, va, far.fadeIn());
+        } else {
+            openSheets(bb, relY, reach, sheets, spacing, va, far);
+        }
+        if (handsOver) {
+            // The rooms' and wells' mist stands in vanilla's world, which the LODs do not draw: it reaches
+            // to that world's edge, where the far walls' takes over, not to where the LODs begin.
+            BufferUploader.drawWithShader(bb.buildOrThrow());
+            float edge = DistantHorizonsCompatibility.farInner();
+            shader.safeGetUniform("PlaneFadeStart").set(edge - 0.05F);
+            shader.safeGetUniform("PlaneFadeEnd").set(edge);
+            bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        }
+        if (far == null) {
+            roomSheets(bb, cam, sheets, spacing, va, mc.getTimer().getGameTimeDeltaPartialTick(false));
+            wellSheets(bb, cam, sheets, spacing, va);
+        }
+        drawOrDrop(bb);
+    }
+
+    private static void drawOrDrop(BufferBuilder bb) {
+        com.mojang.blaze3d.vertex.MeshData mesh = bb.build();
+        if (mesh != null) {
+            BufferUploader.drawWithShader(mesh);
+        }
+    }
+
     static float beginState(Far far, SceneDepth depth) {
         assert RenderSystem.isOnRenderThread() : "vapor state off the render thread";
         assert depth != null : "a depth snapshot is needed";
@@ -291,7 +328,11 @@ public final class FogVapor {
             shader.safeGetUniform("NoiseValid").set(0.0F); // baked at the near scale, and a long way off
         }
         shader.safeGetUniform("FarFadeIn").set(far != null ? far.fadeIn() : 0.0F, far != null ? far.fadeInEnd() : 0.0F);
-        shader.safeGetUniform("LodActive").set(DistantHorizonsCompatibility.lodsThisFrame() ? 1.0F : 0.0F);
+        if (far == null) {
+            DistantHorizonsCompatibility.applyUniforms(shader); // LodActive, and the LOD depth for one in front
+        } else {
+            shader.safeGetUniform("LodActive").set(DistantHorizonsCompatibility.lodsThisFrame() ? 1.0F : 0.0F);
+        }
         // Where the foam map sits and how its stored distance scales -- the same values the plane
         // passes, anchored to the same tile, or the two would disagree about where the ring is.
         shader.safeGetUniform("WaterlineOrigin").set((float) (WaterlineMap.originX() - ax),

@@ -11,6 +11,8 @@ uniform sampler2D Sampler0;     // waterline map, for thinning the mist where th
 uniform sampler2D Sampler1;     // the baked noise fields (NoiseField); see fogged_field_sample.glsl
 uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
 uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this shader's XZ frame, and the murk top layer's top in its Y frame
+uniform sampler2D Sampler2; // the coarse cuts past Sampler10 (FarColumns, fogged_columns.glsl)
+uniform vec4 ColumnFar;      // their corner, edge in cells (0: none cut) and cell size, in this shader's XZ frame
 uniform vec3 WorldOffset;  // the camera, less the noise anchor in X and Z (FogVapor)
 uniform vec2 SheetLift;      // a sheet's lift off its surface: x + its threshold * y (FogVapor)
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
@@ -48,6 +50,11 @@ uniform float DepthValid;       // 0 if the scene-depth snapshot is unavailable/
 // Distant Horizons: LodActive measures the mist by plain distance; FarFadeIn is set on the far pass only.
 uniform float LodActive;
 uniform vec2 FarFadeIn;
+uniform sampler2D Sampler4;     // DH's LOD depth (DhFarPass), for a LOD in front of the near copy
+uniform float LodClearDepth;
+uniform mat4 LodInvViewProj;
+
+#moj_import <fogged:fogged_lod.glsl>
 
 in vec4 vertexColor;
 in vec2 worldXZ;
@@ -129,6 +136,12 @@ bool roomWallCut(vec2 inBlock) {
 }
 
 void main() {
+    // As the near quad does (fog_plane.fsh): where vanilla draws no terrain over the mist, a LOD can stand
+    // well in front of it, and the mist must not hang over that.
+    vec3 lodPos;
+    if (FarFadeIn.y <= 0.0 && fogged_lodAt(lodPos) && length(lodPos) < length(relPos) * 0.97 - 1.0) {
+        discard;
+    }
     // All sheets are drawn in one call (see FogVapor.render), so the per-sheet StepThreshold and alpha
     // that used to be separate per-draw uniforms now ride per-vertex in Color instead: Color.r is this
     // sheet's terrace threshold (0..1), Color.a is this sheet's alpha, Color.g marks a sheet over a
@@ -220,10 +233,10 @@ void main() {
     // Fade the far rim by max(horizontal radius, vertical drop), matching the plane: full render-
     // distance radius at any height, but the whole layer fades once the camera climbs farther above
     // the surface than it can see, so it doesn't hang in the void after the world below fogs out.
-    float rimDist = LodActive > 0.5 ? length(relPos) : fogged_rimDist(relPos);
+    float rimDist = LodActive > 0.5 ? length(relPos.xz) : fogged_rimDist(relPos);
     a *= fogged_rimFade(rimDist, vec2(PlaneFadeStart, PlaneFadeEnd));
     if (FarFadeIn.y > 0.0) {
-        a *= smoothstep(FarFadeIn.x, FarFadeIn.y, length(relPos));
+        a *= smoothstep(FarFadeIn.x, FarFadeIn.y, length(relPos.xz));
     }
 
     // Thins over foam, so mist doesn't bury the ring where it matters most, read through the same helper the

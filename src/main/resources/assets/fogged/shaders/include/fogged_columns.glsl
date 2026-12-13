@@ -1,20 +1,31 @@
-// The murk's top per block column (MurkColumns): how many blocks it is cut down from its top layer's top
-// at a column -- by a zone (a fog_clearing well, worldgen, the zone tools) or by a sealed room's air
-// running up through the surface -- 0 where it is not. Needs Sampler10 (the texture) and ColumnInfo
-// declared by the includer: the texture's corner in this shader's XZ frame, its edge (0: nothing cut),
-// and the murk top layer's top in this shader's Y frame.
+// How many blocks the murk's top is cut down per column, by a zone or a room's air through the surface:
+// MurkColumns' block map (Sampler10, ColumnInfo: corner, edge 0 for none, top layer's top) and FarColumns'
+// coarse cells past it (Sampler2, ColumnFar), all declared by the includer.
 
-// Blocks the murk's top is cut down at xz, 0 where it is not.
-float fogged_columnDepth(vec2 xz) {
-    if (ColumnInfo.z <= 0.0) {
-        return 0.0;
-    }
-    vec2 c = floor(xz - ColumnInfo.xy);
-    if (c.x < 0.0 || c.y < 0.0 || c.x >= ColumnInfo.z || c.y >= ColumnInfo.z) {
-        return 0.0;
-    }
-    vec4 t = texelFetch(Sampler10, ivec2(c), 0);
+float fogged_decodeDepth(vec4 t) {
     return floor(t.r * 255.0 + 0.5) + floor(t.g * 255.0 + 0.5) * 256.0;
+}
+
+// The coarse cuts past the block map (Sampler2, ColumnFar): a cell of several blocks a texel, 0 for none.
+float fogged_farColumnDepth(vec2 xz) {
+    if (ColumnFar.z <= 0.0) {
+        return 0.0;
+    }
+    vec2 c = floor((xz - ColumnFar.xy) / ColumnFar.w);
+    if (c.x < 0.0 || c.y < 0.0 || c.x >= ColumnFar.z || c.y >= ColumnFar.z) {
+        return 0.0;
+    }
+    return fogged_decodeDepth(texelFetch(Sampler2, ivec2(c), 0));
+}
+
+// Blocks the murk's top is cut down at xz, 0 where it is not: the block map where it reaches, the coarse
+// cells past it.
+float fogged_columnDepth(vec2 xz) {
+    vec2 c = floor(xz - ColumnInfo.xy);
+    if (ColumnInfo.z <= 0.0 || c.x < 0.0 || c.y < 0.0 || c.x >= ColumnInfo.z || c.y >= ColumnInfo.z) {
+        return fogged_farColumnDepth(xz);
+    }
+    return fogged_decodeDepth(texelFetch(Sampler10, ivec2(c), 0));
 }
 
 // The murk's top at xz where it is cut, in this shader's Y frame, or a long way up where it is not.

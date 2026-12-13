@@ -101,6 +101,41 @@ public final class MurkColumns {
             ring(img);
         }
         texture.upload();
+        version++;
+    }
+
+    private static int version;
+
+    /** Goes up on every rebuild. */
+    static int version() {
+        return version;
+    }
+
+    /** Whether any column is cut; the map's corner, edge and top; a column's cut by texel (0 none). */
+    static boolean live() {
+        return any && texture != null;
+    }
+
+    static int originX() { return originX; }
+    static int originZ() { return originZ; }
+    static int size() { return size; }
+    static int top() { return top; }
+    static int boxMinX() { return boxMinX; }
+    static int boxMinZ() { return boxMinZ; }
+    static int boxMaxX() { return boxMaxX; }
+    static int boxMaxZ() { return boxMaxZ; }
+
+    static int depthAt(int tx, int tz) {
+        if (!live() || tx < 0 || tz < 0 || tx >= size || tz >= size) {
+            return 0;
+        }
+        NativeImage img = texture.getPixels();
+        return img == null ? 0 : img.getPixelRGBA(tx, tz) & 0xFFFF;
+    }
+
+    /** The coarse cuts past this map, around it (FarColumns). Render thread, after {@link #update}. */
+    static void updateFar(ClientLevel level, Vec3 cam) {
+        FarColumns.update(level, cam, texture == null ? 0 : size);
     }
 
     // Cut the column x, z down depth blocks from the top, keeping the deeper of two cuts.
@@ -158,17 +193,30 @@ public final class MurkColumns {
         RenderSystem.setShaderTexture(10, live ? texture.getId() : 0);
         shader.safeGetUniform("ColumnInfo").set((float) (originX - offX), (float) (originZ - offZ),
                 live ? (float) size : 0.0F, (float) (top - offY));
-        if (live) {
-            shader.safeGetUniform("ColumnBoxMin").set((float) (boxMinX - offX), (float) (boxMinY - offY), (float) (boxMinZ - offZ));
-            shader.safeGetUniform("ColumnBoxMax").set((float) (boxMaxX + 1 - offX), 1.0e5F, (float) (boxMaxZ + 1 - offZ));
+        FarColumns.bind(shader, offX, offZ);
+        if (live || FarColumns.any()) {
+            bindBox(shader, live, offX, offY, offZ);
         } else {
             shader.safeGetUniform("ColumnBoxMin").set(1.0F, 1.0F, 1.0F);
             shader.safeGetUniform("ColumnBoxMax").set(0.0F, 0.0F, 0.0F);
         }
     }
 
+    // The box every cut column lies in, the fine map's and the far cells' together.
+    private static void bindBox(ShaderInstance shader, boolean live, double offX, double offY, double offZ) {
+        boolean far = FarColumns.any();
+        int minX = Math.min(live ? boxMinX : Integer.MAX_VALUE, far ? FarColumns.boxMinX() : Integer.MAX_VALUE);
+        int minY = Math.min(live ? boxMinY : Integer.MAX_VALUE, far ? FarColumns.boxMinY() : Integer.MAX_VALUE);
+        int minZ = Math.min(live ? boxMinZ : Integer.MAX_VALUE, far ? FarColumns.boxMinZ() : Integer.MAX_VALUE);
+        int maxX = Math.max(live ? boxMaxX + 1 : Integer.MIN_VALUE, far ? FarColumns.boxMaxX() : Integer.MIN_VALUE);
+        int maxZ = Math.max(live ? boxMaxZ + 1 : Integer.MIN_VALUE, far ? FarColumns.boxMaxZ() : Integer.MIN_VALUE);
+        shader.safeGetUniform("ColumnBoxMin").set((float) (minX - offX), (float) (minY - offY), (float) (minZ - offZ));
+        shader.safeGetUniform("ColumnBoxMax").set((float) (maxX - offX), 1.0e5F, (float) (maxZ - offZ));
+    }
+
     /** No column cut: for a surface drawn inside a hole itself (a well's floor, a room's air line). */
     public static void unbind(ShaderInstance shader) {
+        FarColumns.unbind(shader);
         RenderSystem.setShaderTexture(10, 0);
         shader.safeGetUniform("ColumnInfo").set(0.0F, 0.0F, 0.0F, 0.0F);
     }

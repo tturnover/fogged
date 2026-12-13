@@ -5,6 +5,7 @@ import com.fogged.murk.MurkField;
 import com.fogged.Config;
 import com.fogged.RenderConfig;
 import com.fogged.Fogged;
+import com.fogged.compat.DistantHorizonsCompatibility;
 import com.fogged.compat.IrisCompatibility;
 import com.fogged.debug.GpuTimer;
 
@@ -193,6 +194,8 @@ public final class MurkComposite {
         shader.safeGetUniform("CameraInside").set(inside ? 1.0F : 0.0F);
         shader.safeGetUniform("FogInside").set(pack ? 1.0F : 0.0F); // without a pack vanilla fog does the inside
         shader.safeGetUniform("Darkness").set(darkness);
+        shader.safeGetUniform("LodActive").set(DistantHorizonsCompatibility.lodsThisFrame() ? 1.0F : 0.0F);
+        shader.safeGetUniform("SceneFog").set(FogPlaneRenderer.lastFogStart(), FogPlaneRenderer.lastFogEnd());
         // The plane's own tighter fog from inside; without a pack the plane fogs itself.
         shader.safeGetUniform("PlaneFogEnd").set(pack && FogPlaneRenderer.lastDrawn() ? MurkFog.surfaceEnd() : 0.0F);
         float reach = MurkFog.visibleReach(mc, camera, inside);

@@ -23,6 +23,9 @@ public final class DistantHorizonsCompatibility {
     // How far past farInner the near mist runs, fading out as the far mist fades in, as a multiple of it.
     public static final float HANDOFF_BAND = 1.125F;
 
+    /** Blocks before vanilla's edge over which the near surface and mist ease into DH's (fog_plane.fsh LOD_BLEND). */
+    public static final float LOD_BLEND = 48.0F;
+
     // All render thread: set by DhFarPass during the solid layer, read later in the same frame.
     private static boolean lodsThisFrame;
     private static int depthTexture;
@@ -31,6 +34,9 @@ public final class DistantHorizonsCompatibility {
     private static float lodStart;
     private static float farInner;
     private static final Matrix4f invViewProj = new Matrix4f();
+    // How far DH drew LODs out to: this frame's as DH reports it, and the last finished frame's for readers.
+    private static float lodReachFrame;
+    private static float lodReach;
 
     private DistantHorizonsCompatibility() {
     }
@@ -45,6 +51,16 @@ public final class DistantHorizonsCompatibility {
     /** Whether LODs were drawn this frame and the plane reaches them, so the shaders may ask about them. */
     public static boolean lodsThisFrame() {
         return lodsThisFrame;
+    }
+
+    /** Blocks out to which DH drew LODs last frame; 0 when it drew none. */
+    public static float lodReach() {
+        return lodReach;
+    }
+
+    static void publishReach(float blocks) {
+        assert blocks >= 0.0F : "LOD reach " + blocks;
+        lodReachFrame = blocks;
     }
 
     /** Radius at which the quad stops. Past lodStart it only shows DH's colour, so nothing changes here. */
@@ -83,11 +99,13 @@ public final class DistantHorizonsCompatibility {
 
     // Everything above is only good for the frame that made it: DH can stop drawing at any moment (its
     // renderer switched off, the world still loading), and the shaders must not go on reading the last
-    // snapshot it left.
-    @SubscribeEvent
+    // snapshot it left. Last of everything at AFTER_LEVEL, as the murk's composite reads it there too.
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             lodsThisFrame = false;
+            lodReach = lodReachFrame;
+            lodReachFrame = 0.0F;
         }
     }
 }

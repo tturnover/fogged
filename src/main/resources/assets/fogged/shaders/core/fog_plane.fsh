@@ -6,6 +6,8 @@ uniform sampler2D Sampler0; // world-space waterline map (R = solid/entity dist,
 uniform sampler2D Sampler1; // the baked noise fields (NoiseField); see fogged_field_sample.glsl
 uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
 uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this shader's XZ frame, and the murk top layer's top in its Y frame
+uniform sampler2D Sampler2; // the coarse cuts past Sampler10 (FarColumns, fogged_columns.glsl)
+uniform vec4 ColumnFar;      // their corner, edge in cells (0: none cut) and cell size, in this shader's XZ frame
 // 1 while drawing the murk's surface at a sealed room's air line (RoomSurfaces) rather than the plane:
 // each face's vertex alpha then holds which of its eight neighbours are not surface, for its foam.
 uniform float LocalSurface;
@@ -186,28 +188,45 @@ bool inShipPeel() {
 
 #moj_import <fogged:fogged_flow.glsl>
 
+// Blocks before vanilla's edge over which the quad eases into DH's image (DistantHorizonsCompatibility.LOD_BLEND).
+const float LOD_BLEND = 48.0;
+// How much nearer than the quad a LOD must be to count as in front, as a share of the distance: DH's
+// anti-aliasing shifts its depth a little every frame, and only well clear of that is it trusted.
+const float LOD_FRONT_MARGIN = 0.03;
+
 void main() {
+    vec3 lodPos;
+    bool lod = fogged_lodAt(lodPos);
+    // Where vanilla draws no terrain over it (sections out of its reach, far below a high camera) a LOD
+    // can stand well in front of the near quad; DH's image is already there, so the quad, and the mask
+    // it stamps into DH's alpha, leave it.
+    if (FarInner <= 0.0 && lod && length(lodPos) < length(relPos) * (1.0 - LOD_FRONT_MARGIN) - 1.0) {
+        discard;
+    }
     if (MaskPass > 0.5) {
         fragColor = vec4(0.0);
         return;
     }
     if (FarInner > 0.0) {
-        if (length(relPos) < FarInner) {
-            discard;
+        if (length(relPos.xz) < FarInner) {
+            discard; // vanilla's own quad there, and no plane of DH's under vanilla's ground
         }
-    } else if (LodActive > 0.5 && length(relPos) >= LodStart) {
-        // Where LODs can stand in front of the quad it shows what DH finished with here, the far plane
-        // or the LOD before it, and stays only to hide the vanilla world below. Their depth cannot
-        // settle this: it is shifted a fraction of a pixel every frame by DH's anti-aliasing, and
-        // only its colour is smoothed, so asking it flickered along every LOD block edge.
+    }
+    // Only the open quad: a local surface stands in vanilla's world and draws itself out to its rim. Over
+    // the last LOD_BLEND before its rim (PlaneFadeStart, vanilla's edge) it eases into what DH finished
+    // with there, the far plane or a LOD before it, so no line shows where DH takes over.
+    float lodBlend = 0.0;
+    if (FarInner <= 0.0 && LodActive > 0.5 && LocalSurface < 0.5 && length(relPos.xz) >= PlaneFadeStart - LOD_BLEND) {
         if (length(relPos.xz) > PlaneFadeEnd) {
             discard;
         }
-        fragColor = vec4(texture(Sampler5, gl_FragCoord.xy / ScreenSize).rgb, 1.0);
-        return;
+        lodBlend = smoothstep(PlaneFadeStart - LOD_BLEND, PlaneFadeStart, length(relPos.xz));
+        if (lodBlend >= 1.0) {
+            fragColor = vec4(texture(Sampler5, gl_FragCoord.xy / ScreenSize).rgb, 1.0);
+            return;
+        }
     }
-    vec3 lodPos;
-    bool lod = FarInner > 0.0 && fogged_lodAt(lodPos);
+    lod = lod && FarInner > 0.0;
 
     // No surface over room air running up through it, nor anywhere in a ship room's air (a ship can float
     // down to any surface); a ship room's own surface (2) is that air's line.
@@ -400,5 +419,8 @@ void main() {
         discard;
     }
 
+    if (lodBlend > 0.0) {
+        outColor.rgb = mix(outColor.rgb, texture(Sampler5, gl_FragCoord.xy / ScreenSize).rgb, lodBlend);
+    }
     fragColor = outColor;
 }

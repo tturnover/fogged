@@ -1,6 +1,5 @@
 package com.fogged.compat;
 
-import com.fogged.murk.MurkField;
 
 import com.fogged.Config;
 import com.fogged.CompatConfig;
@@ -101,16 +100,10 @@ public final class DhFarPass {
                 && !IrisCompatibility.shaderPackActive();
     }
 
-    // Whether the LODs are hidden: the camera in the murk as the fog has it, not in a room's clear air
-    // under the surface, from which the murk pass fogs LODs as it does the world.
+    // Whether the LODs are hidden: the camera in the murk as the fog has it. From clear air, above the
+    // surface or in a clearing or room under it, they are drawn with the far surface and walls among them.
     private static boolean inMurk(Minecraft mc, Camera camera) {
         return com.fogged.render.AirtightView.viewInMurk(mc.level, camera.getPosition());
-    }
-
-    // Whether the far plane can be drawn: the camera over the surface, which is the side it is drawn
-    // to be seen from. From clear air under it the near plane's own draw goes on as before.
-    private static boolean overSurface(Minecraft mc, Camera camera) {
-        return !MurkField.foggedView(mc.level, camera.getPosition());
     }
 
     private static void fail(String what, Throwable e) {
@@ -126,6 +119,9 @@ public final class DhFarPass {
             assert event != null : "no event";
             Minecraft mc = Minecraft.getInstance();
             try {
+                if (running(mc)) {
+                    publishReach();
+                }
                 if (!running(mc) || !inMurk(mc, mc.gameRenderer.getMainCamera())) {
                     lodsCleared = false;
                     return;
@@ -141,9 +137,10 @@ public final class DhFarPass {
     }
 
     /**
-     * Draws at DhApiBeforeFogRenderEvent, after DH's opaque terrain and water, testing and writing DH's own
-     * depth (reverse Z, its matrices), so DH's fog, fade and apply pass carry the plane like a LOD. Not
-     * under Iris, whose gbuffers replace DH's framebuffer; Sodium changes nothing.
+     * Draws the surface, its walls round every cut (FarWalls) and the mist at DhApiBeforeFogRenderEvent, after
+     * DH's opaque terrain and water, testing and writing DH's own depth (reverse Z, its matrices), so DH's
+     * fog, fade and apply pass carry them like LODs. From clear air on either side of the surface; not under
+     * Iris, whose gbuffers replace DH's framebuffer; Sodium changes nothing.
      */
     private static final class BeforeFog extends DhApiBeforeFogRenderEvent {
         @Override
@@ -152,15 +149,25 @@ public final class DhFarPass {
             assert RenderSystem.isOnRenderThread() : "DH pass off the render thread";
             Minecraft mc = Minecraft.getInstance();
             try {
-                if (running(mc) && overSurface(mc, mc.gameRenderer.getMainCamera())
-                        && RenderConfig.RENDER_PLANE.getAsBoolean()
-                        && DhApi.Delayed.renderProxy.getRenderingApi() == EDhApiRenderingApi.OPEN_GL) {
+                if (drawsHere(mc)) {
                     draw(mc, event.value.getRenderParam());
                 }
             } catch (RuntimeException | LinkageError e) {
                 fail("draw the plane into", e);
             }
         }
+    }
+
+    private static boolean drawsHere(Minecraft mc) {
+        return running(mc) && !inMurk(mc, mc.gameRenderer.getMainCamera()) && RenderConfig.RENDER_PLANE.getAsBoolean()
+                && DhApi.Delayed.renderProxy.getRenderingApi() == EDhApiRenderingApi.OPEN_GL;
+    }
+
+    // The LODs' reach, so the murk's shape is kept that far out (MurkFog.shapeReach).
+    private static void publishReach() {
+        com.seibel.distanthorizons.api.interfaces.config.client.IDhApiGraphicsConfig graphics = DhApi.Delayed.configs.graphics();
+        Integer chunks = graphics.chunkRenderDistance().getValue();
+        DistantHorizonsCompatibility.publishReach(chunks == null || chunks <= 0 ? 0.0F : chunks * 16.0F);
     }
 
     private static void draw(Minecraft mc, DhApiRenderParam param) {
@@ -190,8 +197,12 @@ public final class DhFarPass {
 
         GlState saved = GlState.enter(proj, view);
         try {
-            FogPlaneRenderer.drawFar(mc, cam, lodStart - HANDOFF_OVERLAP, outer);
-            FogVapor.drawFar(mc, cam, lodStart, outer);
+            // The surface and mist from where the near quad starts easing into them, short of vanilla's edge;
+            // the walls from where LODs begin, as DH fades its image in over vanilla's from there.
+            float handOff = inner - DistantHorizonsCompatibility.LOD_BLEND;
+            FogPlaneRenderer.drawFar(mc, cam, handOff - HANDOFF_OVERLAP, outer);
+            com.fogged.render.FarWalls.drawFar(mc, cam, lodStart - HANDOFF_OVERLAP, outer);
+            FogVapor.drawFar(mc, cam, handOff, outer);
         } finally {
             saved.leave();
         }

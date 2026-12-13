@@ -43,6 +43,7 @@ public final class MurkFrame {
         WaterlineMap.update(level, cam, Mth.floor(surfaceY), mapBlocks, pack);
         mapMs = (System.nanoTime() - t0) / 1.0e6;
         MurkColumns.update(level, cam);
+        MurkColumns.updateFar(level, cam);
         ShipPeel.render(level, cam, view, projection, partial);
     }
 

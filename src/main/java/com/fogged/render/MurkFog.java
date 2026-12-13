@@ -50,6 +50,16 @@ public final class MurkFog {
     }
 
     /**
+     * How far out the murk's shape (its wells and cuts) is kept: the render distance with a margin, or as
+     * far as Distant Horizons draws LODs, which the surface reaches too.
+     */
+    public static float shapeReach(Minecraft mc) {
+        assert mc != null : "reach without a client";
+        float vanilla = mc.options.getEffectiveRenderDistance() * 16.0F + 64.0F;
+        return Math.max(vanilla, com.fogged.compat.DistantHorizonsCompatibility.lodReach());
+    }
+
+    /**
      * How far the surface may reach on the camera's side: the murk fog's end below it, the render distance
      * above it, and the scene fog's end in a fluid, where a surface past it showed as a hard sheet.
      */

@@ -8,9 +8,13 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler10; // the murk's top per block column (MurkColumns, fogged_columns.glsl)
 uniform vec4 ColumnInfo;     // its corner and edge (0: nothing cut) in this shader's XZ frame, and the murk top layer's top in its Y frame
+uniform sampler2D Sampler2; // the coarse cuts past Sampler10 (FarColumns, fogged_columns.glsl)
+uniform vec4 ColumnFar;      // their corner, edge in cells (0: none cut) and cell size, in this shader's XZ frame
 uniform sampler2D Sampler6; // where sealed rooms on Sable ships hold air (ShipRooms)
 uniform int ShipCount;      // how many of them, up to 4
 uniform float ShipMats[64]; // a matrix each, into its square of Sampler6 (see fogged_ships.glsl)
+uniform vec2 SceneFog;      // the world's fog start and end this frame (FogPlaneRenderer.rim)
+uniform float LodActive;    // 1 when DH drew this frame, and with it the far surface and walls (DhFarPass)
 uniform float OpaqueValid;  // 0 when there is no pre-water copy from this frame: measure to Sampler0
 
 uniform mat4 InvProjMat;    // inverse of the world projection, to unproject depth into view space
@@ -287,9 +291,11 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
     }
     float f = k.f;
     float lit = k.lit;
-    // Water in front of something: the world behind it is in the murk too, and shows through it.
-    if (OpaqueValid > 0.5 && behind > depth && h1 < 0.0) {
-        float beyond = max(length(unproject(behind)) - dist, 0.0);
+    // Water in front of something: the world behind it is in the murk too, and shows through it -- unless
+    // the water lies in clear air, as in a clearing's well, whose walls hide the murk past it.
+    vec3 back = unproject(behind);
+    if (OpaqueValid > 0.5 && behind > depth && h1 < 0.0 && !fogged_air(rel) && !fogged_air(back)) {
+        float beyond = max(length(back) - dist, 0.0);
         float more = (1.0 - f) * WATER_SEE_THROUGH * murkFog(k.m + beyond) * smoothstep(0.06, 0.14, dist);
         lit += more * murkLight(rel);
         f += more;
@@ -307,6 +313,12 @@ vec4 marchMurk(vec3 rel, float dist, float depth, float behind) {
     return vec4(MurkColor * (lit / f), f);
 }
 
+// How much of the world's own fog has not yet covered a pixel this far off, from the clear side: what it
+// has covered is fog-coloured already, and murk laid over that showed as a bright band past the fog's end.
+float sceneClear(float dist) {
+    return CameraInside > 0.5 ? 1.0 : 1.0 - fogged_linearFog(dist, SceneFog);
+}
+
 void main() {
     if (PeelDebug > 0.5) {
         vec2 uv = gl_FragCoord.xy / vec2(textureSize(Sampler0, 0));
@@ -316,6 +328,11 @@ void main() {
         return;
     }
     float depth = texelFetch(Sampler0, ivec2(gl_FragCoord.xy), 0).r;
+    if (LodActive > 0.5 && depth >= 1.0) {
+        // Nothing of vanilla's here, so DH's: its far pass drew the surface and the walls of every cut,
+        // which are the murk's edge there, and this depth would only march on past them.
+        discard;
+    }
     vec3 rel = unproject(depth);
     float dist = length(rel);
     // The frame before the plane and the water, where there is one this frame (see SceneDepth.OPAQUE).
@@ -324,6 +341,7 @@ void main() {
 
     if (Volume > 0.5) {
         vec4 v = marchMurk(rel, dist, depth, behind);
+        v.a *= sceneClear(dist);
         if (v.a <= 0.0) {
             discard;
         }
@@ -403,7 +421,7 @@ void main() {
     // One alpha blend does both the dim and the fog: the frame is to become
     // frame * (1 - dim) * (1 - fog) + murk * fog, and src * a + dst * (1 - a) is exactly that with
     // a = 1 - (1 - dim) * (1 - fog) and src = murk * fog / a (a >= fog, so src <= murk).
-    float a = 1.0 - (1.0 - dim) * (1.0 - fog);
+    float a = (1.0 - (1.0 - dim) * (1.0 - fog)) * sceneClear(dist);
     if (a <= 0.0) {
         discard;
     }
