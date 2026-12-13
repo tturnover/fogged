@@ -81,12 +81,24 @@ neoForge {
             if (project.hasProperty('quickPlay')) {
                 programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
             }
+            // A second client on a local server: -PjoinServer=localhost -Pusername=Bot -PclientDir=run-bot.
+            if (project.hasProperty('joinServer')) {
+                programArguments.addAll '--quickPlayMultiplayer', project.property('joinServer').toString()
+            }
+            if (project.hasProperty('username')) {
+                programArguments.addAll '--username', project.property('username').toString()
+            }
+            if (project.hasProperty('clientDir')) {
+                gameDirectory = project.file(project.property('clientDir').toString())
+            }
         }
 
         server {
             server()
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // Its own dir: run/mods holds client-only mods (Sodium, Iris) that crash a dedicated server.
+            gameDirectory = project.file('run-server')
         }
 
         // This run config launches GameTestServer and runs all registered gametests, then exits.

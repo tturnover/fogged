@@ -44,3 +44,5 @@ repo/
 # Claude Code: personal settings stay local; shared project rules are tracked
 .claude/*
 !.claude/rules/
+run-server/
+run-bot/
