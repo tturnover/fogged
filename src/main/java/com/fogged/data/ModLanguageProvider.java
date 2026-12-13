@@ -126,40 +126,32 @@ public class ModLanguageProvider extends LanguageProvider {
     }
 
     private void tooltipTranslations() {
-        add("fogged.tooltip.nozzle.condition1", "When R-clicked with a Wool Block");
-        add("fogged.tooltip.nozzle.behaviour1", "Becomes a _fog filter_: the _Encased Fan's_ speed sets how big its _breathable area_ is.");
-        add("fogged.tooltip.fog_detector.summary", "Reads how deep it sits _under the fog_.");
-        add("fogged.tooltip.fog_detector.condition1", "When under the fog");
-        add("fogged.tooltip.fog_detector.behaviour1", "Emits a _redstone signal_, stronger the _deeper_ it sits.");
+        add("fogged.tooltip.nozzle.condition1", "When R-clicked with wool");
+        add("fogged.tooltip.nozzle.behaviour1", "Becomes a _fog filter_. A faster fan makes _more air_.");
+        add("fogged.tooltip.fog_detector.summary", "Senses the _murk_.");
+        add("fogged.tooltip.fog_detector.condition1", "When under the murk");
+        add("fogged.tooltip.fog_detector.behaviour1", "Gives a _redstone signal_, stronger _deeper_ down.");
         add("fogged.tooltip.fog_detector.condition2", "When R-clicked with another");
-        add("fogged.tooltip.fog_detector.behaviour2", "_Stacks_ it taller.");
-        add("fogged.tooltip.air_compressor.summary", "Pumps the _murk_ out of a _sealed room_ and keeps it breathable.");
-        add("fogged.tooltip.air_compressor.condition1", "When set into a room's wall, outlet in");
-        add("fogged.tooltip.air_compressor.behaviour1", "Fills the room with _clean air_ from the outlet outward. Needs an _Air Intake_ on its back, or ducted to it.");
+        add("fogged.tooltip.fog_detector.behaviour2", "_Stacks_ taller.");
+        add("fogged.tooltip.air_compressor.summary", "Fills a _sealed room_ with _clean air_.");
+        add("fogged.tooltip.air_compressor.condition1", "When set in a room's wall");
+        add("fogged.tooltip.air_compressor.behaviour1", "Needs an _Air Intake_ behind it.");
         add("fogged.tooltip.air_compressor.condition2", "When powered");
-        add("fogged.tooltip.air_compressor.behaviour2", "Runs on _FE_ into its _sides_. Several in one _room_ add up.");
-        add("fogged.tooltip.air_compressor.condition3", "When wrenched on a side (Create)");
-        add("fogged.tooltip.air_compressor.behaviour3", "Fits a _shaft socket_, to run off _rotation_ instead.");
-        add("fogged.tooltip.air_intake.summary", "Feeds the _compressor_ or _duct_ it is set against, drawing through its _open end_. Bigger compressors want _more intakes_.");
+        add("fogged.tooltip.air_compressor.behaviour2", "Runs on _FE_.");
+        add("fogged.tooltip.air_compressor.condition3", "When wrenched on a side");
+        add("fogged.tooltip.air_compressor.behaviour3", "Runs on _rotation_ instead.");
+        add("fogged.tooltip.air_intake.summary", "Feeds _air_ to a _compressor_ or _duct_.");
         add("fogged.tooltip.air_intake.condition1", "When out of the murk");
         add("fogged.tooltip.air_intake.behaviour1", "Draws _clean air_.");
         add("fogged.tooltip.air_intake.condition2", "When in the murk");
-        add("fogged.tooltip.air_intake.behaviour2", "Needs a _filter_ fitted, which _clogs_ in time: take it out and _wash_ it in water.");
-        add("fogged.tooltip.air_duct.summary", "Joins its _neighbours_ on its own and runs on straight, just like a _fluid pipe_.");
-        add("fogged.tooltip.air_duct.condition1", "When laid from a compressor's outlet");
-        add("fogged.tooltip.air_duct.behaviour1", "Carries the air out of its _open ends_.");
-        add("fogged.tooltip.air_duct.condition2", "When laid from an intake to a compressor's back");
-        add("fogged.tooltip.air_duct.behaviour2", "Brings the _intake's_ air to it.");
+        add("fogged.tooltip.air_intake.behaviour2", "Needs a _filter_, which _clogs_ in time.");
+        add("fogged.tooltip.air_duct.summary", "Carries _air_, like a _pipe_.");
         add("fogged.tooltip.fog_walker.none", "None");
-        add("fogged.tooltip.fog_walker.summary", "A copper _diving suit_ for the murk. Its _helmet_ takes the _head slot_ as well: leave that empty to wear it.");
-        add("fogged.tooltip.fog_walker.condition1", "When worn, head slot empty");
-        add("fogged.tooltip.fog_walker.behaviour1", "You breathe the murk through the _fitted filter_, which _fills with murk_ as you do: a block a second, more deeper down. _Clogged_, it lets _no air through anywhere_.");
-        add("fogged.tooltip.fog_walker.condition2", "When worn under another helmet");
-        add("fogged.tooltip.fog_walker.behaviour2", "Its own helmet _hangs at your side_: _armour_, and nothing more.");
-        add("fogged.tooltip.fog_walker.condition3", "When R-clicked with a filter");
-        add("fogged.tooltip.fog_walker.behaviour3", "_Fits_ one, swapping out the one in. Any _intake filter_ goes, but those the config forbids.");
-        add("fogged.tooltip.fog_walker.condition4", "When R-clicked with an empty hand");
-        add("fogged.tooltip.fog_walker.behaviour4", "_Takes the filter out_, as polluted as it is.");
+        add("fogged.tooltip.fog_walker.summary", "A _diving suit_ for the murk. Keep the _head slot_ empty.");
+        add("fogged.tooltip.fog_walker.condition1", "When worn");
+        add("fogged.tooltip.fog_walker.behaviour1", "Breathe through its _filter_, which _clogs_ in time.");
+        add("fogged.tooltip.fog_walker.condition2", "When R-clicked");
+        add("fogged.tooltip.fog_walker.behaviour2", "_Fits_ the held filter, or _takes it out_.");
         add("advancements.fogged.root.title", "Into the Murk");
         add("advancements.fogged.root.description", "Below the surface the murk steals your breath. Wear a Fog Walker with a filter to breathe in it.");
         add("advancements.fogged.filtered.title", "Breathing Through Wool");
@@ -174,11 +166,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("advancements.fogged.fog_detector.description", "A Fog Detector gives a redstone signal by how deep the murk is over it.");
         add("fogged.tooltip.filter.polluted_name", "Polluted %s");
         add("fogged.tooltip.filter.polluted", "Murk held: %s / %s");
-        add("fogged.tooltip.filter.summary", "A _filter_ holding _murk_. Wash it and it _clears_ for use again.");
-        add("fogged.tooltip.filter.condition1", "When soaked in water");
-        add("fogged.tooltip.filter.behaviour1", "Sheds the _murk_ a little every second: _dropped in_ water, or set down with water _against a side_.");
+        add("fogged.tooltip.filter.summary", "Full of _murk_. _Water_ washes it out.");
+        add("fogged.tooltip.filter.condition1", "When in water");
+        add("fogged.tooltip.filter.behaviour1", "_Slowly_ comes clean.");
         add("fogged.tooltip.filter.condition2", "When fan-washed");
-        add("fogged.tooltip.filter.behaviour2", "Washed _clean_ at once.");
+        add("fogged.tooltip.filter.behaviour2", "Comes clean _at once_.");
     }
 
     private void datapackTranslations() {

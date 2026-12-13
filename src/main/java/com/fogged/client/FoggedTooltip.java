@@ -82,6 +82,8 @@ public final class FoggedTooltip {
             if (summaryKey != null) {
                 section.add(Component.empty());
                 section.addAll(wrapped(Component.translatable(summaryKey).getString(), ""));
+            }
+            if (sectionKeys.length > 0) { // set apart from the summary above it, ours or the item's own
                 section.add(Component.empty());
             }
             for (int i = 0; i + 1 < sectionKeys.length; i += 2) {

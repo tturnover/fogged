@@ -221,11 +221,14 @@ public final class FilterPollution {
                     dirty = true;
                     continue;
                 }
-                if (shed <= 0 || !besideWater(level, pos)) {
+                net.minecraft.core.Direction wet = shed > 0 ? waterSide(level, pos) : null;
+                if (wet == null) {
                     continue;
                 }
                 int left = e.getValue() - shed;
-                FilterSoak.washed(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0.4, left <= 0);
+                // In the water against the wet face, where they can be seen: the block's own middle hides them.
+                FilterSoak.washed(level, pos.getX() + 0.5 + wet.getStepX() * 0.7, pos.getY() + 0.5 + wet.getStepY() * 0.7,
+                        pos.getZ() + 0.5 + wet.getStepZ() * 0.7, 0.3, left <= 0);
                 if (left <= 0) {
                     entries.remove();
                 } else {
@@ -243,17 +246,19 @@ public final class FilterPollution {
         }
     }
 
-    // Whether water stands against any side of the block at pos: the filter soaks in it.
-    private static boolean besideWater(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+    private static final net.minecraft.core.Direction[] SIDES = net.minecraft.core.Direction.values();
+
+    // A side of the block at pos with water against it, the filter soaking in it there; null when dry.
+    private static net.minecraft.core.Direction waterSide(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         assert level != null && pos != null : "no block to soak";
         net.minecraft.core.BlockPos.MutableBlockPos at = new net.minecraft.core.BlockPos.MutableBlockPos();
-        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+        for (net.minecraft.core.Direction d : SIDES) {
             at.setWithOffset(pos, d);
             if (level.getFluidState(at).is(net.minecraft.tags.FluidTags.WATER)) {
-                return true;
+                return d;
             }
         }
-        return false;
+        return null;
     }
 
     // --- Seen set down: how worn each placed filter of a chunk is, sent to the players watching it ---

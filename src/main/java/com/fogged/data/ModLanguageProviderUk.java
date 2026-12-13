@@ -125,40 +125,32 @@ public class ModLanguageProviderUk extends LanguageProvider {
     }
 
     private void tooltipTranslations() {
-        add("fogged.tooltip.nozzle.condition1", "ПКМ вовняним блоком");
-        add("fogged.tooltip.nozzle.behaviour1", "Стає _фільтром туману_: швидкість _вентилятора в корпусі_ задає розмір _зони дихання_.");
-        add("fogged.tooltip.fog_detector.summary", "Вимірює, наскільки глибоко він стоїть _під туманом_.");
-        add("fogged.tooltip.fog_detector.condition1", "Коли під туманом");
-        add("fogged.tooltip.fog_detector.behaviour1", "Дає _сигнал редстоуну_, тим сильніший, що _глибше_ він стоїть.");
+        add("fogged.tooltip.nozzle.condition1", "ПКМ вовною");
+        add("fogged.tooltip.nozzle.behaviour1", "Стає _фільтром туману_. Швидший вентилятор дає _більше повітря_.");
+        add("fogged.tooltip.fog_detector.summary", "Відчуває _каламуть_.");
+        add("fogged.tooltip.fog_detector.condition1", "Коли під каламуттю");
+        add("fogged.tooltip.fog_detector.behaviour1", "Дає _сигнал редстоуну_, сильніший _глибше_.");
         add("fogged.tooltip.fog_detector.condition2", "ПКМ іншим таким же");
-        add("fogged.tooltip.fog_detector.behaviour2", "_Нарощує_ колону вище.");
-        add("fogged.tooltip.air_compressor.summary", "Викачує _каламуть_ із _герметичного приміщення_ й тримає його придатним для дихання.");
-        add("fogged.tooltip.air_compressor.condition1", "Коли вбудований у стіну виходом усередину");
-        add("fogged.tooltip.air_compressor.behaviour1", "Наповнює приміщення _чистим повітрям_ від виходу далі. Потрібен _забір повітря_ ззаду чи через повітропровід.");
+        add("fogged.tooltip.fog_detector.behaviour2", "_Нарощує_ колону.");
+        add("fogged.tooltip.air_compressor.summary", "Наповнює _герметичне приміщення_ _чистим повітрям_.");
+        add("fogged.tooltip.air_compressor.condition1", "Коли вбудований у стіну");
+        add("fogged.tooltip.air_compressor.behaviour1", "Потрібен _забір повітря_ ззаду.");
         add("fogged.tooltip.air_compressor.condition2", "Коли живиться");
-        add("fogged.tooltip.air_compressor.behaviour2", "Працює від _FE_ у його _боки_. Кілька в одному _приміщенні_ складаються.");
-        add("fogged.tooltip.air_compressor.condition3", "Ключем по боці (Create)");
-        add("fogged.tooltip.air_compressor.behaviour3", "Ставить _гніздо для вала_, щоб працювати від _обертання_.");
-        add("fogged.tooltip.air_intake.summary", "Живить _компресор_ чи _повітропровід_, до якого приставлений, і тягне повітря _відкритим кінцем_. Більшим компресорам треба _більше заборів_.");
+        add("fogged.tooltip.air_compressor.behaviour2", "Працює від _FE_.");
+        add("fogged.tooltip.air_compressor.condition3", "Ключем по боці");
+        add("fogged.tooltip.air_compressor.behaviour3", "Працює від _обертання_.");
+        add("fogged.tooltip.air_intake.summary", "Подає _повітря_ до _компресора_ чи _повітропроводу_.");
         add("fogged.tooltip.air_intake.condition1", "Коли поза каламуттю");
         add("fogged.tooltip.air_intake.behaviour1", "Бере _чисте повітря_.");
         add("fogged.tooltip.air_intake.condition2", "Коли в каламуті");
-        add("fogged.tooltip.air_intake.behaviour2", "Потребує вставленого _фільтра_, що з часом _забивається_: вийміть його й _виперіть_ у воді.");
-        add("fogged.tooltip.air_duct.summary", "Сам з'єднується з _сусідами_ й тягнеться прямо, точнісінько як _труба для рідин_.");
-        add("fogged.tooltip.air_duct.condition1", "Коли прокладений від виходу компресора");
-        add("fogged.tooltip.air_duct.behaviour1", "Несе повітря до своїх _відкритих кінців_.");
-        add("fogged.tooltip.air_duct.condition2", "Коли прокладений від забору до спини компресора");
-        add("fogged.tooltip.air_duct.behaviour2", "Підводить до нього повітря із _забору_.");
+        add("fogged.tooltip.air_intake.behaviour2", "Потрібен _фільтр_, що з часом _забивається_.");
+        add("fogged.tooltip.air_duct.summary", "Несе _повітря_, як _труба_.");
         add("fogged.tooltip.fog_walker.none", "Немає");
-        add("fogged.tooltip.fog_walker.summary", "Мідний _водолазний костюм_ для каламуті. Його _шолом_ займає ще й _слот голови_: лиште його порожнім, щоб одягти.");
-        add("fogged.tooltip.fog_walker.condition1", "Коли вдягнений, слот голови порожній");
-        add("fogged.tooltip.fog_walker.behaviour1", "Ви дихаєте каламуттю крізь _вставлений фільтр_, який _набирає каламуті_, поки ви дихаєте: блок за секунду, глибше — більше. _Забитий_, він _не пропускає повітря ніде_.");
-        add("fogged.tooltip.fog_walker.condition2", "Коли вдягнений під іншим шоломом");
-        add("fogged.tooltip.fog_walker.behaviour2", "Власний шолом _висить при боці_: _броня_, і нічого більше.");
-        add("fogged.tooltip.fog_walker.condition3", "ПКМ фільтром по ньому");
-        add("fogged.tooltip.fog_walker.behaviour3", "_Вставляє_ фільтр, виймаючи той, що всередині. Годиться будь-який _фільтр забору_, крім заборонених у налаштуваннях.");
-        add("fogged.tooltip.fog_walker.condition4", "ПКМ порожньою рукою по ньому");
-        add("fogged.tooltip.fog_walker.behaviour4", "_Виймає фільтр_ таким забрудненим, яким він є.");
+        add("fogged.tooltip.fog_walker.summary", "_Водолазний костюм_ для каламуті. Лиште _слот голови_ порожнім.");
+        add("fogged.tooltip.fog_walker.condition1", "Коли вдягнений");
+        add("fogged.tooltip.fog_walker.behaviour1", "Дихайте крізь його _фільтр_, що з часом _забивається_.");
+        add("fogged.tooltip.fog_walker.condition2", "ПКМ по ньому");
+        add("fogged.tooltip.fog_walker.behaviour2", "_Вставляє_ фільтр із руки або _виймає_ його.");
         add("advancements.fogged.root.title", "У каламуть");
         add("advancements.fogged.root.description", "Під поверхнею каламуть забирає подих. Вдягніть Туманохід із фільтром, щоб дихати в ній.");
         add("advancements.fogged.filtered.title", "Дихання крізь вовну");
@@ -173,11 +165,11 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("advancements.fogged.fog_detector.description", "Детектор туману дає сигнал редстоуну за глибиною каламуті над ним.");
         add("fogged.tooltip.filter.polluted_name", "%s (забруднено)");
         add("fogged.tooltip.filter.polluted", "Каламуті: %s / %s");
-        add("fogged.tooltip.filter.summary", "_Фільтр_, що тримає _каламуть_. Виперіть його, і він знову _очиститься_.");
-        add("fogged.tooltip.filter.condition1", "Коли мокне у воді");
-        add("fogged.tooltip.filter.behaviour1", "Щосекунди трохи віддає _каламуть_: _кинутий_ у воду або поставлений так, щоб вода _торкалася боку_.");
+        add("fogged.tooltip.filter.summary", "Повний _каламуті_. _Вода_ її вимиває.");
+        add("fogged.tooltip.filter.condition1", "Коли у воді");
+        add("fogged.tooltip.filter.behaviour1", "_Поволі_ очищується.");
         add("fogged.tooltip.filter.condition2", "Коли промитий вентилятором");
-        add("fogged.tooltip.filter.behaviour2", "Одразу відмивається _дочиста_.");
+        add("fogged.tooltip.filter.behaviour2", "Очищується _одразу_.");
     }
 
     private void datapackTranslations() {

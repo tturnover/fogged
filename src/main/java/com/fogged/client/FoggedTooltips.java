@@ -25,6 +25,8 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 @EventBusSubscriber(modid = Fogged.MODID, value = Dist.CLIENT)
 public final class FoggedTooltips {
 
+    private static final boolean CREATE = net.neoforged.fml.ModList.get().isLoaded("create");
+
     private static final ResourceLocation CREATE_NOZZLE =
             ResourceLocation.fromNamespaceAndPath("create", "nozzle");
 
@@ -51,24 +53,17 @@ public final class FoggedTooltips {
                     "fogged.tooltip.fog_detector.condition1", "fogged.tooltip.fog_detector.behaviour1",
                     "fogged.tooltip.fog_detector.condition2", "fogged.tooltip.fog_detector.behaviour2");
         } else if (stack.is(ModBlocks.AIR_COMPRESSOR.get().asItem())) {
-            FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.air_compressor.summary",
-                    "fogged.tooltip.air_compressor.condition1", "fogged.tooltip.air_compressor.behaviour1",
-                    "fogged.tooltip.air_compressor.condition2", "fogged.tooltip.air_compressor.behaviour2",
-                    "fogged.tooltip.air_compressor.condition3", "fogged.tooltip.air_compressor.behaviour3");
+            compressorLines(event.getToolTip(), id);
         } else if (stack.is(ModBlocks.AIR_COMPRESSOR_INTAKE.get().asItem())) {
             FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.air_intake.summary",
                     "fogged.tooltip.air_intake.condition1", "fogged.tooltip.air_intake.behaviour1",
                     "fogged.tooltip.air_intake.condition2", "fogged.tooltip.air_intake.behaviour2");
         } else if (stack.is(ModBlocks.AIR_DUCT.get().asItem())) {
-            FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.air_duct.summary",
-                    "fogged.tooltip.air_duct.condition1", "fogged.tooltip.air_duct.behaviour1",
-                    "fogged.tooltip.air_duct.condition2", "fogged.tooltip.air_duct.behaviour2");
+            FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.air_duct.summary");
         } else if (stack.is(com.fogged.registry.ModItems.FOG_WALKER.get())) {
             FoggedTooltip.appendShiftSections(event.getToolTip(), id, false, "fogged.tooltip.fog_walker.summary",
                     "fogged.tooltip.fog_walker.condition1", "fogged.tooltip.fog_walker.behaviour1",
-                    "fogged.tooltip.fog_walker.condition2", "fogged.tooltip.fog_walker.behaviour2",
-                    "fogged.tooltip.fog_walker.condition3", "fogged.tooltip.fog_walker.behaviour3",
-                    "fogged.tooltip.fog_walker.condition4", "fogged.tooltip.fog_walker.behaviour4");
+                    "fogged.tooltip.fog_walker.condition2", "fogged.tooltip.fog_walker.behaviour2");
         }
     }
 
@@ -88,13 +83,28 @@ public final class FoggedTooltips {
         }
         boolean ownPrompt = FoggedTooltip.hasShiftHint(lines); // Create's filter: its own summary stays
         String summary = ownPrompt ? null : "fogged.tooltip.filter.summary";
-        if (net.neoforged.fml.ModList.get().isLoaded("create")) { // the fan only washes with Create there
+        if (CREATE) { // the fan only washes with Create there
             FoggedTooltip.appendShiftSections(lines, id, ownPrompt, summary,
                     "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1",
                     "fogged.tooltip.filter.condition2", "fogged.tooltip.filter.behaviour2");
         } else {
             FoggedTooltip.appendShiftSections(lines, id, ownPrompt, summary,
                     "fogged.tooltip.filter.condition1", "fogged.tooltip.filter.behaviour1");
+        }
+    }
+
+    // The compressor; its wrench section only where Create's wrench is.
+    private static void compressorLines(List<Component> lines, ResourceLocation id) {
+        assert lines != null && id != null : "no tooltip";
+        if (CREATE) {
+            FoggedTooltip.appendShiftSections(lines, id, false, "fogged.tooltip.air_compressor.summary",
+                    "fogged.tooltip.air_compressor.condition1", "fogged.tooltip.air_compressor.behaviour1",
+                    "fogged.tooltip.air_compressor.condition2", "fogged.tooltip.air_compressor.behaviour2",
+                    "fogged.tooltip.air_compressor.condition3", "fogged.tooltip.air_compressor.behaviour3");
+        } else {
+            FoggedTooltip.appendShiftSections(lines, id, false, "fogged.tooltip.air_compressor.summary",
+                    "fogged.tooltip.air_compressor.condition1", "fogged.tooltip.air_compressor.behaviour1",
+                    "fogged.tooltip.air_compressor.condition2", "fogged.tooltip.air_compressor.behaviour2");
         }
     }
 
