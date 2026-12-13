@@ -40,17 +40,33 @@ public final class FilterRecipeTests {
     }
 
     @GameTest(template = "empty")
+    public static void suitKeepsExactMurk(GameTestHelper helper) {
+        ItemStack dirty = new ItemStack(Items.WHITE_WOOL);
+        dirty.set(ModDataComponents.POLLUTION.get(), 1429);
+        ItemStack back = dirty;
+        for (int i = 0; i < 10; i++) { // fitted and taken out again and again
+            back = com.fogged.item.FogWalker.takeOut(com.fogged.item.FogWalker.fit(back));
+        }
+        int held = back.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
+        if (held != 1429) {
+            helper.fail("a filter fitted and taken out ten times holds " + held + ", not 1429");
+        } else {
+            helper.succeed();
+        }
+    }
+
+    @GameTest(template = "empty")
     public static void craftedMurkIsSharedOverFilters(GameTestHelper helper) {
         ItemStack clogged = new ItemStack(Items.WHITE_WOOL);
-        clogged.set(ModDataComponents.POLLUTION.get(), ModDataComponents.MAX_POLLUTION);
+        clogged.set(ModDataComponents.POLLUTION.get(), 2000);
         CraftingInput input = CraftingInput.of(1, 1, List.of(clogged));
         ItemStack four = new ItemStack(Items.WHITE_WOOL, 4);
         FilterCarry.carry(input, four);
         ItemStack carpets = new ItemStack(Items.WHITE_CARPET, 3);
         FilterCarry.carry(input, carpets);
         int each = four.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
-        if (each != 2) { // a clogged wool's 7 steps over four: 1.75 each, rounded up
-            helper.fail("four wool from one clogged came out at step " + each + ", not 2");
+        if (each != 500) { // a clogged wool's 2000 blocks of murk over four
+            helper.fail("four wool from one clogged came out holding " + each + ", not 500");
         } else if (carpets.has(ModDataComponents.POLLUTION.get())) {
             helper.fail("carpet, no filter, took murk");
         } else {

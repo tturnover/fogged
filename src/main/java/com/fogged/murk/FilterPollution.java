@@ -34,10 +34,6 @@ import net.neoforged.neoforge.event.ItemStackedOnOtherEvent;
 @EventBusSubscriber(modid = Fogged.MODID)
 public final class FilterPollution {
 
-    /** The step of {@code stack}: 0 clean. */
-    public static int step(ItemStack stack) {
-        return stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
-    }
 
     // A filter right-clicked onto a stack of the same filter joins it at the average wear. Right-click only,
     // one at a time: merging on left-click wore swapped stacks further each time.
@@ -47,7 +43,7 @@ public final class FilterPollution {
         ItemStack target = event.getStackedOnItem();
         if (event.getClickAction() != ClickAction.SECONDARY || carried.isEmpty() || target.isEmpty()
                 || carried.getItem() != target.getItem() || ItemStack.isSameItemSameComponents(carried, target)
-                || (step(carried) == 0 && step(target) == 0)) {
+                || (FilterMurk.held(carried) == 0 && FilterMurk.held(target) == 0)) {
             return;
         }
         ItemStack a = carried.copy();
@@ -63,15 +59,11 @@ public final class FilterPollution {
         if (move <= 0) {
             return;
         }
-        // The average step over every filter in the merged stack, rounded up: mixing never cleans one.
+        // The average murk over every filter in the merged stack, rounded up: mixing never cleans one.
         int total = target.getCount() + move;
-        int step = (int) Math.ceil((step(target) * target.getCount() + step(carried) * move) / (double) total);
+        long sum = (long) FilterMurk.held(target) * target.getCount() + (long) FilterMurk.held(carried) * move;
         ItemStack merged = target.copyWithCount(total);
-        if (step > 0) {
-            merged.set(ModDataComponents.POLLUTION.get(), step);
-        } else {
-            merged.remove(ModDataComponents.POLLUTION.get());
-        }
+        FilterMurk.setHeld(merged, (int) ((sum + total - 1) / total));
         slot.set(merged);
         SlotAccess cursor = event.getCarriedSlotAccess();
         cursor.set(carried.copyWithCount(carried.getCount() - move));
@@ -87,19 +79,25 @@ public final class FilterPollution {
                 ? chunk.getData(com.fogged.registry.ModAttachments.PLACED_POLLUTION) : null;
     }
 
+    /** Blocks of murk the filter set down at pos still holds; 0 for a clean one or any other block. Server side. */
+    public static int placedMurk(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        assert level != null && pos != null : "no block to read";
+        if (level.isClientSide() || !(level.getChunk(pos) instanceof net.minecraft.world.level.chunk.LevelChunk chunk)
+                || !chunk.hasData(com.fogged.registry.ModAttachments.PLACED_POLLUTION)) {
+            return 0;
+        }
+        Integer held = chunk.getData(com.fogged.registry.ModAttachments.PLACED_POLLUTION).get(pos.asLong());
+        return held == null ? 0 : Math.max(0, held);
+    }
+
     private static void changed(net.minecraft.world.level.LevelAccessor level, net.minecraft.core.BlockPos pos) {
         if (level.getChunk(pos) instanceof net.minecraft.world.level.chunk.LevelChunk chunk) {
             chunk.setUnsaved(true);
         }
     }
 
-    // A filter's capacity in blocks of murk, to turn steps into blocks and back; one that never clogs is
-    // reckoned at a nominal size, so its steps still come back as they went down.
-    static final int NOMINAL_CAPACITY = 1000;
-
     private static int capacityOf(net.minecraft.world.item.Item item) {
-        int capacity = AirConfig.filterCapacity(item);
-        return capacity > 0 ? capacity : NOMINAL_CAPACITY;
+        return FilterMurk.capacity(item);
     }
 
     // The loaded chunks, per level, holding polluted filters to clean.
@@ -111,7 +109,7 @@ public final class FilterPollution {
     }
 
     // Placed by a player (or a Deployer's): the hand still holds the stack as it was when the event fires,
-    // so its step is read off whichever hand holds this block's item. Anything else placed here clears
+    // so its murk is read off whichever hand holds this block's item. Anything else placed here clears
     // whatever an earlier filter left.
     @SubscribeEvent
     static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent event) {
@@ -122,21 +120,21 @@ public final class FilterPollution {
         if (map == null) {
             return;
         }
-        int step = 0;
+        int murk = 0;
         net.minecraft.world.level.block.Block placed = event.getPlacedBlock().getBlock();
         net.minecraft.world.item.Item item = placed.asItem();
         if (event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
             for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
                 ItemStack held = living.getItemInHand(hand);
-                if (held.is(item) && step(held) > 0) {
-                    step = step(held);
+                if (held.is(item) && FilterMurk.held(held) > 0) {
+                    murk = FilterMurk.held(held);
                     break;
                 }
             }
         }
         long key = event.getPos().asLong();
-        if (step > 0) {
-            map.put(key, (int) Math.round((double) step / ModDataComponents.MAX_POLLUTION * capacityOf(item)));
+        if (murk > 0) {
+            map.put(key, murk);
             changed(event.getLevel(), event.getPos());
             if (event.getLevel() instanceof net.minecraft.world.level.Level level) {
                 track(level, new net.minecraft.world.level.ChunkPos(event.getPos()));
@@ -148,7 +146,7 @@ public final class FilterPollution {
         }
     }
 
-    // Broken: what it drops of itself comes back as polluted as it still is, rounded up to a step.
+    // Broken: what it drops of itself comes back as polluted as it still is.
     @SubscribeEvent
     static void onDrops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
         java.util.Map<Long, Integer> map = placed(event.getLevel(), event.getPos());
@@ -160,16 +158,14 @@ public final class FilterPollution {
         sync(event.getLevel(), event.getPos());
         net.minecraft.world.level.block.Block broken = event.getState().getBlock();
         net.minecraft.world.item.Item item = broken.asItem();
-        int step = Math.min(ModDataComponents.MAX_POLLUTION,
-                (int) Math.ceil((double) murk / capacityOf(item) * ModDataComponents.MAX_POLLUTION - 1.0E-6));
-        if (step <= 0) {
+        if (murk <= 0) {
             return;
         }
         for (net.minecraft.world.entity.item.ItemEntity drop : event.getDrops()) {
             ItemStack stack = drop.getItem();
             if (stack.is(item)) {
                 ItemStack dirty = stack.copy();
-                dirty.set(ModDataComponents.POLLUTION.get(), step);
+                FilterMurk.setHeld(dirty, murk);
                 drop.setItem(dirty);
             }
         }
@@ -384,11 +380,10 @@ public final class FilterPollution {
                 }
                 return false;
             }
-            int step = step(stack);
-            if (step <= 0) {
+            if (FilterMurk.held(stack) <= 0) {
                 return false;
             }
-            bar(graphics, x, y + 13, Math.round(13.0F * step / ModDataComponents.MAX_POLLUTION));
+            bar(graphics, x, y + 13, Math.round(13.0F * FilterMurk.worn(stack)));
             // Decorators draw after the count; draw it again on top, where vanilla puts it, so the bar sits under it.
             if (stack.getCount() != 1) {
                 String count = String.valueOf(stack.getCount());

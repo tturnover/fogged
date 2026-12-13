@@ -96,19 +96,15 @@ public final class FogWalker {
     /** {@code stack} (one filter) as fitted into a suit, as polluted as its {@link ModDataComponents#POLLUTION} says. */
     public static SuitFilter fit(ItemStack stack) {
         ItemStack one = stack.copyWithCount(1);
-        int step = one.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
+        float worn = com.fogged.murk.FilterMurk.worn(one);
         one.remove(ModDataComponents.POLLUTION.get());
-        return new SuitFilter(one, Math.min(1.0F, (float) step / ModDataComponents.MAX_POLLUTION));
+        return new SuitFilter(one, worn);
     }
 
-    /** The fitted filter taken back out: its murk rounded up to the pollution steps a loose filter keeps. */
+    /** The fitted filter taken back out, holding the murk it filled with. */
     public static ItemStack takeOut(SuitFilter filter) {
         ItemStack out = filter.stack().copyWithCount(1);
-        int step = Math.min(ModDataComponents.MAX_POLLUTION,
-                (int) Math.ceil(filter.worn() * ModDataComponents.MAX_POLLUTION - 1.0E-6));
-        if (step > 0) {
-            out.set(ModDataComponents.POLLUTION.get(), step);
-        }
+        com.fogged.murk.FilterMurk.setHeld(out, Math.round(filter.worn() * com.fogged.murk.FilterMurk.capacity(out.getItem())));
         return out;
     }
 

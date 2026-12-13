@@ -133,22 +133,18 @@ public class AirCompressorIntakeBlockEntity extends BlockEntity {
 
     /** Fit {@code stack} as the filter, as polluted as the stack says ({@link ModDataComponents#POLLUTION}). */
     void setFilter(ItemStack stack) {
-        int steps = stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
+        int held = com.fogged.murk.FilterMurk.held(stack);
         filter = stack.copy();
         filter.remove(ModDataComponents.POLLUTION.get());
-        wear = (double) steps / ModDataComponents.MAX_POLLUTION * Math.max(0, capacity());
+        wear = Math.min(held, Math.max(0, capacity()));
         changed();
     }
 
-    /**
-     * Take the filter out: returns it, leaving none, carrying how polluted it is -- rounded up to a whole
-     * step, so it stacks with others as dirty.
-     */
+    /** Take the filter out: returns it, leaving none, carrying the murk it holds. */
     public ItemStack takeFilter() {
         ItemStack out = filter;
-        int steps = (int) Math.ceil(worn() * ModDataComponents.MAX_POLLUTION - 1.0E-6);
-        if (!out.isEmpty() && steps > 0) {
-            out.set(ModDataComponents.POLLUTION.get(), Math.min(ModDataComponents.MAX_POLLUTION, steps));
+        if (!out.isEmpty()) {
+            com.fogged.murk.FilterMurk.setHeld(out, (int) Math.round(wear));
         }
         filter = ItemStack.EMPTY;
         wear = 0.0;

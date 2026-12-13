@@ -31,19 +31,15 @@ public final class FilterSoak {
             return;
         }
         ItemStack stack = item.getItem();
-        int step = stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
-        if (step <= 0) {
+        int held = FilterMurk.held(stack);
+        if (held <= 0) {
             return;
         }
         item.setExtendedLifetime(); // held back while it soaks, so a slow wash finishes before it despawns
-        int left = step - stepsShed(stack.getItem(), level.random);
-        if (left != step) {
+        int left = held - murkShed(level.random);
+        if (left != held) {
             ItemStack washed = stack.copy();
-            if (left <= 0) {
-                washed.remove(ModDataComponents.POLLUTION.get());
-            } else {
-                washed.set(ModDataComponents.POLLUTION.get(), left);
-            }
+            FilterMurk.setHeld(washed, left);
             item.setItem(washed);
         }
         washed(level, item.getX(), item.getY() + 0.2, item.getZ(), 0.15, left <= 0);
@@ -62,17 +58,12 @@ public final class FilterSoak {
         }
     }
 
-    /**
-     * Pollution steps a soaking {@code item} sheds in one second: the clean rate (blocks of murk a second)
-     * over its capacity, the leftover fraction rolled as a chance so slow washes still finish.
-     */
-    public static int stepsShed(Item item, RandomSource rand) {
-        assert item != null && rand != null : "a wash without an item";
+    /** Blocks of murk a soaking filter sheds in one second: the clean rate, its fraction rolled as a chance. */
+    static int murkShed(RandomSource rand) {
+        assert rand != null : "a wash without a roll";
         double rate = AirConfig.FILTER_CLEAN_RATE.get();
         assert rate >= 0.0 : "negative clean rate " + rate;
-        int capacity = AirConfig.filterCapacity(item);
-        double steps = rate / (capacity > 0 ? capacity : FilterPollution.NOMINAL_CAPACITY) * ModDataComponents.MAX_POLLUTION;
-        int whole = (int) steps;
-        return whole + (rand.nextDouble() < steps - whole ? 1 : 0);
+        int whole = (int) rate;
+        return whole + (rand.nextDouble() < rate - whole ? 1 : 0);
     }
 }

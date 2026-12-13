@@ -15,16 +15,10 @@ public final class ModDataComponents {
     public static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Fogged.MODID);
 
-    /** The most a filter's {@link #POLLUTION} goes: clogged. The same steps the intake shows. */
-    public static final int MAX_POLLUTION = 7;
-
-    /**
-     * A filter's pollution in steps 1..MAX_POLLUTION (none when clean), steps so filters stack: rounded up as
-     * it comes out, averaged when merged. Shown as a bar and a tooltip line.
-     */
+    /** Blocks of murk a filter holds (none when clean), exact so it never changes between forms (FilterMurk). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> POLLUTION =
             COMPONENTS.registerComponentType("pollution", b -> b
-                    .persistent(Codec.intRange(1, MAX_POLLUTION))
+                    .persistent(Codec.intRange(1, Integer.MAX_VALUE))
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
     /** The filter fitted into a fog walker, and how full of murk it is (FogWalker). */

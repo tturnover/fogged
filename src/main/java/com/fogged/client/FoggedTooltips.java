@@ -71,14 +71,14 @@ public final class FoggedTooltips {
 
     // A polluted filter: named so, the murk it holds (advanced tooltips only, as vanilla shows durability), and how to wash it.
     private static void addFilterLines(ItemTooltipEvent event, ItemStack stack, ResourceLocation id, int polluted) {
-        assert polluted > 0 && polluted <= ModDataComponents.MAX_POLLUTION : "pollution step " + polluted;
+        assert polluted > 0 : "murk held " + polluted;
         List<Component> lines = event.getToolTip();
         if (!lines.isEmpty()) {
             lines.set(0, Component.translatable("fogged.tooltip.filter.polluted_name", lines.get(0)));
         }
         int capacity = AirConfig.filterCapacity(stack);
         if (event.getFlags().isAdvanced() && capacity > 0) {
-            int held = Math.round((float) polluted / ModDataComponents.MAX_POLLUTION * capacity);
+            int held = Math.min(polluted, capacity);
             lines.add(idLine(lines, id), Component.translatable("fogged.tooltip.filter.polluted", held, capacity));
         }
         boolean ownPrompt = FoggedTooltip.hasShiftHint(lines); // Create's filter: its own summary stays

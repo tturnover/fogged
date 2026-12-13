@@ -27,26 +27,17 @@ public final class FilterCarry {
         if (murk <= 0.0) {
             return;
         }
-        double each = murk / result.getCount();
-        int step = (int) Math.ceil(each / capacity * ModDataComponents.MAX_POLLUTION - 1.0E-6);
-        if (step > 0) {
-            result.set(ModDataComponents.POLLUTION.get(), Math.min(step, ModDataComponents.MAX_POLLUTION));
-        }
+        FilterMurk.setHeld(result, (int) Math.ceil(murk / result.getCount() - 1.0E-6));
     }
 
-    // Blocks of murk in the grid: one of each stack is used, each holding its steps of its own capacity.
+    // Blocks of murk in the grid: one of each stack is used.
     private static double murkIn(CraftingInput input) {
         int slots = input.size();
         assert slots >= 0 : "a grid of " + slots + " slots";
         double murk = 0.0;
         for (int i = 0; i < slots; i++) {
             ItemStack stack = input.getItem(i);
-            int step = stack.getOrDefault(ModDataComponents.POLLUTION.get(), 0);
-            if (step > 0) {
-                int capacity = AirConfig.filterCapacity(stack);
-                murk += (double) step / ModDataComponents.MAX_POLLUTION
-                        * (capacity > 0 ? capacity : FilterPollution.NOMINAL_CAPACITY);
-            }
+            murk += FilterMurk.held(stack);
         }
         return murk;
     }
