@@ -369,14 +369,15 @@ public final class FilterPollution {
         }
 
         // The vanilla durability bar's place and size, filling left to right with the pollution, under the
-        // stack's count as the durability bar is. A fog walker's fitted filter gets a bar of its own: in the
-        // durability bar's place, or two pixels above it while that shows.
+        // stack's count as the durability bar is. A fog walker's fitted filter gets a bar of its own, even
+        // clean, so a fitted filter shows: in the durability bar's place, or two pixels above it while that shows.
         private static boolean drawBar(GuiGraphics graphics, Font font, ItemStack stack, int x, int y) {
             assert graphics != null && font != null && stack != null : "bar without a stack";
             if (stack.getItem() instanceof com.fogged.item.FogWalkerItem) {
                 com.fogged.item.FogWalker.SuitFilter fitted = com.fogged.item.FogWalker.filter(stack);
-                if (fitted != null && fitted.worn() > 0.0F) {
-                    bar(graphics, x, stack.isBarVisible() ? y + 11 : y + 13, Math.max(1, Math.round(13.0F * fitted.worn())));
+                if (fitted != null) {
+                    int width = fitted.worn() > 0.0F ? Math.max(1, Math.round(13.0F * fitted.worn())) : 0;
+                    bar(graphics, x, stack.isBarVisible() ? y + 11 : y + 13, width);
                 }
                 return false;
             }
