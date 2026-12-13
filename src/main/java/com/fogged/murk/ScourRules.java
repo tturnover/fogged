@@ -265,7 +265,8 @@ public final class ScourRules {
     // Never scoured, whatever else says so: #fogged:scour_immune beats the scoured list and scourAllPlants.
     // Transforms name their target outright, so they ignore it.
     public static boolean immune(BlockState state) {
-        return state.is(ModTags.SCOUR_IMMUNE);
+        return state.is(ModTags.SCOUR_IMMUNE)
+                || (state.is(ModTags.PACK_MUSHROOM_SURVIVAL) && com.fogged.PackConfig.packEnabled("mushroom_survival"));
     }
 
     static boolean isScoured(BlockState state) {
@@ -276,7 +277,8 @@ public final class ScourRules {
         // it wilts lives (shipped in the Plant Scouring datapack, and open to any mod that wants its
         // plant taken), so it cannot depend on a line surviving in someone's config file; the list is
         // for what one world adds on top.
-        if (state.is(ModTags.SCOURED)) {
+        if (state.is(ModTags.SCOURED)
+                || (state.is(ModTags.PACK_PLANT_SCOURING) && com.fogged.PackConfig.packEnabled("plant_scouring"))) {
             return true;
         }
         if (scouredBlocks.contains(state.getBlock())) {

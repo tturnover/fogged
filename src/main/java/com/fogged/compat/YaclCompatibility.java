@@ -147,6 +147,10 @@ public final class YaclCompatibility {
                 .option(bool("copperOxidation", PackConfig.PACK_COPPER_OXIDATION))
                 .option(bool("silverfishSuffocation", PackConfig.PACK_SILVERFISH_SUFFOCATION))
                 .option(bool("coalRemover", PackConfig.PACK_COAL_REMOVER))
+                .option(bool("deadFarms", PackConfig.PACK_DEAD_FARMS))
+                .option(bool("plantScouring", PackConfig.PACK_PLANT_SCOURING))
+                .option(bool("deviceSnuffing", PackConfig.PACK_DEVICE_SNUFFING))
+                .option(bool("mushroomSurvival", PackConfig.PACK_MUSHROOM_SURVIVAL))
                 .build();
     }
 
