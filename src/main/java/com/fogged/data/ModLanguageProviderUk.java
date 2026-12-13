@@ -164,6 +164,7 @@ public class ModLanguageProviderUk extends LanguageProvider {
         add("advancements.fogged.fog_detector.title", "Мірило каламуті");
         add("advancements.fogged.fog_detector.description", "Детектор туману дає сигнал редстоуну за глибиною каламуті над ним.");
         add("fogged.tooltip.filter.polluted_name", "%s (забруднено)");
+        add("config.jade.plugin_fogged.placed_filter", "Каламуть поставленого фільтра");
         add("fogged.tooltip.filter.polluted", "Каламуті: %s / %s");
         add("fogged.tooltip.filter.summary", "Повний _каламуті_. _Вода_ її вимиває.");
         add("fogged.tooltip.filter.condition1", "Коли у воді");

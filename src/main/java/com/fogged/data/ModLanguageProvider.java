@@ -165,6 +165,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("advancements.fogged.fog_detector.title", "Murk Gauge");
         add("advancements.fogged.fog_detector.description", "A Fog Detector gives a redstone signal by how deep the murk is over it.");
         add("fogged.tooltip.filter.polluted_name", "Polluted %s");
+        add("config.jade.plugin_fogged.placed_filter", "Placed filter murk");
         add("fogged.tooltip.filter.polluted", "Murk held: %s / %s");
         add("fogged.tooltip.filter.summary", "Full of _murk_. _Water_ washes it out.");
         add("fogged.tooltip.filter.condition1", "When in water");
